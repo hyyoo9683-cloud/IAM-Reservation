@@ -37,7 +37,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-11-03zefgh';
+const CSS_VER = '2026-12-01a';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -558,20 +558,20 @@ function pageBlocks(id) {
 // 공간 페이지: 사진은 공간 관리(spaces)에서, 소개·시설 안내 표·이용 안내는 홈페이지 전용 내용(pages.<id>)으로 보여줌
 // (정원·비품은 공간 관리 데이터 대신 홈페이지의 ‘시설 안내’ 표를 씀 — 편집 모드에서 고침)
 function spaceBody(id) {
-  const sp = state.space;
-  const photos = (sp?.photos || []).filter(Boolean);
-  const main = c(`pages.${id}.img`) || photos[0] || '';
+  const P = `pages.${id}`;
+  const photos = (state.space?.photos || []).filter(Boolean);
+  // 아이엠홀 페이지와 같은 구성(2026-12-01): 대표 사진(여러 장) → 문구 → 숫자 띠(면적·수용 인원) → 구조도 → 좌석 안내(누르면 크게)
   return `
-<section class="page-space" data-sec="page">
-  <div class="wrap split">
-    <div class="ph space-main rv" data-img="pages.${id}.img" ${main ? lazyImg(main) : ''}><span class="tag"><b>PHOTO</b> · ${esc(c(`pages.${id}.title`))} 대표 사진</span></div>
-    <div class="rv">
-      ${c(`pages.${id}.headline`) || state.editing ? rich(`pages.${id}.headline`, 'h2', 'sp-head') : ''}
-      ${c(`pages.${id}.intro`) || state.editing ? rich(`pages.${id}.intro`, 'p', 'sp-intro') : ''}
-    </div>
+<section class="page-vision" data-sec="page">
+  <div class="wrap">
+    <div class="vision-photo rv">${photoSet(`${P}.imgs`, `${P}.img`, { fixed: true, ph: 'linear-gradient(160deg,#d9d6cf,#9c978d)', label: `${c(`${P}.title`)} 사진 · 가로 16:9`, fallback: photos.slice(0, 8) })}</div>
+    ${DOTS}
+    ${c(`${P}.headline`) || state.editing ? rich(`${P}.headline`, 'h2', 'hall-head rv') : ''}
+    ${c(`${P}.intro`) || state.editing ? rich(`${P}.intro`, 'p', 'vision rv') : ''}
   </div>
-  ${photos.length > 1 ? `<div class="wrap"><div class="gallery">${photos.slice(0, 9).map(u => `<a class="ph rv" href="${esc(safeUrl(u))}" target="_blank" rel="noopener" ${lazyImg(u)} aria-label="사진 크게 보기"></a>`).join('')}</div></div>` : ''}
 </section>
+${hallStats(`${P}.stats`)}
+${factsSec(planRow(`${P}.planImg`, `${P}.planTitle`, `${P}.planEn`, 'Floor Plan', '구조도') + planRow(`${P}.seatImg`, `${P}.seatTitle`, `${P}.seatEn`, 'Seating', '좌석 안내'))}
 ${rentLink(id)}`;
 }
 // 공간 소개 페이지 맨 아래 한 줄: 대관 정보는 대관 안내에서 (둘러보는 분에게는 눈에 띄지 않게)
@@ -611,7 +611,9 @@ function imgSlot(path, label, cls = '', zoom = false) {
     ? `<object type="image/svg+xml" data="${esc(u)}" aria-label="${esc(label)}" style="display:block;width:100%;aspect-ratio:5/3;pointer-events:none"></object>`
     : `<img src="${esc(safeUrl(u))}" alt="${esc(label)}" loading="lazy">`;
   // zoom: 방문자가 누르면 원본을 새 창으로(휴대폰에서 약도 글씨 확대용)
-  return `<div class="img-slot${cls ? ` ${cls}` : ''}${u ? '' : ' empty'}" data-img="${path}">${u ? (zoom && !state.editing ? `<a href="${esc(safeUrl(u))}" target="_blank" rel="noopener" aria-label="${esc(label)} 크게 보기">${img}</a>` : img) : `<span class="slot-ph">${esc(label)} 사진을 올려 주십시오</span>`}</div>`;
+  const isSvg = /^\.\/[^/]+\.svg$/i.test(u);
+  const zoomCls = zoom && u && !isSvg ? ' zoomable' : '';
+  return `<div class="img-slot${cls ? ` ${cls}` : ''}${zoomCls}${u ? '' : ' empty'}" data-img="${path}">${u ? (zoom && isSvg && !state.editing ? `<a href="${esc(safeUrl(u))}" target="_blank" rel="noopener" aria-label="${esc(label)} 크게 보기">${img}</a>` : img) : `<span class="slot-ph">${esc(label)} 사진을 올려 주십시오</span>`}</div>`;
 }
 // 왼쪽 제목 칸: 영문 큰 제목(있으면) + 한글 제목
 const kvHead = (titlePath, enPath, enFb) => `<div class="kv-h">${enPath ? tf(enPath, enFb, 'span', 'kv-en') : ''}${t(titlePath, 'h3')}</div>`;
@@ -780,38 +782,71 @@ function hallBody() {
     ${rich(`${H}.intro`, 'p', 'vision rv')}
   </div>
 </section>
-${hallStats()}
-<section class="page-facts" data-sec="page">
-  <div class="wrap">
-    ${c(`${H}.seatImg`) || state.editing ? `<div class="kv rv">${kvHead(`${H}.seatTitle`, `${H}.seatEn`, 'Seating')}<div>${imgSlot(`${H}.seatImg`, '좌석배치도', 'plan')}</div></div>` : ''}
-  </div>
-</section>
+${hallStats('pages.hall.stats', 1)}
+${midPhotos(H, [['seatPhotos', 'seatPhotosTitle', '객석 사진'], ['ledPhotos', 'ledPhotosTitle', '프로젝터 · LED 사진']])}
+${factsSec(planRow(`${H}.seatImg`, `${H}.seatTitle`, `${H}.seatEn`, 'Seating', '좌석배치도'))}
 ${rentLink('hall')}`;
+}
+// 내용이 있을 때만 회색 칸(page-facts)으로 감쌈 — 그림이 하나도 없으면 빈 회색 띠가 남지 않게
+const factsSec = inner => inner.trim() ? `<section class="page-facts" data-sec="page"><div class="wrap">${inner}</div></section>` : '';
+// 도면·배치도 한 줄: 왼쪽 제목 + 오른쪽 그림(방문자가 누르면 크게 보기) — 그림이 없으면 방문자에게 숨김
+function planRow(imgPath, titlePath, enPath, enFb, label) {
+  if (!c(imgPath) && !state.editing) return '';
+  return `<div class="kv rv">${kvHead(titlePath, enPath, enFb)}<div>${imgSlot(imgPath, label, 'plan', true)}${state.editing ? '<p class="edit-hint">방문자가 그림을 누르면 화면 가득 크게 볼 수 있습니다.</p>' : ''}</div></div>`;
+}
+// 중간 사진 묶음: [사진 배열 키, 제목 키, 기본 제목] 여러 개를 나란히(사진이 없는 묶음은 방문자에게 숨김), 사진을 누르면 크게 보기
+function midPhotos(base, sets) {
+  const show = sets.filter(([k]) => state.editing || (c(`${base}.${k}`) || []).filter(Boolean).length);
+  if (!show.length) return '';
+  return `
+<section class="mid-photos" data-sec="page">
+  <div class="wrap"><div class="mp-grid" style="--n:${show.length}">
+    ${show.map(([k, tk, fb]) => `<figure class="mp rv"><div class="zoomable">${photoSet(`${base}.${k}`, '', { fixed: true, label: fb })}</div>${tf(`${base}.${tk}`, fb, 'figcaption')}</figure>`).join('')}
+  </div></div>
+</section>`;
 }
 // 아이엠홀 대관 정보(대관 안내 > 아이엠홀 탭): 시설·무대 사양 표·무대 도면·안내 — 소개 페이지에서 옮겨 옴(데이터는 그대로 pages.hall.*)
 function hallFacts() {
   const H = 'pages.hall', specs = c(`${H}.specs`) || [];
   return `
     ${specs.map((sp, i) => kvTable(`${H}.specs.${i}.h`, `${H}.specs.${i}.rows`, `${H}.specs.${i}.en`, ['Facilities', 'Stage'][i] || '')).join('')}
-    ${c(`${H}.stageImg`) || state.editing ? `<div class="kv rv">${kvHead(`${H}.stageTitle`, `${H}.stageEn`, 'Stage Plan')}<div>${imgSlot(`${H}.stageImg`, '무대 도면', 'plan')}</div></div>` : ''}
-    ${c(`${H}.note`) || state.editing ? m(`${H}.note`, 'p', 'hall-note rv') : ''}`;
+    ${(c(`${H}.stageImgs`) || []).filter(Boolean).length || c(`${H}.stageImg`) || state.editing ? `<div class="kv rv">${kvHead(`${H}.stageTitle`, `${H}.stageEn`, 'Stage Plan')}<div class="zoomable plan-set">${photoSet(`${H}.stageImgs`, `${H}.stageImg`, { label: '무대 도면' })}</div></div>` : ''}
+    ${c(`${H}.note`) || state.editing ? m(`${H}.note`, 'p', 'hall-note rv') : ''}
+    ${hallB1()}`;
+}
+// 대관 안내 > 아이엠홀: 지하 1층 안내(사진 여러 장·설명·첨부 파일) — 셋 다 비어 있으면 방문자에게 숨김
+function hallB1() {
+  const P = `${R}.hall`, files = c(`${P}.files`) || [];
+  const imgs = (c(`${P}.b1Imgs`) || []).filter(Boolean);
+  const shownFiles = files.map((f, i) => [f, i]).filter(([f]) => state.editing || filled(f.link));
+  if (!state.editing && !imgs.length && !filled(c(`${P}.b1Text`)) && !shownFiles.length) return '';
+  return `
+    <div class="kv rv">${kvHead(`${P}.b1Title`, `${P}.b1En`, 'B1 Floor')}<div>
+      ${imgs.length || state.editing ? `<div class="zoomable plan-set">${photoSet(`${P}.b1Imgs`, '', { label: '지하 1층' })}</div>` : ''}
+      ${filled(c(`${P}.b1Text`)) || state.editing ? rich(`${P}.b1Text`, 'p', 'b1-text') : ''}
+      ${shownFiles.length || state.editing ? `<div class="b1-files">${shownFiles.map(([f, i]) => `<span class="rc-form"><a ${href(`${P}.files.${i}.link`)} target="_blank" rel="noopener" class="btn line sm" data-file="${P}.files.${i}.link"><span data-k="${P}.files.${i}.label">${esc(f.label)}</span> <span aria-hidden="true">↓</span></a>${arrCtl(`${P}.files`, i, files.length)}</span>`).join('')}${arrAdd(`${P}.files`, { label: '자료 이름', link: '' }, '+ 파일 추가')}</div>` : ''}
+    </div></div>`;
 }
 
 // 아이엠홀 숫자 띠: 메인 'WHY I AM CENTER'의 숫자 칸과 같은 모양(어두운 배경)
-function hallStats() {
-  const P = 'pages.hall.stats', st = c(P) || [];
+function hallStats(P = 'pages.hall.stats', max = 0) {
+  let st = (c(P) || []).map((s, i) => [s, i]);
+  if (max) st = st.slice(0, max);
+  if (!state.editing) st = st.filter(([s]) => filled(s.n));
   if (!st.length && !state.editing) return '';
   return `
 <section class="statement hall-stats" data-sec="page">
   <div class="wrap">
-    <div class="stats">
-      ${st.map((s, i) => `
+    <div class="stats${st.length <= 3 ? ' few' : ''}${st.length === 1 ? ' one' : ''}" style="--n:${Math.max(st.length, 1)}">
+      ${st.map(([s, i]) => `
       <div class="stat rv">
         <div class="n">${t(`${P}.${i}.n`)}<small data-k="${P}.${i}.unit">${esc(s.unit)}</small></div>
         ${t(`${P}.${i}.title`, 'h3')}
         ${t(`${P}.${i}.desc`, 'p')}
+        ${max ? '' : arrCtl(P, i, (c(P) || []).length)}
       </div>`).join('')}
     </div>
+    ${max ? '' : arrAdd(P, { n: '', unit: '', title: '항목', desc: '' }, '+ 칸 추가')}
   </div>
 </section>`;
 }
@@ -910,8 +945,12 @@ function rentTerms(k) {
 const APPLY_VENUES = {
   '아론홀': { std: ['무선 마이크 2', 'TV', '스피커', '보면대', '마이크 스탠드 1'], paid: ['방송 촬영 (BMS)', '음향 지원 (BMS)', '케이터링', '다과 별도 준비'] },
   '샤론홀': { std: ['무선 마이크 2', '유선 마이크 2', 'TV 2대', '키보드'], paid: ['방송 촬영 (BMS)', '음향 지원 (BMS)', '미디어 지원 (BMS)', '케이터링', '다과 별도 준비'] },
+  // 아이엠홀(2026-12-01 추가) — 예약 시스템 venue.html의 VENUES['아이엠홀']과 같게
+  '아이엠홀': { std: ['음향 시스템', '조명 시스템', '무선 마이크 4', '스크린·빔프로젝터'], paid: ['방송 촬영 (BMS)', '음향 지원 (BMS)', '조명 지원 (BMS)', '케이터링', '다과 별도 준비'] },
 };
-const applyForm = { space: '아론홀', dates: [{ date: '', start: '', end: '' }], f: {}, paid: [], file: null, done: false, sending: false, err: '' };
+const APPLY_SUB = { '아론홀': '2F · 최대 50명', '샤론홀': '6F · 최대 140명', '아이엠홀': 'B1–B2 · 785석' };
+const HALL_ROOMS = ['VIP 대기실', '니고데모홀'];   // 아이엠홀 신청서의 '사용할 대기실'
+const applyForm = { space: '아론홀', dates: [{ date: '', start: '', end: '' }], f: {}, paid: [], rooms: [], file: null, done: false, sending: false, err: '' };
 const TIME_OPTS = Array.from({ length: (22 - 9) * 2 + 1 }, (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 const fv = k => esc(applyForm.f[k] || '');
 // 날짜를 고르면 그날 이미 확정된 예약 시간을 보여 줌(대관 일정과 같은 공개 사본)
@@ -945,7 +984,7 @@ function applyPanel() {
     <span class="ap-check" aria-hidden="true">✓</span>
     ${t(`${A}.doneTitle`, 'h2')}
     ${m(`${A}.doneText`)}
-    <div class="btns center"><a href="./" class="btn line">홈으로</a><a href="./?page=schedule&amp;tab=${applyForm.space === '샤론홀' ? 'sharon' : 'aaron'}" class="btn"><span class="dot"></span>대관 일정 보기 <span aria-hidden="true">→</span></a></div>
+    <div class="btns center"><a href="./" class="btn line">홈으로</a>${applyForm.space === '아이엠홀' ? '<a href="./?page=rental&amp;tab=hall" class="btn"><span class="dot"></span>아이엠홀 대관 안내 <span aria-hidden="true">→</span></a>' : `<a href="./?page=schedule&amp;tab=${applyForm.space === '샤론홀' ? 'sharon' : 'aaron'}" class="btn"><span class="dot"></span>대관 일정 보기 <span aria-hidden="true">→</span></a>`}</div>
   </div>
 </div></section>`;
   const row = (title, en, body) => `<div class="kv rv"><div class="kv-h"><span class="kv-en">${en}</span><h3>${title}</h3></div><div>${body}</div></div>`;
@@ -956,8 +995,8 @@ function applyPanel() {
     ${rich(`${A}.intro`, 'p', 'ap-intro rv')}
     <form class="ap-form" novalidate>
       ${row('공간 선택', 'Space', `
-        <div class="ap-spaces">${Object.keys(APPLY_VENUES).map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b><span>${s === '아론홀' ? '2F · 최대 50명' : '6F · 최대 140명'}</span></button>`).join('')}</div>
-        ${m(`${A}.hallNote`, 'p', 'ap-note')}`)}
+        <div class="ap-spaces">${Object.keys(APPLY_VENUES).map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b><span>${APPLY_SUB[s] || ''}</span></button>`).join('')}</div>
+        ${applyForm.space === '아이엠홀' || state.editing ? m(`${A}.hallNote`, 'p', 'ap-note') : ''}`)}
       ${row('신청 단체 정보', 'Applicant', `
         <div class="ap-grid">
           <label class="ap-f"><span>단체·기관명 <i>*</i></span><input data-af="org" value="${fv('org')}" autocomplete="organization"></label>
@@ -968,8 +1007,14 @@ function applyPanel() {
       ${row('행사 정보', 'Event', `
         <div class="ap-grid">
           <label class="ap-f"><span>행사명</span><input data-af="name" value="${fv('name')}" placeholder="예: 세미나"></label>
-          <label class="ap-f"><span>예상 인원</span><input data-af="ppl" type="number" min="1" value="${fv('ppl')}" placeholder="0" inputmode="numeric"></label>
+          <label class="ap-f"><span>${applyForm.space === '아이엠홀' ? '예상 관객 수' : '예상 인원'}</span><input data-af="ppl" type="number" min="1" value="${fv('ppl')}" placeholder="0" inputmode="numeric"></label>
         </div>
+        ${applyForm.space === '아이엠홀' ? `
+        <div class="ap-grid">
+          <label class="ap-f"><span>행사 형태</span><input data-af="showType" value="${fv('showType')}" placeholder="예: 공연(뮤지컬), 예배·집회, 강연"></label>
+          <label class="ap-f"><span>리허설 일시</span><input data-af="rehearsal" value="${fv('rehearsal')}" placeholder="예: 행사 당일 13:00~16:00"></label>
+        </div>
+        <div class="ap-f"><span>사용할 대기실</span><div class="ap-checks">${HALL_ROOMS.map(r => `<label class="ap-chk"><input type="checkbox" data-ap-room value="${esc(r)}"${applyForm.rooms.includes(r) ? ' checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div></div>` : ''}
         <div class="ap-f"><span>날짜 / 시간</span><div class="ap-dates">${applyDates()}</div>
           <button type="button" class="ap-add" data-ad-add>+ 날짜 추가</button></div>
         <label class="ap-f"><span>행사 내용 / 목적</span><textarea data-af="purpose" rows="4" placeholder="행사 목적, 프로그램 등">${fv('purpose')}</textarea></label>`)}
@@ -997,6 +1042,14 @@ async function applyLoadHints() {
   await Promise.all(months.map(loadSchedMonth));
   applyForm.dates.forEach((d, i) => { const el = document.querySelector(`[data-ad-hint="${i}"]`); if (el) el.innerHTML = applyDayHint(d.date); });
 }
+// 아이엠홀 신청서의 추가 항목 — 따로 저장하고, 인트라넷 '대관 신청 관리'(venue.html)에서도 보이도록 기타 요청사항 앞에도 적어 둠
+function hallApplyFields(f) {
+  const showType = String(f.showType || '').trim(), rehearsal = String(f.rehearsal || '').trim();
+  const roomsUsed = applyForm.rooms.filter(r => HALL_ROOMS.includes(r)).join(', ');
+  const lines = [showType && `행사 형태: ${showType}`, rehearsal && `리허설: ${rehearsal}`, roomsUsed && `대기실: ${roomsUsed}`].filter(Boolean);
+  const etc = String(f.etc || '').trim();
+  return { showType, rehearsal, roomsUsed, etcRequest: [lines.length ? `[아이엠홀] ${lines.join(' / ')}` : '', etc].filter(Boolean).join('\n') };
+}
 async function submitApply() {
   const f = applyForm.f, V = APPLY_VENUES[applyForm.space];
   const need = [['org', '단체·기관명을'], ['mgr', '담당자 이름을'], ['tel', '연락처를']].find(([k]) => !String(f[k] || '').trim());
@@ -1018,6 +1071,7 @@ async function submitApply() {
     purpose: String(f.purpose || '').trim(),
     paidServices: applyForm.paid.filter(p => V.paid.includes(p)),
     etcRequest: String(f.etc || '').trim(),
+    ...(applyForm.space === '아이엠홀' ? hallApplyFields(f) : {}),
     status: '접수', source: 'homepage', createdAt: serverTimestamp(),
   };
   applyForm.err = ''; applyForm.sending = true; redrawApply();
@@ -1051,7 +1105,8 @@ function bindApply() {
     if (el.dataset.af === 'tel') { const v = el.value.replace(/\D/g, '').slice(0, 11); el.value = v.length <= 3 ? v : v.length <= 7 ? `${v.slice(0, 3)}-${v.slice(3)}` : `${v.slice(0, 3)}-${v.slice(3, v.length === 10 ? 6 : 7)}-${v.slice(v.length === 10 ? 6 : 7)}`; }
     applyForm.f[el.dataset.af] = el.value;
   }));
-  form.querySelectorAll('[data-ap-space]').forEach(b => b.addEventListener('click', () => { applyForm.space = b.dataset.apSpace; applyForm.paid = []; redrawApply(); applyLoadHints(); }));
+  form.querySelectorAll('[data-ap-space]').forEach(b => b.addEventListener('click', () => { applyForm.space = b.dataset.apSpace; applyForm.paid = []; applyForm.rooms = []; redrawApply(); applyLoadHints(); }));
+  form.querySelectorAll('[data-ap-room]').forEach(c => c.addEventListener('change', () => { applyForm.rooms = [...form.querySelectorAll('[data-ap-room]:checked')].map(x => x.value); }));
   form.querySelectorAll('[data-ap-paid]').forEach(c => c.addEventListener('change', () => { applyForm.paid = [...form.querySelectorAll('[data-ap-paid]:checked')].map(x => x.value); }));
   form.querySelectorAll('[data-ad]').forEach(el => el.addEventListener('change', () => {
     const [i, key] = el.dataset.ad.split('|'); applyForm.dates[i][key] = el.value;
@@ -1074,7 +1129,7 @@ function bindApply() {
 function rentPhotos(k) {
   const ps = k === 'hall'
     ? photoSet('pages.hall.imgs', '', { fixed: true, ph: 'radial-gradient(ellipse 60% 70% at 50% 35%,#6a5238 0%,#2a2019 45%,#0d0d0d 100%)', label: '아이엠홀 객석·무대 · 가로 16:9' })
-    : photoSet(`pages.rental.${k}Imgs`, `pages.${k}.img`, { fixed: true, fallback: (pageData.spaces[c(`pages.${k}.space`)]?.photos || []).slice(0, 8) });
+    : photoSet(`pages.rental.${k}Imgs`, `pages.${k}.img`, { fixed: true, fallback: [...(c(`pages.${k}.imgs`) || []), ...(pageData.spaces[c(`pages.${k}.space`)]?.photos || [])].filter(Boolean).slice(0, 8) });   // 따로 올린 사진이 없으면 그 홀 페이지 사진 → 공간 관리 사진
   return ps.includes('<img') || ps.includes('ps-ph') || state.editing ? `<section class="rent-photos" data-sec="page"><div class="wrap"><div class="vision-photo rv">${ps}</div></div></section>` : '';
 }
 function rentPanel(k) {
@@ -1108,8 +1163,8 @@ function gridDays(month) {
 // 그 달 달력 범위의 확정 예약을 공개 사본에서 읽음(날짜 범위만으로 조회하고 공간은 화면에서 거름 — 별도 색인 없이 동작)
 // 날짜 범위 조회라 5층 소그룹실까지 6주치(500건 이상)를 받아서 느림 → 아론홀·샤론홀만 골라 localStorage에 저장해 두고
 // 다음에는 저장본을 먼저 보여준 뒤 서버 최신 내용으로 바꿈(2026-11-03). 차단일도 같이 저장
-const SCHED_CACHE = 'iamSchedCache:v1';
-const schedRooms = () => ['aaron', 'sharon'].map(id => c(`pages.${id}.space`)).filter(Boolean);
+const SCHED_CACHE = 'iamSchedCache:v2';   // v2: 아이엠홀 예약도 함께 저장(2026-12-01, 온라인 신청 날짜 안내)
+const schedRooms = () => [...['aaron', 'sharon'].map(id => c(`pages.${id}.space`)).filter(Boolean), '아이엠홀'];
 function schedCacheRead() { try { return JSON.parse(localStorage.getItem(SCHED_CACHE) || '{}') || {}; } catch (_) { return {}; } }
 function schedCacheWrite(fn) { try { const k = schedCacheRead(); fn(k); localStorage.setItem(SCHED_CACHE, JSON.stringify(k)); } catch (_) { /* 저장소를 못 쓰면 그냥 넘어감 */ } }
 // 저장본 먼저 채움(서버 응답 전 첫 화면부터 보이게 — 아래 loadSchedMonth가 최신으로 교체)
@@ -1231,6 +1286,31 @@ async function gotoSchedMonth(month) {
   if (state.sched.month === month) redrawSched();
 }
 
+// ── 그림 크게 보기(라이트박스, 2026-12-01): .zoomable 안의 사진·도면을 누르면 화면 가득 → 그림을 누르면 원래 크기(넘치면 끌어서 보기), 바깥·✕·Esc로 닫기
+function openZoom(src, alt = '') {
+  document.querySelector('.zoom-ov')?.remove();
+  const ov = document.createElement('div');
+  ov.className = 'zoom-ov';
+  ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '크게 보기');
+  ov.innerHTML = `<div class="zoom-sc"><img src="${esc(src)}" alt="${esc(alt)}"></div><button type="button" class="zoom-x" aria-label="닫기">✕</button><p class="zoom-tip">그림을 누르면 확대 · 바깥을 누르면 닫힘</p>`;
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); document.documentElement.classList.remove('zoom-lock'); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  ov.addEventListener('click', e => {
+    if (e.target.tagName === 'IMG') { ov.classList.toggle('big'); return; }
+    if (e.target.closest('.zoom-x') || e.target === ov || e.target.classList.contains('zoom-sc')) close();
+  });
+  document.addEventListener('keydown', onKey);
+  document.documentElement.classList.add('zoom-lock');
+  document.body.appendChild(ov);
+}
+document.addEventListener('click', e => {
+  if (state.editing) return;
+  const img = e.target.closest('.zoomable img');
+  if (!img || e.target.closest('.car-prev,.car-next')) return;
+  e.preventDefault();
+  openZoom(img.currentSrc || img.src, img.alt);
+});
+
 // ── 공지사항 ─────────────────────────────────────────────
 // 공지 한 줄(공지사항 페이지에서 사용 — 메인 Notice 목록은 2026-11-02 삭제)
 function noticeRow(i, tag = 'a') {
@@ -1244,13 +1324,18 @@ function noticeBody() {
   const items = c('notice.items') || [];
   const list = items.map((n, i) => {
     const P = `notice.items.${i}`;
+    const cat = ` data-ncat="${esc(String(n?.category || '').trim())}"`;
     if (state.editing) return `<div class="nitem" id="n-${i}">${noticeRow(i)}${rich(`${P}.body`, 'div', 'nb')}</div>`;
-    if (!String(n?.body || '').trim()) return `<div class="nitem" id="n-${i}">${noticeRow(i, 'div')}</div>`;
-    return `<details class="nitem" id="n-${i}">${noticeRow(i, 'summary')}${rich(`${P}.body`, 'div', 'nb')}</details>`;
+    if (!String(n?.body || '').trim()) return `<div class="nitem" id="n-${i}"${cat}>${noticeRow(i, 'div')}</div>`;
+    return `<details class="nitem" id="n-${i}"${cat}>${noticeRow(i, 'summary')}${rich(`${P}.body`, 'div', 'nb')}</details>`;
   }).join('');
+  // 분류(예: 대관 일정·행사·주차) 칩 — 분류가 2개 이상일 때만, 누르면 그 분류만 보임(2026-12-01)
+  const cats = [...new Set(items.map(n => String(n?.category || '').trim()).filter(Boolean))];
+  const chips = !state.editing && cats.length > 1 ? `<div class="tabs ncats rv" role="group" aria-label="공지 분류"><button type="button" aria-pressed="true" data-ncat-f="">전체</button>${cats.map(k => `<button type="button" aria-pressed="false" data-ncat-f="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : '';
   return `
 <section class="nlist-sec" data-sec="page">
   <div class="wrap">
+    ${chips}
     <div class="list nlist">${list || '<div class="row"><span class="ti" style="grid-column:1/-1;color:var(--mute)">등록된 공지가 없습니다.</span></div>'}</div>
     ${state.editing ? '<p class="edit-hint">제목·분류·날짜를 눌러 고치고, 아래 칸에 본문을 적으면 방문자는 제목을 눌러 펼쳐 봅니다(본문이 없으면 제목만). <button type="button" class="ed-chip" data-notice-add>+ 공지 추가</button></p>' : ''}
   </div>
@@ -1554,6 +1639,11 @@ function setupNavigation() {
 let timers = [];
 function setupBehaviors() {
   timers.forEach(fn => fn()); timers = [];
+  document.querySelectorAll('[data-ncat-f]').forEach(b => b.addEventListener('click', () => {
+    const f = b.dataset.ncatF;
+    document.querySelectorAll('[data-ncat-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    document.querySelectorAll('.nlist [data-ncat]').forEach(it => { it.hidden = !!f && it.dataset.ncat !== f; });
+  }));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 히어로 슬라이더

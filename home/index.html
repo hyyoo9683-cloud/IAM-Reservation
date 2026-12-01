@@ -26,7 +26,7 @@
   --pad:clamp(20px,4vw,64px);
   --max:1440px;
   --ease:cubic-bezier(.2,.7,.1,1);
-  --css-ver:"2026-11-03zefgh";  /* home.js의 CSS_VER와 같게 — 스타일을 바꾸면 둘 다 올릴 것 */
+  --css-ver:"2026-12-01a";  /* home.js의 CSS_VER와 같게 — 스타일을 바꾸면 둘 다 올릴 것 */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -961,6 +961,30 @@ body.booting #main,body.booting #footer-slot{visibility:hidden}
   .rent-band .btns{opacity:.6}
 }
 .wo-past-note{font-size:14px;color:var(--mute);margin:-4px 0 18px}
+
+/* ---------- 2026-12-01: 공간 소개·대관 안내 보강 ---------- */
+.hall-stats .stats.one{grid-template-columns:1fr;justify-items:center;text-align:center}
+.hall-stats .stats.one .stat{padding-right:0}
+.mid-photos{padding:clamp(40px,5vw,72px) 0 0}
+.mp-grid{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:clamp(16px,2.4vw,32px)}
+.mp{margin:0}
+.mp figcaption{margin-top:12px;font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+.zoomable img{cursor:zoom-in}
+.plan-set .pset img.ps-one{background:#fff}
+.b1-text{margin-top:16px;font-size:15px;line-height:1.85;color:#444;white-space:pre-line}
+.b1-files{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+.nitem[hidden]{display:none}
+.ncats{margin-bottom:22px}
+html.zoom-lock{overflow:hidden}
+.zoom-ov{position:fixed;inset:0;z-index:300;background:rgba(10,10,10,.92);display:flex;flex-direction:column}
+.zoom-sc{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:56px 16px 40px;touch-action:pinch-zoom pan-x pan-y;-webkit-overflow-scrolling:touch}
+.zoom-sc img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;cursor:zoom-in;border-radius:2px}
+.zoom-ov.big .zoom-sc{align-items:flex-start;justify-content:flex-start}
+.zoom-ov.big .zoom-sc img{max-width:none;max-height:none;width:auto;cursor:zoom-out}
+.zoom-x{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;display:grid;place-items:center}
+.zoom-x:hover{background:rgba(255,255,255,.26)}
+.zoom-tip{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:rgba(255,255,255,.6);font-size:12.5px;pointer-events:none}
+@media (max-width:640px){.mp-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body class="booting">
