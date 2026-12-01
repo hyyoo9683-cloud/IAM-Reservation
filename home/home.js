@@ -560,7 +560,7 @@ function pageBlocks(id) {
 function spaceBody(id) {
   const P = `pages.${id}`;
   const photos = (state.space?.photos || []).filter(Boolean);
-  // 아이엠홀 페이지와 같은 구성(2026-12-01): 대표 사진(여러 장) → 문구 → 숫자 띠(면적·수용 인원) → 구조도 → 좌석 안내(누르면 크게)
+  // 아이엠홀 페이지와 같은 구성(2026-12-01): 대표 사진(여러 장) → 문구 → 숫자 띠(면적·수용 인원) → 구조도(누르면 크게) — 좌석 안내는 사용자 요청으로 뺌
   return `
 <section class="page-vision" data-sec="page">
   <div class="wrap">
@@ -571,7 +571,7 @@ function spaceBody(id) {
   </div>
 </section>
 ${hallStats(`${P}.stats`)}
-${factsSec(planRow(`${P}.planImg`, `${P}.planTitle`, `${P}.planEn`, 'Floor Plan', '구조도') + planRow(`${P}.seatImg`, `${P}.seatTitle`, `${P}.seatEn`, 'Seating', '좌석 안내'))}
+${factsSec(planRow(`${P}.planImg`, `${P}.planTitle`, `${P}.planEn`, 'Floor Plan', '구조도'))}
 ${rentLink(id)}`;
 }
 // 공간 소개 페이지 맨 아래 한 줄: 대관 정보는 대관 안내에서 (둘러보는 분에게는 눈에 띄지 않게)
