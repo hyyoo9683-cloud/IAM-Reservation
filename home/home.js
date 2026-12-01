@@ -782,7 +782,6 @@ function hallBody() {
     ${rich(`${H}.intro`, 'p', 'vision rv')}
   </div>
 </section>
-${hallStats('pages.hall.stats', 1)}
 ${midPhotos(H, [['seatPhotos', 'seatPhotosTitle', '객석 사진'], ['ledPhotos', 'ledPhotosTitle', '프로젝터 · LED 사진']])}
 ${factsSec(planRow(`${H}.seatImg`, `${H}.seatTitle`, `${H}.seatEn`, 'Seating', '좌석배치도'))}
 ${rentLink('hall')}`;
