@@ -436,15 +436,15 @@ body{font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic
 .total .kor{font-size:9px;color:#777;margin-top:3px;}
 .total .amt{font-size:22px;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
 .tb{width:100%;border-collapse:collapse;}
-.tb th{font-size:8.5px;font-weight:600;color:#888;text-align:left;padding:0 6px 7px;border-bottom:1px solid #111;}
+.tb th{font-size:9.5px;font-weight:600;color:#888;text-align:left;padding:0 6px 7px;border-bottom:1px solid #111;}
 .tb th.n{text-align:right;}
-.tb td{padding:7px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:10px;}
+.tb td{padding:8px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:11.5px;}
 .tb td.it{font-weight:500;}
-.tb .dt{color:#666;font-size:9px;font-weight:400;line-height:1.5;margin-top:2px;}
+.tb .dt{color:#555;font-size:10.5px;font-weight:400;line-height:1.5;margin-top:2px;}
 .tb tfoot td{border-bottom:none;padding:5px 6px;color:#555;}
 .tb tfoot td:first-child{text-align:right;}
 .tb tfoot tr:first-child td{border-top:1px solid #111;padding-top:10px;}
-.tb tfoot tr.grand td{color:#111;font-size:13px;font-weight:700;padding-top:9px;}
+.tb tfoot tr.grand td{color:#111;font-size:14px;font-weight:700;padding-top:9px;}
 .tb tfoot tr.grand td span{font-size:8.5px;font-weight:500;color:#888;margin-left:6px;}
 .info{margin-top:18px;padding-top:10px;border-top:.5px solid #ccc;font-size:8.8px;color:#555;line-height:1.75;}
 .info dl{display:grid;grid-template-columns:64px 1fr;row-gap:2px;}
@@ -465,7 +465,7 @@ ${forPdf ? 'html,body{background:#fff;} .page{width:210mm;min-height:297mm;paddi
 
 <div class="meta">
   <div class="m"><div class="k">수신</div><div class="v">${esc(clientNm)} 귀하</div>${clientBiz ? `<div class="s">사업자등록번호 ${esc(clientBiz)}</div>` : ''}</div>
-  <div class="m"><div class="k">발행일</div><div class="v">${issueDateFmt}</div><div class="s">발행일로부터 7일간 유효</div></div>
+  <div class="m"><div class="k">발행일</div><div class="v">${issueDateFmt}</div></div>
   <div class="m"><div class="k">공간 · 목적</div><div class="v">${esc(venue)}</div><div class="s">${esc(purpose)}</div></div>
   <div class="m"><div class="k">공급자</div><div class="v">${ISSUER.name}</div><div class="s">대표 ${ISSUER.ceo} (인) · ${ISSUER.phone}<br>${ISSUER.address}</div></div>
 </div>
@@ -642,10 +642,13 @@ async function makePdf(html, fname) {
     const pagesEl = [...fd.querySelectorAll('.page')];
     for (let i = 0; i < pagesEl.length; i++) {
       const canvas = await window.html2canvas(pagesEl[i], { scale: 2.5, backgroundColor: '#ffffff', logging: false });
-      let w = 210, h = canvas.height * 210 / canvas.width;
-      if (h > 297) { w = w * 297 / h; h = 297; }
-      if (i > 0) pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (210 - w) / 2, 0, w, h);
+      // 가로 첨부 페이지는 A4 가로(297×210), 나머지는 A4 세로(210×297). 넘치면 비율 유지 축소
+      const land = pagesEl[i].classList.contains('land');
+      const PW = land ? 297 : 210, PH = land ? 210 : 297;
+      let w = PW, h = canvas.height * PW / canvas.width;
+      if (h > PH) { w = w * PH / h; h = PH; }
+      if (i > 0) pdf.addPage('a4', land ? 'landscape' : 'portrait');
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (PW - w) / 2, 0, w, h);
     }
     pdf.save(fname);
     return true;

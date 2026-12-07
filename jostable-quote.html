@@ -309,7 +309,7 @@ async function pdfToImages(file) {
     cv.width = vp.width; cv.height = vp.height;
     const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
     await page.render({ canvasContext: ctx, viewport: vp }).promise;
-    out.push(cv.toDataURL('image/jpeg', 0.92));
+    out.push({ url: cv.toDataURL('image/jpeg', 0.92), land: vp.width > vp.height });
   }
   return out;
 }
@@ -323,7 +323,8 @@ window.addEquipFiles = async files => {
         equipImgs.push({ name: f.name, pages: await pdfToImages(f) });
       } else if (f.type.startsWith('image/')) {
         const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
-        equipImgs.push({ name: f.name, pages: [url] });
+        const land = await new Promise(r => { const im = new Image(); im.onload = () => r(im.naturalWidth > im.naturalHeight); im.onerror = () => r(false); im.src = url; });
+        equipImgs.push({ name: f.name, pages: [{ url, land }] });
       } else {
         alert(`${f.name}: PDF 또는 이미지(JPG/PNG) 파일만 첨부할 수 있습니다.`);
       }
@@ -498,7 +499,7 @@ window.printPackage = async (mode = 'print') => {
       ${header('견적서', 'QUOTATION')}
       ${meta([
         ['수신', `${esc(client)} 귀하`, [s['f-org'] && s['f-name'] ? `담당 ${esc(s['f-name'])}` : '', s['f-client-biz'] ? `사업자등록번호 ${esc(s['f-client-biz'])}` : ''].filter(Boolean).join(' · ')],
-        ['발행일', issueFmt, '발행일로부터 7일간 유효'],
+        ['발행일', issueFmt, ''],
         ['행사', esc(s['f-purpose'] || '–'), `${s['f-date'] ? fmtDate(s['f-date']) : '일자 미정'} ${esc(timeStr)}${s['f-people'] ? ` · ${esc(s['f-people'])}명` : ''}`],
         ['공급자', issuerLines[0], issuerLines.slice(1).join(' · ')],
       ])}
@@ -537,8 +538,8 @@ window.printPackage = async (mode = 'print') => {
 
   // 2) 장비 세부내역 — 첨부한 업체 견적서를 견적서 뒤에 페이지로 붙임
   if (incEquip) {
-    const all = equipImgs.flatMap(f => f.pages.map((url, k) => ({ url, name: f.name, k: k + 1, n: f.pages.length })));
-    all.forEach((im, idx) => pages.push(`<section class="page img-page">
+    const all = equipImgs.flatMap(f => f.pages.map((pg, k) => ({ url: pg.url, land: pg.land, name: f.name, k: k + 1, n: f.pages.length })));
+    all.forEach((im, idx) => pages.push(`<section class="page img-page${im.land ? ' land' : ''}">
       <div class="img-cap"><span><b>별첨 ${idx + 1}</b> · 음향·영상 장비 세부내역${s['f-vendor'] ? ` (${esc(s['f-vendor'])})` : ''}</span><span>${esc(im.name)}${im.n > 1 ? ` ${im.k}/${im.n}` : ''}</span></div>
       <img src="${im.url}"></section>`));
   }
@@ -577,18 +578,18 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
 .total .amt{font-size:22px;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
 /* 표 */
 .tb{width:100%;border-collapse:collapse;}
-.tb th{font-size:8.5px;font-weight:600;color:#888;text-align:left;padding:0 6px 7px;border-bottom:1px solid #111;}
+.tb th{font-size:9.5px;font-weight:600;color:#888;text-align:left;padding:0 6px 7px;border-bottom:1px solid #111;}
 .tb th.n{text-align:right;}
-.tb td{padding:6px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:10px;}
+.tb td{padding:7px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:11.5px;}
 .tb td.it{font-weight:500;}
-.tb td.dt{color:#666;font-size:9px;line-height:1.5;}
-.tb tr.sec td{padding-top:11px;font-size:9px;font-weight:700;letter-spacing:.04em;color:#111;border-bottom:.5px solid #bbb;}
-.tb tr.sub td{color:#888;font-size:9px;border-bottom:none;padding-top:4px;padding-bottom:4px;}
+.tb td.dt{color:#555;font-size:10.5px;line-height:1.5;}
+.tb tr.sec td{padding-top:11px;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#111;border-bottom:.5px solid #bbb;}
+.tb tr.sub td{color:#888;font-size:10px;border-bottom:none;padding-top:4px;padding-bottom:4px;}
 .tb tr.sub td:first-child{text-align:right;}
 .tb tfoot td{border-bottom:none;padding:5px 6px;color:#555;}
 .tb tfoot td:first-child{text-align:right;}
 .tb tfoot tr:first-child td{border-top:1px solid #111;padding-top:10px;}
-.tb tfoot tr.grand td{color:#111;font-size:13px;font-weight:700;padding-top:9px;}
+.tb tfoot tr.grand td{color:#111;font-size:14px;font-weight:700;padding-top:9px;}
 .tb tfoot tr.grand td span{font-size:8.5px;font-weight:500;color:#888;margin-left:6px;}
 /* 장비 별도 */
 .extra{margin-top:12px;border-top:.5px solid #ccc;}
@@ -606,10 +607,14 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
 .img-cap{display:flex;justify-content:space-between;font-size:9px;color:#666;margin-bottom:8px;padding-bottom:6px;border-bottom:.5px solid #ccc;text-align:left;}
 .img-cap b{color:#111;}
 .img-page img{max-width:100%;max-height:250mm;object-fit:contain;}
+@page land { size:A4 landscape; margin:12mm 14mm; }
+.page.land{page:land;}
+.page.land img{max-height:172mm;}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 ${mode === 'pdf' ? `/* PDF 변환용: 화면에서 A4 한 장 크기로 배치 */
 html,body{background:#fff;}
-.page{width:210mm;min-height:297mm;padding:16mm 15mm 14mm;overflow:hidden;}` : ''}
+.page{width:210mm;min-height:297mm;padding:16mm 15mm 14mm;overflow:hidden;}
+.page.land{width:297mm;min-height:210mm;height:210mm;padding:12mm 14mm;}` : ''}
 </style></head><body>${pages.join('')}</body></html>`;
 
   if (mode === 'pdf') {
@@ -671,11 +676,13 @@ async function makePdf(html, fname) {
     const pagesEl = [...fd.querySelectorAll('.page')];
     for (let i = 0; i < pagesEl.length; i++) {
       const canvas = await window.html2canvas(pagesEl[i], { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
-      // A4(210×297mm)에 맞추되, 내용이 길면 비율 유지 축소
-      let w = 210, h = canvas.height * 210 / canvas.width;
-      if (h > 297) { w = w * 297 / h; h = 297; }
-      if (i > 0) pdf.addPage();
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (210 - w) / 2, 0, w, h);
+      // 가로 첨부 페이지는 A4 가로(297×210), 나머지는 A4 세로(210×297). 넘치면 비율 유지 축소
+      const land = pagesEl[i].classList.contains('land');
+      const PW = land ? 297 : 210, PH = land ? 210 : 297;
+      let w = PW, h = canvas.height * PW / canvas.width;
+      if (h > PH) { w = w * PH / h; h = PH; }
+      if (i > 0) pdf.addPage('a4', land ? 'landscape' : 'portrait');
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (PW - w) / 2, 0, w, h);
     }
     pdf.save(fname);
     return true;
