@@ -145,7 +145,13 @@ export const DEFAULT_CONTENT = {
     // facts: 시설 안내 표 [{k, v}] — 값이 비어 있는 줄은 방문자 화면에서 숨김 / usage: 이용 안내 목록(굵게 가능)
     aaron: {
       eyebrow: 'Seminar Room · 2F', title: '아론홀', lead: '세미나 · 강의 · 소모임',
-      img: '', space: '아론홀', blocks: [],
+      img: '', imgs: [], space: '아론홀', blocks: [],
+      // 공간 소개 페이지(아이엠홀 페이지와 같은 구성, 2026-12-01): 숫자 띠(면적·수용 인원, 숫자가 빈 칸은 숨김)·구조도(누르면 크게)
+      stats: [
+        { n: '174.5', unit: '㎡', title: '면적', desc: '' },
+        { n: '50', unit: '명', title: '최대 수용 인원', desc: '최소 15명' },
+      ],
+      planEn: 'Floor Plan', planTitle: '구조도', planImg: '',
       schedLead: '아론홀 예약 현황입니다. 날짜를 누르면 그날 예약된 시간을 볼 수 있습니다.',   // 대관 안내 아론홀 탭 달력 위 안내(홀마다 따로, 2026-11-03)
       headline: '케이터링이 가능한 **소규모 세미나실**',
       intro: '아이엠센터 2층에 자리한 아론홀은 공동체 안에서\n영적인 기쁨을 나누고 교제하는 특별한 기독교 문화 공간입니다.\n세미나 · 강의 · 소규모 모임에 적합한 공간으로 케이터링 이용이 가능합니다.',
@@ -169,7 +175,12 @@ export const DEFAULT_CONTENT = {
     },
     sharon: {
       eyebrow: 'Seminar Room · 6F', title: '샤론홀', lead: '세미나 · 워크숍 · 모임',
-      img: '', space: '샤론홀', blocks: [],
+      img: '', imgs: [], space: '샤론홀', blocks: [],
+      stats: [
+        { n: '', unit: '㎡', title: '면적', desc: '' },
+        { n: '140', unit: '명', title: '최대 수용 인원', desc: '최소 50명' },
+      ],
+      planEn: 'Floor Plan', planTitle: '구조도', planImg: '',
       schedLead: '샤론홀 예약 현황입니다. 날짜를 누르면 그날 예약된 시간을 볼 수 있습니다.',   // 대관 안내 샤론홀 탭 달력 위 안내(홀마다 따로, 2026-11-03)
       headline: '**소규모 세미나실**',
       intro: '아이엠센터 6층에 자리한 샤론홀은 공동체 안에서\n영적인 기쁨을 나누고 교제하는 특별한 기독교 문화 공간입니다.\n세미나 · 강의 · 소규모 모임에 적합한 공간으로 케이터링 이용이 가능합니다.\n단, 카펫이 설치된 공간으로 홀 내부에는 생수를 제외한 음식·음료 반입이 제한됩니다.',
@@ -209,7 +220,9 @@ export const DEFAULT_CONTENT = {
         { n: '8.5', unit: 'm', title: '천정 높이', desc: '백스테이지 천정 높이 2.2m' },
       ],
       seatEn: 'Seating', seatTitle: '좌석안내', seatImg: '',
-      stageEn: 'Stage Plan', stageTitle: '무대 도면',
+      // 공간 소개 페이지 가운데 사진 묶음(2026-12-01): 객석 사진·프로젝터·LED 사진(누르면 크게, 사진이 없는 묶음은 숨김)
+      seatPhotos: [], seatPhotosTitle: '객석', ledPhotos: [], ledPhotosTitle: '프로젝터 · LED',
+      stageEn: 'Stage Plan', stageTitle: '무대 도면', stageImgs: [],   // 무대 도면 여러 장(예전 한 장짜리 stageImg는 첫 장으로)
       specs: [
         { en: 'Facilities', h: '시설 안내', rows: [
           { k: '일반 객석 수', v: '747석' },
@@ -283,13 +296,15 @@ export const DEFAULT_CONTENT = {
       // 온라인 신청 탭(./?page=rental&tab=apply) — 예약 시스템 venue-apply.html과 같은 내용을 venue_requests에 저장(인트라넷 '대관 신청 관리'에서 처리)
       apply: {
         en: 'Application', title: '온라인 대관 신청',
-        intro: '외부 단체·기관의 세미나실(아론홀·샤론홀) 대관 신청서입니다.\n신청서를 보내 주시면 담당자가 확인 후 연락드립니다. **신청서 제출만으로 예약이 확정되지는 않습니다.**',
-        hallNote: '아이엠홀 대관은 공연 계획 등 협의가 필요해 전화·이메일로 먼저 문의해 주십시오.',
+        intro: '외부 단체·기관의 아이엠홀·세미나실(아론홀·샤론홀) 대관 신청서입니다.\n신청서를 보내 주시면 담당자가 확인 후 연락드립니다. **신청서 제출만으로 예약이 확정되지는 않습니다.**',
+        hallNote: '아이엠홀은 공연 계획서 등 추가 협의가 필요합니다. 신청서를 보내 주시면 담당자가 확인 후 연락드립니다.',   // 아이엠홀을 골랐을 때만 보임
         doneTitle: '대관 신청이 접수되었습니다',
         doneText: '신청해 주셔서 감사합니다.\n담당자가 내용을 확인한 뒤 연락드리겠습니다.',
       },
       rulesHidden: true,
       hall: {
+        // 지하 1층 안내(2026-12-01): 사진 여러 장·설명·첨부 파일(PDF 등) — 모두 비어 있으면 방문자에게 숨김
+        b1En: 'B1 Floor', b1Title: '지하 1층 안내', b1Imgs: [], b1Text: '', files: [],
         steps: [
           { t: '대관 문의', d: '대관 현황 확인(온라인, 전화 문의)' },
           { t: '신청서 작성', d: '온라인(이메일, 사이트)\n제출 서류: 예약 신청서, 공연 계획서' },
@@ -542,6 +557,8 @@ const LEGACY_DEFAULTS = [
   ['pages.schedule.lead', '아론홀·샤론홀의 예약 현황입니다. 날짜를 누르면 그날 예약된 시간을 볼 수 있어요.'],
   ['pages.schedule.note', '표시된 시간은 확정된 예약입니다. 비어 있는 시간도 사정에 따라 대관이 어려울 수 있으니 신청 전 문의해 주세요.'],
   ['pages.rental.apply.hallNote', '아이엠홀 대관은 공연 계획 등 협의가 필요해 전화·이메일로 먼저 문의해 주세요.'],
+  ['pages.rental.apply.hallNote', '아이엠홀 대관은 공연 계획 등 협의가 필요해 전화·이메일로 먼저 문의해 주십시오.'],
+  ['pages.rental.apply.intro', '외부 단체·기관의 세미나실(아론홀·샤론홀) 대관 신청서입니다.\n신청서를 보내 주시면 담당자가 확인 후 연락드립니다. **신청서 제출만으로 예약이 확정되지는 않습니다.**'],
   // 2026-10-26 아이엠센터 메뉴에 '공지사항' 추가 — 예전 기본 메뉴 그대로면 새 메뉴로
   ['nav.center', [{ label: '아이엠센터 소개', link: './?page=about' }, { label: '방문가이드', link: './?page=guide' }]],
   ['nav.center', [{ label: '아이엠센터 소개', link: './?page=about' }, { label: '조직도', link: './?page=org' }, { label: '방문가이드', link: './?page=guide' }]],

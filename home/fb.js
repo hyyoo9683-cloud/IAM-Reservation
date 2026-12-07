@@ -53,6 +53,14 @@ export async function uploadImage(file, folder = 'site/homepage') {
   const snap = await uploadBytes(ref(storage, path), blob, { contentType: 'image/jpeg', cacheControl: LONG_CACHE });
   return getDownloadURL(snap.ref);
 }
+// 첨부 파일(PDF·한글·이미지 등, 2026-12-01): 줄이지 않고 그대로 site/files/ 아래에 저장 → 공개 URL 반환(파일 이름은 원래 이름을 살려 받을 때 알아보기 쉽게)
+export async function uploadFile(file, folder = 'site/files') {
+  const { storage, ref, uploadBytes, getDownloadURL } = await storageApi();
+  const safe = String(file.name || 'file').replace(/[^\w.\-가-힣 ()]/g, '_').slice(-80);
+  const path = `${folder}/${Date.now()}_${safe}`;
+  const snap = await uploadBytes(ref(storage, path), file, { contentType: file.type || 'application/octet-stream', cacheControl: LONG_CACHE, contentDisposition: `inline; filename*=UTF-8''${encodeURIComponent(file.name || 'file')}` });
+  return getDownloadURL(snap.ref);
+}
 // 예전에 올린 사진(저장 안 함 설정)에 '1년 저장' 설정을 붙임 — 사진 파일 자체는 그대로, 설정만 바꿈.
 // 관리자가 편집 모드를 열 때 한 번씩 실행(이미 바꾼 주소는 이 브라우저에 기억해 두고 건너뜀). 권한이 없는 사진은 조용히 넘어감
 export async function fixImageCache(urls) {

@@ -1,7 +1,7 @@
 // 아이엠센터 홈페이지 — 관리자 편집 모드
 // · 글자: 클릭해서 바로 수정  · 사진: '사진 바꾸기'로 업로드  · 링크: '링크' 버튼으로 주소 변경
 // · 섹션: 순서 바꾸기 / 숨기기  · '게시하기'를 눌러야 방문자에게 반영 (이전 버전은 자동 보관)
-import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, authApi, isAdminAccount, uploadImage, fixImageCache } from './fb.js';
+import { db, doc, getDoc, setDoc, addDoc, collection, serverTimestamp, authApi, isAdminAccount, uploadImage, uploadFile, fixImageCache } from './fb.js';
 import { state, render, floorRank, defaultFloorBtns, allFloors, floorSummary } from './home.js';
 import { getPath, setPath, SECTION_LABELS, normalizeLink } from './content.js';
 
@@ -279,6 +279,38 @@ function decorate() {
       pickImage(path, box);
     });
     el.appendChild(box);
+  });
+
+  // 2-1) 첨부 파일(data-file="경로"): 파일을 올리면 그 주소를 경로에 저장(링크 단추로 주소를 직접 넣어도 됨)
+  document.querySelectorAll('[data-file]').forEach(el => {
+    const path = el.dataset.file;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'ed-chip ed-link side';
+    chip.contentEditable = 'false';
+    chip.textContent = getPath(draft, path) ? '📎 파일 바꾸기' : '📎 파일 올리기';
+    chip.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.onchange = async () => {
+        const f = input.files[0];
+        if (!f) return;
+        if (f.size > 30 * 1024 * 1024) { alert('30MB 이하 파일만 올릴 수 있습니다.'); return; }
+        chip.textContent = '업로드 중…'; chip.disabled = true;
+        try {
+          setPath(draft, path, await uploadFile(f));
+          render(); updateStatus();
+          toast('파일을 올렸습니다. 게시해야 방문자에게 보입니다.');
+        } catch (err) {
+          console.error(err);
+          alert('파일 업로드에 실패했습니다: ' + (err.message || err));
+          chip.textContent = '📎 파일 올리기'; chip.disabled = false;
+        }
+      };
+      input.click();
+    });
+    el.insertAdjacentElement('afterend', chip);
   });
 
   // 3) 링크
