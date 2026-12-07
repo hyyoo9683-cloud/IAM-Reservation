@@ -351,6 +351,14 @@ function compute() {
   facility.push({ item: '운영 지원 인력', detail: '행사 전/후 서비스 및 매장 마감 관리 (기본 2시간)', amt: JT.staff.base });
   if (exStaff) facility.push({ item: '운영 지원 인력 — 시간 초과', detail: `1시간 × ${exStaff} (시간당 ${comma(JT.staff.unitPrice)}원)`, amt: exStaff * JT.staff.unitPrice });
   if ($('f-cleaning').checked) facility.push({ item: '클리닝 차지', detail: '외부 음식 잔반·분리수거·폐기 실비 (건당)', amt: JT.cleaning });
+  // 음향·영상 장비 — 대관 및 운영 지원 항목으로 합산 (세부내역은 업체 견적서 별첨)
+  const equipOn    = $('f-equip-on').checked;
+  const equipTotal = equipOn ? (parseInt($('f-equip-total').value) || 0) : 0;
+  const equipRows = [];
+  if (equipTotal) {
+    const hasAtt = equipImgs.length > 0 && $('pr-equip').checked;
+    equipRows.push({ item: '음향·영상 장비 대여', detail: [val('f-vendor'), hasAtt ? '세부내역 별첨' : ''].filter(Boolean).join(' · ') || '협력업체', amt: equipTotal });
+  }
 
   const drinkRows = drinks.filter(d => (parseInt(d.sets)||0) > 0).map(d => {
     const m = JT.drinks[d.kind];
@@ -366,19 +374,17 @@ function compute() {
   const adjRows = adjAmt ? [{ item: val('f-adj-label') || '조정 금액', detail: '', amt: adjAmt }] : [];
 
   const sum = a => a.reduce((s, r) => s + r.amt, 0);
-  const sFac = sum(facility), sDrink = sum(drinkRows), sMeal = sum(mealRows), sAdj = sum(adjRows);
-  const gross = sFac + sDrink + sMeal + sAdj;
+  const sFac = sum(facility), sEquip = sum(equipRows), sDrink = sum(drinkRows), sMeal = sum(mealRows), sAdj = sum(adjRows);
+  const gross = sFac + sEquip + sDrink + sMeal + sAdj;
 
   // 요금표 금액은 부가세 포함 가격 (조스테이블 확인) — 부가세를 따로 더하지 않음
   const vatIncl = true;
   const total  = gross;
   const supply = Math.round(total / 1.1), vat = total - supply;   // 이력 저장용 참고값
 
-  const equipOn  = $('f-equip-on').checked;
-  const equipTotal = equipOn ? (parseInt($('f-equip-total').value) || 0) : 0;   // 업체 견적서 총액
 
   return { facility, drinkRows, mealRows, adjRows, sFac, sDrink, sMeal, sAdj, supply, vat, total, vatIncl,
-           equipOn, equipTotal, exSpace, exStaff };
+           equipOn, equipTotal, equipRows, sEquip, exSpace, exStaff };
 }
 
 function warnings() {
@@ -410,15 +416,13 @@ function warnings() {
 window.updateCalc = () => {
   const c = compute();
   $('c-fac').textContent   = comma(c.sFac);
+  $('row-equip').style.display = c.sEquip ? '' : 'none';
+  $('c-equip').textContent = comma(c.sEquip);
   $('c-drink').textContent = c.sDrink ? comma(c.sDrink) : '–';
   $('c-meal').textContent  = c.sMeal ? comma(c.sMeal) : '–';
   $('row-adj').style.display = c.sAdj ? '' : 'none';
   $('c-adj').textContent   = (c.sAdj > 0 ? '+' : '') + comma(c.sAdj);
   $('c-total').textContent  = comma(c.total);
-  $('row-equip').style.display = c.equipOn ? '' : 'none';
-  $('c-equip').textContent  = comma(c.equipTotal);
-  $('row-grand').style.display = c.equipOn ? '' : 'none';
-  $('c-grand').textContent  = comma(c.total + c.equipTotal);
   $('c-fac-detail').textContent = [c.exSpace ? `장소 초과 ${c.exSpace}×30분` : '', c.exStaff ? `인력 초과 ${c.exStaff}시간` : '', $('f-cleaning').checked ? '클리닝' : ''].filter(Boolean).join(' · ');
   const w = warnings();
   $('warn-box').style.display = w.length ? '' : 'none';
@@ -507,6 +511,7 @@ window.printPackage = async (mode = 'print') => {
         <thead><tr><th>항목</th><th>내용</th><th class="n">금액 (VAT 포함)</th></tr></thead>
         <tbody>
           ${sec('대관 및 운영 지원', c.facility, c.sFac)}
+          ${sec('음향·영상 장비', c.equipRows, c.sEquip)}
           ${sec('음료', c.drinkRows, c.sDrink)}
           ${sec('케이터링', c.mealRows, c.sMeal)}
           ${sec('기타 조정', c.adjRows, c.sAdj)}
@@ -515,11 +520,6 @@ window.printPackage = async (mode = 'print') => {
           <tr class="grand"><td colspan="2">합계 <span>VAT 포함 · 100% 선결제</span></td><td class="n">₩ ${comma(c.total)}</td></tr>
         </tfoot>
       </table>
-      ${c.equipOn ? `
-      <div class="extra">
-        <div class="row"><div><b>별도 · 음향·영상 장비</b>${s['f-vendor'] ? ` — ${esc(s['f-vendor'])}` : ''}${incEquip ? ' <span class="att">세부내역 별첨</span>' : ''}<div class="s">업체 발행 견적 기준 · 계약 및 결제는 해당 업체와 별도 진행</div></div><div class="n">₩ ${comma(c.equipTotal)}</div></div>
-        <div class="row strong"><div>총 예상 비용 <span class="s">(Joe's Table + 장비, 참고용)</span></div><div class="n">₩ ${comma(c.total + c.equipTotal)}</div></div>
-      </div>` : ''}
       <div class="info">
         <dl>
           <dt>결제</dt><dd>예약 승인 시 100% 전액 선결제 (계좌이체 또는 법인카드) · 신청자 성명 또는 단체명으로 입금</dd>
@@ -926,7 +926,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
         </div>
         <div class="fg"><div class="lbl">장비 금액 (원)</div>
           <input type="number" id="f-equip-total" min="0" step="1000" placeholder="업체 견적서의 총액" oninput="updateCalc()">
-          <div class="hint">견적서 첫 페이지에는 이 금액만 표시되고, 아래 첨부한 업체 견적서가 「세부내역 별첨」으로 뒤에 붙습니다.</div></div>
+          <div class="hint">견적서에 「음향·영상 장비」 항목(대관 및 운영 지원 아래)으로 이 금액이 들어가고, 아래 첨부한 업체 견적서가 「세부내역 별첨」으로 뒤에 붙습니다.</div></div>
         <div class="fg"><div class="lbl">업체 견적서 첨부 (PDF · JPG · PNG)</div>
           <input type="file" id="f-equip-img" accept="application/pdf,image/*" multiple onchange="addEquipFiles(this.files)">
           <div class="hint">PDF는 페이지마다 견적서 뒤에 한 장씩 붙습니다. 첨부 파일은 발행 이력에 저장되지 않으니 재발행 시 다시 첨부해 주세요.</div>
@@ -949,18 +949,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
       <div class="calc-card">
         <div class="calc-title">금액 계산</div>
         <div class="calc-row"><span class="calc-label">3-1. 대관·운영 지원비<small id="c-fac-detail"></small></span><span class="calc-val" id="c-fac">–</span></div>
+        <div class="calc-row" id="row-equip" style="display:none"><span class="calc-label">음향·영상 장비</span><span class="calc-val" id="c-equip">–</span></div>
         <div class="calc-row"><span class="calc-label">3-2. 음료</span><span class="calc-val" id="c-drink">–</span></div>
         <div class="calc-row"><span class="calc-label">3-3. 케이터링</span><span class="calc-val" id="c-meal">–</span></div>
         <div class="calc-row" id="row-adj" style="display:none"><span class="calc-label">조정</span><span class="calc-val" id="c-adj" style="color:var(--red)">–</span></div>
         <div class="calc-total"><span>조스테이블 결제 금액 (VAT 포함)</span><span id="c-total">–</span></div>
-        <div class="calc-grand" id="row-equip" style="display:none"><span>＋ 장비 (업체 별도 결제)</span><b id="c-equip">–</b></div>
-        <div class="calc-grand" id="row-grand" style="display:none"><span>총 예상 비용 (참고)</span><b id="c-grand">–</b></div>
         <div id="warn-box" style="display:none"></div>
 
         <div class="print-opts">
           <div class="lbl">출력 문서</div>
           <label><input type="checkbox" id="pr-quote" checked> 종합 견적서 (선택 항목·금액)</label>
-          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked> 장비 세부내역 첨부 (<span id="pr-equip-cnt">0</span>쪽)</label>
+          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked onchange="updateCalc()"> 장비 세부내역 첨부 (<span id="pr-equip-cnt">0</span>쪽)</label>
           <label style="color:var(--text3)"><input type="checkbox" id="pr-save" checked> 발행 이력에 저장</label>
         </div>
         <div style="display:flex;gap:8px">
