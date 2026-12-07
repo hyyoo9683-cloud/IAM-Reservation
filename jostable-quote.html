@@ -156,20 +156,16 @@ function numToKor(n) {
 function initForm() {
   $('f-issue-date').value = todayStr();
   renderDrinks(); renderMeals(); renderEquip(); renderImgs();
-  toggleEquip(); toggleRelated();
+  toggleEquip();
   updateCalc();
 }
 
 window.setCategory = v => {
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.val === v));
 };
-window.toggleRelated = () => {
-  $('f-related-org-wrap').style.display = $('f-related').value === 'related' ? '' : 'none';
-};
 window.onFoodChange = () => {
   // 외부 음식 반입 시 클리닝 차지 자동 체크
   $('f-cleaning').checked = $('f-ext-food').checked;
-  $('f-ext-food-items-wrap').style.display = $('f-ext-food').checked ? '' : 'none';
   updateCalc();
 };
 window.onTimeChange = () => {
@@ -416,12 +412,11 @@ window.updateCalc = () => {
   $('warn-box').style.display = w.length ? '' : 'none';
   $('warn-box').innerHTML = w.map(x => `<div>⚠ ${esc(x)}</div>`).join('');
   $('pr-equip-wrap').style.display = c.equipOn ? '' : 'none';
-  $('pr-food-wrap').style.display  = $('f-ext-food').checked ? '' : 'none';
 };
 
 // ── 상태 저장/복원 ─────────────────────────────────────────
-const FIELDS = ['f-name','f-org','f-email','f-tel','f-related','f-related-org','f-site-mgr','f-site-tel',
-  'f-purpose','f-date','f-start','f-end','f-people','f-ext-food-items','f-request',
+const FIELDS = ['f-name','f-org','f-tel',
+  'f-purpose','f-date','f-start','f-end','f-people',
   'f-extra-space','f-extra-staff','f-adj-label','f-adj-amt','f-vendor','f-vendor-tel','f-memo','f-client-biz'];
 const CHECKS = ['f-ext-food','f-cleaning','f-equip-on','f-vat-incl'];
 function readState() {
@@ -440,9 +435,8 @@ function applyState(s) {
   meals  = (s.meals  || []).map(m => ({...m}));
   equip  = (s.equip  || []).map(e => ({...e}));
   equipImgs = [];
-  $('f-ext-food-items-wrap').style.display = $('f-ext-food').checked ? '' : 'none';
   renderDrinks(); renderMeals(); renderEquip(); renderImgs();
-  toggleEquip(); toggleRelated(); updateCalc();
+  toggleEquip(); updateCalc();
 }
 
 // ── 인쇄 ───────────────────────────────────────────────────
@@ -451,9 +445,7 @@ window.printPackage = async () => {
   const s = readState();
   const incQuote = $('pr-quote').checked;
   const incEquip = c.equipOn && $('pr-equip').checked;
-  const incApp   = $('pr-app').checked;
-  const incFood  = $('f-ext-food').checked && $('pr-food').checked;
-  if (!incQuote && !incEquip && !incApp && !incFood) { alert('출력할 문서를 하나 이상 선택해 주세요.'); return; }
+  if (!incQuote && !incEquip) { alert('출력할 문서를 하나 이상 선택해 주세요.'); return; }
 
   const category  = document.querySelector('.cat-btn.active')?.dataset.val || '신청';
   const issueDate = val('f-issue-date') || todayStr();
@@ -574,224 +566,6 @@ window.printPackage = async () => {
       <img src="${im.dataUrl}"></section>`));
   }
 
-  // 3) 예약 신청서 — 원본 「조스테이블 예약 신청서」 양식 그대로 (입력 내용 채움 선택)
-  if (incApp) {
-    const F   = $('pr-fill').checked;
-    const v   = x => F ? esc(x ?? '') : '';
-    const bx  = on => (F && on) ? '☑' : '☐';
-    const won = n => (F && n) ? comma(n) : '';
-    const sp  = n => c.vatIncl ? Math.round(n / 1.1) : n;   // 공급가액 환산
-    const [yy, mm, dd] = (s['f-date'] || '').split('-');
-    const wd = s['f-date'] ? ['일','월','화','수','목','금','토'][new Date(s['f-date'] + 'T00:00').getDay()] : '';
-    const [sh, smi] = (s['f-start'] || '').split(':');
-    const [eh, emi] = (s['f-end'] || '').split(':');
-    const blank = n => '&nbsp;'.repeat(n);
-    const dateTxt = F && s['f-date']
-      ? `${yy}년 ${+mm}월 ${+dd}일 (${wd}요일)`
-      : `20${blank(4)}년${blank(5)}월${blank(5)}일 (${blank(5)}요일)`;
-    const timeTxt = F && s['f-start'] && s['f-end'] ? `${sh} : ${smi} ~ ${eh} : ${emi}` : `${blank(6)}:${blank(6)}~${blank(6)}:`;
-
-    // 음료: 메뉴별 합산
-    const dAgg = k => {
-      const ls = drinks.filter(d => d.kind === k && (parseInt(d.sets) || 0) > 0);
-      return { on: ls.length > 0, sets: ls.reduce((a, d) => a + (parseInt(d.sets) || 0), 0),
-               amt: ls.reduce((a, d) => a + drinkAmt(d), 0), opts: ls.map(d => d.option),
-               names: ls.map(d => d.name).filter(Boolean) };
-    };
-    const optList = (k, ag) => JT.drinks[k].options.map(o =>
-      `${bx(ag.opts.includes(o.v))} ${o.v}${o.add ? ` (+${comma(o.add)}원)` : ''}`).join('<br>');
-    const drinkRow = (k, name) => {
-      const ag = dAgg(k), m = JT.drinks[k];
-      return `<tr><td class="b">${bx(ag.on)} ${name}</td><td>5L (15인 기준)</td><td>${comma(m.price)}원</td>
-        <td class="left">${optList(k, ag)}</td><td class="r">${F && ag.sets ? ag.sets : ''} 세트</td><td class="r">${won(ag.amt)} 원</td></tr>`;
-    };
-    const etcAg = dAgg('etc');
-
-    // 식사: 구분별 합산
-    const mAgg = k => {
-      const ls = meals.filter(m => m.kind === k && mealAmt(m) > 0);
-      return { ppl: ls.reduce((a, m) => a + (parseInt(m.people) || 0), 0), amt: ls.reduce((a, m) => a + mealAmt(m), 0),
-               unit: ls.length === 1 ? (parseInt(ls[0].unit) || 0) : 0, notes: ls.map(m => m.note).filter(Boolean) };
-    };
-    const mealRow = (k, name, base, start, ex) => {
-      const ag = mAgg(k);
-      const unitNote = F && ag.unit && ag.unit !== JT.meals[k].price ? `<br><span class="sm">(1인 ${comma(ag.unit)}원)</span>` : '';
-      return `<tr><td class="b">${name}</td><td>${base}</td><td>${start}</td><td class="left">${ex}</td>
-        <td class="r">${F && ag.ppl ? ag.ppl : ''} 명</td><td class="r">${won(ag.amt)} 원${unitNote}</td></tr>`;
-    };
-    const extraAg = mAgg('extra');
-
-    const exS = c.exSpace, exT = c.exStaff;
-    const equipItems = c.equipRows.map(e => e.item + (parseInt(e.qty) > 1 ? ` ×${e.qty}` : '')).filter(x => x.trim()).join(', ');
-
-    pages.push(`<section class="page of">
-      <div class="of-title">조스테이블 예약 신청서</div>
-      <table class="ot">
-        <tr><td colspan="4" class="sec">1. 신청자 정보</td></tr>
-        <tr><th>신청자 성명</th><td>${v(s['f-name'])}</td><th>소속 / 단체명</th><td>${v(s['f-org'])}</td></tr>
-        <tr><th>이메일</th><td>${v(s['f-email'])}</td><th>유관기관 여부</th>
-          <td>${bx(s['f-related'] !== 'related')} 해당없음<br>${bx(s['f-related'] === 'related')} 유관기관 (소속 : ${F && s['f-related'] === 'related' ? esc(s['f-related-org']) : blank(12)} )</td></tr>
-        <tr><th>연락처</th><td>${v(s['f-tel'])}</td><th>행사 현장 책임자</th><td>성명: ${v(s['f-site-mgr'])}<br>연락처 : ${v(s['f-site-tel'])}</td></tr>
-      </table>
-
-      <table class="ot">
-        <tr><td colspan="4" class="sec">2. 이용 정보</td></tr>
-        <tr><th>이용 목적</th><td colspan="3">${v(s['f-purpose'])}</td></tr>
-        <tr><th>이용 희망일</th><td>${dateTxt}</td><th>이용 시간</th>
-          <td>${timeTxt}<br><span class="sm">* 준비·철수 포함<br>* 매장 운영시간 내 단독 대관 불가</span></td></tr>
-        <tr><th>예상 이용 인원</th><td>총 ${F && s['f-people'] ? esc(s['f-people']) : blank(8)} 명</td><th>외부장비 반입 여부</th>
-          <td>${bx(!s['f-equip-on'])} 없음 &nbsp; ${bx(s['f-equip-on'])} 있음<br><span class="sm">*반입 품목: ${F && c.equipOn ? esc(equipItems) : ''}</span></td></tr>
-        <tr><th>기타 요청 사항</th><td colspan="3" style="height:34px">${v(s['f-request'])}</td></tr>
-      </table>
-      <div class="sm">* 신청 내용은 담당자와 협의 후 최종 확정됩니다.</div>
-
-      <table class="ot">
-        <tr><td class="sec">3. 서비스 신청</td></tr>
-        <tr><td class="left notes">
-          <div class="b"><i>*필독 : 예약 전 확인 부탁드립니다.*</i></div>
-          <ol>
-            <li>조스테이블은 공간 단독 대여는 불가하며, 매장의 음료 또는 식사 주문이 필수로 수반되는 행사에 한해 대관 서비스가 제공됩니다.</li>
-            <li><b>단체 대관 가능 시간 : 평일 18:00 ~ 21:00 (카페 정규 영업 종료 후 단독 대관 진행) / 주말은 별도 협의.</b></li>
-            <li><b>대관 시간은 행사 준비부터 본 행사, 최종 뒷정리 및 전원 퇴실 완료까지의 전체 시간을 기준으로 산정됩니다.</b></li>
-            <li><b>음료 주문은 필수이며, 15인 기준 세트(5L 대용량 디스펜서) 단위로 주문 가능합니다. (개별 주문 불가)</b></li>
-            <li><b>다과/식사의 케이터링의 경우 메뉴 준비 및 전담 인력 배치를 위해 최소 주문 인원 및 마감 기한이 적용됩니다.</b></li>
-            <li><b>외부 음료 및 음식 반입은 원칙적으로 금지되어 있습니다.</b><br>(단, 불가피한 사정으로 반입이 필요한 경우에 한해 담당자와 사전 협의 및 별도 확인 절차를 거쳐 조율될 수 있습니다.)</li>
-          </ol></td></tr>
-      </table>
-
-      <table class="ot">
-        <tr><td colspan="5" class="sec">3-1. 시설 비용 안내</td></tr>
-        <tr><td colspan="5" class="left sm">※ 대관 시간은 <b>행사 준비부터 본 행사, 최종 뒷정리 및 전원 퇴실 완료까지</b>의 전체 시간을 기준으로 산정됩니다.</td></tr>
-        <tr class="hd"><td>항목</td><td>세부 내용</td><td>산정 기준</td><td>금액</td><td>선택</td></tr>
-        <tr><td class="b">${bx(true)} 장소 사용료</td><td class="left">- 홀 전체 대관<br>- 행사 시간 냉난방 및 전력(동력비)<br>- 카페 기본 집기 및 가구 사용</td>
-          <td>기본 2시간<br>(초과시 30분당 30,000원)${F && exS ? `<br><b>초과 30분 × ${exS}</b>` : ''}</td><td class="r">100,000원${F && exS ? `<br>+${comma(exS * JT.space.unitPrice)}원` : ''}</td><td>${bx(true)} 필수</td></tr>
-        <tr><td class="b">${bx(true)} 운영 지원 인력</td><td class="left">- 행사 전/후 서비스 및 매장 마감 관리</td>
-          <td>기본 2시간<br>(초과시 1시간당 25,000원)${F && exT ? `<br><b>초과 1시간 × ${exT}</b>` : ''}</td><td class="r">50,000원${F && exT ? `<br>+${comma(exT * JT.staff.unitPrice)}원` : ''}</td><td>${bx(true)} 필수</td></tr>
-        <tr><td class="b">${bx(s['f-cleaning'])} 클리닝 차지<br>(Cleaning Charge)</td><td class="left">- 외부 음식 반입 시 잔반 처리<br>- 분리수거 및 폐기 실비</td>
-          <td>건당</td><td class="r">50,000원</td><td>${bx(s['f-cleaning'])} 해당 시</td></tr>
-        <tr class="sum"><td colspan="3">운영 비용 합계</td><td colspan="2" class="r">총 ${won(c.sFac)} 원</td></tr>
-      </table>
-    </section>
-
-    <section class="page of">
-      <table class="ot">
-        <tr><td colspan="6" class="sec">3-2. 음료 주문 안내</td></tr>
-        <tr><td colspan="6" class="left notes">
-          ※최소주문 기준 : 15인 기준 세트 단위로 주문이 가능합니다.<br>
-          ※제공방식 : 디스펜서(대용량 용기)로 보온 또는 보냉상태로 세팅 되며, 종이컵 및 냅킨이 함께 제공됩니다.<br>
-          ※행사 시작 전 희망하시는 시간에 맞춰 사전 세팅해 드립니다.<br>
-          <b><i>*현장 추가 주문은 제조 시간 및 원두/재료 상황에 따라 즉시 대응이 어려울 수 있으므로 행사 3일 전까지 주문확정해 주셔야 합니다.</i></b></td></tr>
-        <tr class="hd"><td>메뉴</td><td>기준 수량</td><td>기본 단가</td><td>옵션 선택</td><td>신청 세트 수</td><td>총 금액</td></tr>
-        ${drinkRow('coffee', '커피<br>(Brewed Coffee)')}
-        ${drinkRow('sweet', '달콤한 음료')}
-        ${drinkRow('tea', '티 (TEA)')}
-        <tr><td class="b">${bx(etcAg.on)} 기타</td><td>협의 시</td><td>협의 시</td><td class="left">협의${F && etcAg.names.length ? `: ${esc(etcAg.names.join(', '))}` : ''}</td>
-          <td class="r">${F && etcAg.sets ? etcAg.sets + ' 세트' : ''}</td><td class="r">${won(etcAg.amt)} 원</td></tr>
-        <tr class="sum"><td colspan="4">음료 합계</td><td colspan="2" class="r">총 ${won(c.sDrink)} 원</td></tr>
-      </table>
-
-      <table class="ot">
-        <tr><td colspan="6" class="sec">3-3. 식사(케이터링 및 도시락) 주문 안내</td></tr>
-        <tr><td colspan="6" class="left notes">
-          ※ 예약 마감 및 확정 기한<br>
-          - 모든 케이터링 및 도시락은 신선 식자재 사전 발주와 전담 조리 인력 편성의 사유로 <b>행사일 최소 7일 전(50인 이상 대규모 행사는 10일 전)</b> 신청서 접수 및 최종 메뉴 확정이 완료되어야 신청이 가능합니다.<br>
-          <b>* 기한 경과 후 긴급 접수는 주방 일정 및 근무자 현황에 따라 접수가 제한되거나 불가할 수 있습니다.</b><br>
-          ※ 예산과 행사 성격에 맞춰 <b>담당자와 1:1 상담 후 세부 구성을 맞춰드립니다.</b><br>
-          ※ 원하시는 구체적인 메뉴나 식단 (비건, 알레르기 등)은 상담 시 조율 가능합니다.</td></tr>
-        <tr class="hd"><td>구분</td><td>예약 기준 인원</td><td>시작 단가 (1인당)</td><td>대표 구성 예시</td><td>인원</td><td>총 금액</td></tr>
-        ${mealRow('snack', '다과 케이터링', '4인~', '12,000원 ~', '조각 파이, 수제 쿠키,<br>머핀, 마들렌/ 휘낭시에 등 구움과자 및 계절 과일')}
-        ${mealRow('box', '단체 수제 도시락', '20인~', '15,000원 ~', '수제 샌드위치 박스<br>또는 든든한 식사형 도시락. (샐러드/사이드 포함)')}
-        ${mealRow('semi', '식사 케이터링<br>(세미 뷔페)', '30인~', '25,000원 ~', '핫 디쉬, 샐러드, 핑거푸드,<br>샌드위치 등 빵류')}
-        ${mealRow('premium', '프리미엄 맞춤 뷔페', '30인~', '별도 협의', '육류 메인 요리 중심의 맞춤 뷔페 및 셋팅')}
-        <tr><td class="left sm">별도 서비스 요청 사항</td><td class="left sm">별도 협의</td><td colspan="3" class="left sm">※협의 사항 Note ${F ? esc(extraAg.notes.join(', ')) : ''}</td><td class="r">${won(extraAg.amt)} 원</td></tr>
-        <tr class="sum"><td colspan="4">식사 비용 합계</td><td colspan="2" class="r">총 ${won(c.sMeal)} 원</td></tr>
-      </table>
-      <div class="sm b">※ 개별 배식/ 다원화 배식 요청 시: <span style="font-weight:400">본 행사 전, 중간, 후 식사 시간이 서로 다르거나 VIP 맞춤 세팅 및 개별 서빙이 필요한 경우 보온 유지 및 전담 인력 배치가 필요하며 상담 시 실비가 조율됩니다.</span></div>
-
-      <table class="ot">
-        <tr><td colspan="4" class="sec">4. 음향 · 영상 장비 및 기타 시설 안내</td></tr>
-        <tr><th>외부 장비 반입 및<br>설치 여부</th><td>${bx(s['f-equip-on'])} 있음 &nbsp; ${bx(!s['f-equip-on'])} 없음</td><th>품목</th><td>${F && c.equipOn ? esc(equipItems) : ''}</td></tr>
-        <tr><td colspan="4" class="left notes">
-          ※ 행사에 필요한 외부 음향 · 영상 장비 반입 및 설치 시 사전에 품목을 공유해 주셔야 합니다.<br>
-          ※ 매장 내 음향 · 영상 장비는 별도 지원되지 않으므로, 전문 장비(마이크, 앰프, 조명 등)가 필요하신 경우 <b>별도 대여 및 사전 협의를 진행해 주시길 바랍니다.</b></td></tr>
-      </table>
-    </section>
-
-    <section class="page of">
-      <table class="ot">
-        <tr><td colspan="4" class="sec">5. 이용 약관 및 유의 사항</td></tr>
-        <tr><td colspan="4" class="left terms-cell">${TERMS_HTML}</td></tr>
-        <tr><td colspan="4" class="left b">예약 취소 및 환불 규정에 동의합니다. &nbsp; ☐ 동의</td></tr>
-        <tr><td class="left b">신청일 : 20${blank(4)}년${blank(5)}월${blank(5)}일</td><th>신청자 성명</th><td>${v(s['f-name'])}</td><td class="left b">서명:</td></tr>
-      </table>
-    </section>
-
-    <section class="page of">
-      <table class="ot">
-        <tr><td colspan="4" class="sec">5. 최종 이용 금액 및 정산 확인 (영수증 겸용)</td></tr>
-        <tr class="hd"><td>구분</td><td>항목</td><td>공급가액</td><td>비고</td></tr>
-        <tr><th rowspan="${3 + (c.sAdj ? 1 : 0)}">이용 금액</th><td class="left">3-1. 대관 및 운영 지원비</td><td class="r">총 ${won(sp(c.sFac))} 원</td><td></td></tr>
-        <tr><td class="left">3-2. 음료 서비스 비용</td><td class="r">총 ${won(sp(c.sDrink))} 원</td><td></td></tr>
-        <tr><td class="left">3-3. 케이터링 서비스 비용</td><td class="r">총 ${won(sp(c.sMeal))} 원</td><td></td></tr>
-        ${c.sAdj ? `<tr><td class="left">${v(s['f-adj-label'] || '조정')}</td><td class="r">${F ? comma(sp(c.sAdj)) : ''} 원</td><td></td></tr>` : ''}
-        <tr><th>총 결제 금액</th><td class="left b">최종 이용 총액<br>(100% 전액 선결제)</td><td class="r b">총 ${won(c.total)} 원</td>
-          <td class="left sm">※ 정규 증빙(계산서/카드) 전액 발행${F ? `<br>(공급가액 ${comma(c.supply)} + 부가세 ${comma(c.vat)})` : ''}</td></tr>
-      </table>
-
-      <table class="ot">
-        <tr><td colspan="4" class="sec">6. 매장 정산 및 영수 확인란 (조스테이블 보관/ 발급용)</td></tr>
-        <tr><th>결제 일자</th><td>20${blank(5)}년${blank(6)}월${blank(6)}일</td><th>예약금 확인</th><td>완납</td></tr>
-        <tr><th>결제 수단</th><td colspan="3">☐ 계좌이체 (입금자명:${blank(12)})${blank(4)}☐ 신용카드${blank(4)}☐ 현금</td></tr>
-        <tr><th>발행 증빙</th><td colspan="3">☐ 전자세금계산서${blank(4)}☐ 현금영수증(지출증빙)${blank(4)}☐ 카드매출전표</td></tr>
-        <tr><th>영수 확인</th><td colspan="3">위 금액을 조스테이블 대관 및 케이터링 이용 대금으로 정히 영수(확인)합니다.</td></tr>
-      </table>
-      <div class="cut"></div>
-      <table class="ot">
-        <tr><td colspan="4" class="sec">7. 매장 확인란</td></tr>
-        <tr><th>담당자</th><td></td><th>예약 확정 여부</th><td>☐ 확정 &nbsp; ☐ 확인 중</td></tr>
-        <tr><th>최종 확정 금액</th><td class="r">원</td><th>결제 확인</th><td>☐ 완료 &nbsp; ☐ 미결제</td></tr>
-        <tr><th>기타 안내 사항</th><td colspan="3" style="height:40px"></td></tr>
-      </table>
-      <div class="thanks">조스테이블을 이용해 주셔서 감사합니다.</div>
-    </section>`);
-  }
-
-  // 4) 외부 음식 반입 준수 확인서 — 원본 양식
-  if (incFood) {
-    const F  = $('pr-fill').checked;
-    const v  = x => F ? esc(x ?? '') : '';
-    const blank = n => '&nbsp;'.repeat(n);
-    const yr = (issueDate || todayStr()).slice(0, 4);
-    const agreeRow = (title, body, chk) => `<tr><td class="left"><b>${title}</b><br>${body}</td><td class="chkc">☐ ${chk}</td></tr>`;
-    pages.push(`<section class="page of">
-      <div class="of-title">[조스테이블] 외부 음식 반입 준수 확인서</div>
-      <div class="sm" style="margin-bottom:8px;line-height:1.7">본 확인서는 조스테이블의 자체 케이터링 외에, 단체의 원활한 행사 진행 및 맞춤 식사를 위해 외부 음식을 반입하여 이용하시는 주최 측을 대상으로 상호 안전과 쾌적한 매장 관리를 위해 작성하는 공식 안내 및 준수 확인서입니다.</div>
-      <table class="ot">
-        <tr><td colspan="4" class="sec">1. 행사 및 신청 기본 정보</td></tr>
-        <tr><th>행사명</th><td>${v(s['f-purpose'])}</td><th>소속/단체명</th><td>${v(s['f-org'])}</td></tr>
-        <tr><th>행사 일시</th><td>${F && s['f-date'] ? fmtDate(s['f-date']) : `20${blank(4)}년${blank(5)}월${blank(5)}일 (${blank(5)}요일)`}</td><th>반입 음식 품목</th>
-          <td class="sm">☐ 박스 케이터링 &nbsp; ☐ 단체 도시락<br>☐ 샌드위치/김밥류 &nbsp; ☐ 다과<br>☐ 기타 (${F && s['f-ext-food-items'] ? esc(s['f-ext-food-items']) : blank(20)})</td></tr>
-        <tr><th>행사 시간</th><td>${F && timeStr ? esc(timeStr) : `${blank(6)}:${blank(6)}~${blank(6)}:`}</td><td colspan="2"></td></tr>
-        <tr><th>행사 현장 책임자</th><td>${v(s['f-site-mgr'])}</td><th>연락처</th><td>${v(s['f-site-tel'])}</td></tr>
-      </table>
-      <table class="ot">
-        <tr><td colspan="2" class="sec">2. 외부 음식 반입 필수 준수 사항</td></tr>
-        ${agreeRow('1. 위생 및 식품 안전 책임 면책', '- 반입된 외부 음식(도시락, 배달, 포장음식 등)의 변질, 식중독, 이물질 혼입 등 일체의 식품 위험 사고에 대한 모든 법적·행정적 책임은 주최(신청)측에 있으며, 조스테이블에는 책임이 귀속되지 않습니다.', '동의합니다.')}
-        ${agreeRow('2. 반입 금지 품목 및 화기 사용 엄금', '- 쾌적한 매장 환경과 다음 날 정상 영업을 위해 국물류, 냄새가 심한 음식 등 매장 오염 우려가 큰 음식은 반입이 불가합니다. 매장 안전 및 화재 예방을 위해 휴대용 가스버너, 인덕션, 고체연료 등 일체의 개별 화기 및 가열 기구 사용을 엄격히 금지합니다.', '확인하였습니다.')}
-        ${agreeRow('3. 주방 구역 출입 및 기물 대여 불가', '- 위생 관리 원칙상 카페 카운터 내부 및 주방 출입은 일절 제한됩니다. 매장 내 전자레인지, 오븐, 냉장·냉동고 등의 조리·보관 설비와 싱크대 등 세척 설비, 카페 식기류 (접시, 커트러리, 컵 등)는 대여되지 않으므로, 취식에 필요한 소모품은 주최측에서 전량 자체 준비하셔야 합니다.', '확인하였습니다.')}
-        ${agreeRow('4. 잔반 처리 및 클리닝 차지(Cleaning Charge, 외부음식 관리비) 부과 안내', '- 행사 종료 후 발생하는 대량 분리수거, 잔반 및 박스 폐기물 전량을 매장에서 전담 대행 처리해 드리는 <b>클린 케어 실비(50,000원)</b>가 기본 부과됩니다. 행사 후 발생하는 모든 잔반과 쓰레기는 매장 바닥이나 건물 공용 공간(복도, 화장실 등)에 임의로 배출하지 마시고, 매장 내 지정된 퇴식대에 모아주시기 바랍니다. 잔여 국물, 소스류, 기름 등을 카페 싱크대나 건물 세면대, 변기에 무단 배출하는 행위는 엄격히 금지됩니다.', '확인하였습니다.')}
-      </table>
-      <table class="ot">
-        <tr><td colspan="3" class="sec">3. 비용 정산 확인</td></tr>
-        <tr><td colspan="3" class="left b">* 본 비용은 환불되지 않는 실비이며, 전체 대관 정산 시 100% 선결제에 포함됩니다.</td></tr>
-        <tr class="hd"><td>항목</td><td>내용</td><td>금액</td></tr>
-        <tr><td class="left">퇴식 및 클리닝 차지(Cleaning Charge)</td><td class="left">폐기물 처리 및 위생 관리비용</td><td class="left">50,000 원</td></tr>
-      </table>
-      <div class="pledge">본 주최 단체는 상기 명시된 조스테이블의 외부 음식 반입 기준 및 안전 수칙을<br>충분히 숙지·동의하였으며, 이를 성실히 이행할 것에 동의합니다.</div>
-      <div class="pledge-sign">${yr}년${blank(6)}월${blank(6)}일<br>신청자${blank(6)}${F && s['f-name'] ? esc(s['f-name']) : blank(16)}${blank(6)}(인)</div>
-    </section>`);
-  }
-
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <title>조스테이블 견적·신청서 — ${esc(client)}</title>
 <style>
@@ -833,28 +607,6 @@ tr.grand-total td{background:#000;color:#fff;font-weight:900;font-size:12px;bord
 .img-page{text-align:center;}
 .img-cap{font-size:10px;color:#333;margin-bottom:6px;text-align:left;}
 .img-page img{max-width:100%;max-height:255mm;object-fit:contain;}
-/* 원본 신청서 양식 */
-.of{font-size:10px;}
-.of-title{text-align:center;font-size:17px;font-weight:700;margin:4px 0 14px;}
-table.ot{margin:0 0 10px;border:1.2px solid #000;}
-.ot td,.ot th{border:1px solid #000;padding:5px 6px;font-size:9.5px;vertical-align:middle;text-align:center;line-height:1.5;}
-.ot th{background:#f0f0f0;color:#000;font-weight:700;width:15%;}
-.ot td.sec{background:#e3e3e3;font-weight:700;font-size:10.5px;text-align:left;}
-.ot tr.hd td{background:#f0f0f0;font-weight:700;}
-.ot tr.sum td{background:#f0f0f0;font-weight:700;}
-.ot td.r{text-align:right;white-space:nowrap;}
-.ot td.b,.b{font-weight:700;}
-.ot td.left{text-align:left;}
-.notes{line-height:1.7;}
-.notes ol{margin:3px 0 0 16px;}
-.terms-cell h4{font-size:9.5px;margin:5px 0 1px;}
-.terms-cell ul{list-style:none;margin:0;}
-.terms-cell li{font-size:9px;line-height:1.55;}
-.cut{border-top:1px dashed #000;margin:12px 0;}
-.ot td.chkc{width:16%;white-space:nowrap;}
-.thanks{font-weight:700;margin-top:8px;}
-.pledge{text-align:center;font-weight:700;margin-top:16px;line-height:1.7;}
-.pledge-sign{text-align:center;margin-top:16px;line-height:2;}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>${pages.join('')}</body></html>`;
 
@@ -930,41 +682,7 @@ async function reissueById(id) {
 }
 
 // ── 약관 원문 (신청서 5항) ─────────────────────────────────
-const TERMS_HTML = `
-<h4>&lt;대관 시간 준수 및 초과 기준&gt;</h4><ul>
-<li>대관 시간은 행사 준비, 본 행사, 뒷정리 및 전원 퇴실 완료까지의 전체 시간을 기준으로 산정됩니다.</li>
-<li>사전 협의 없이 대관 시간을 초과할 경우 공간 대관 초과료(30분당 30,000원)와 운영 인력 연장 근무비(시간당 25,000원)가 합산 청구됩니다.</li></ul>
-<h4>&lt;외부 식음료 반입 제한&gt;</h4><ul>
-<li>매장 위생 관리 및 영업 원칙상 외부 식음료 반입은 불가합니다. 단, 불가피한 사유에 한해 사전 협의 및 별도 확인 절차를 거쳐 예외적으로 조율될 수 있습니다.</li></ul>
-<h4>&lt;주방 구역 및 전용 설비 출입 제한&gt;</h4><ul>
-<li>식품 위생 관리 및 안전사고 예방을 위해 카페 카운터 내부 및 주방 구역 출입은 엄격히 제한됩니다.</li>
-<li>매장 내부 전용 조리 설비 및 냉장·냉동 보관 시설은 임의로 사용하실 수 없습니다.</li></ul>
-<h4>&lt;외부 장비 사용, 전력 및 소음 관리&gt;</h4><ul>
-<li>외부 음향·영상 장비 반입 시 매장의 허용 전력 용량과 안전을 위해 반드시 장비 내역을 공유해주시기 바랍니다.</li>
-<li>카페 건물 및 인접 시설의 쾌적한 환경을 위해 지나친 고출력 앰프 사용, 과도한 소음 및 진동 유발 행위는 제한되며, 필요 시 현장 매니저의 음량 조절 요청에 협조하여 주시기를 부탁드립니다.</li>
-<li>매장 내 단일 콘센트에 다수의 멀티탭을 중복 연결하거나 고전력 기기를 임의로 사용할 경우, 전기 과부하로 인한 안전사고의 위험이 있으므로 사전 협의되지 않은 과도한 전력 사용은 삼가 주시기 바랍니다.</li></ul>
-<h4>&lt;화재 예방 및 유해·발열 기구 반입 금지&gt;</h4><ul>
-<li>매장 내 모든 화기 및 고열 발열 기구의 사용을 엄격히 금합니다.</li>
-<li>인덕션, 가스버너, 캔들/촛불, 뷔페용 고체연료 등 조리용 화기 및 헤어 고데기, 전열 매트/온풍기, 개별 보온 기구 등 화재, 감전 위험이 있는 전열 기구의 반입·사용이 불가합니다.</li>
-<li>페인트, 락카, 시너, 가연성 스프레이, 폭죽 등 유해 물질 및 인화성 위험물의 매장 내 반입은 삼가 주시기 바랍니다.</li></ul>
-<h4>&lt;식품 알레르기 안내 및 사전 고지 의무&gt;</h4><ul>
-<li>조스테이블의 메뉴는 밀, 유제품, 견과류, 대두, 계란 등을 사용하는 주방에서 함께 조리되므로 교차 오염을 100% 배제하기 어렵습니다. 참가자 중 특정 식자재에 대한 알레르기 반응이나 특이 식단이 있는 경우 행사 최소 7일 전 사전 상담 시 반드시 서면으로 공유해 주셔야 합니다.</li>
-<li>사전에 서면으로 고지되지 않은 특정 식품 알레르기 반응 및 체질로 인한 건강 이상에 대해서는 매장에서 책임을 지지 않습니다.</li></ul>
-<h4>&lt;공간 연출(데코) 및 시설·가구 보호&gt;</h4><ul>
-<li>현수막, 풍선, 포스터 등 행사 데코레이션 부착 시 벽면 도장 파손, 벽지 손상, 끈적임이 남는 테이프(청테이프, 양면테이프, 본드 등) 및 못·타카·핀의 사용은 불가합니다. (탈부착 흔적이 남지 않는 테이프류는 사전 협의 후 사용 가능합니다.)</li>
-<li>카페 기본 테이블, 의자, 가구 및 인테리어 기물을 끌거나 임의로 분해·개조 할 수 없으며, 위치 이동이 필요하신 경우 현장 담당자의 사전 동의 및 안내에 따라 진행해 주시기 바랍니다.</li>
-<li>이용 중 카페 시설, 인테리어 벽면, 가구 및 기물이 파손·오염·분실된 경우 실제 원상복구 및 수리 실비가 청구됩니다.</li></ul>
-<h4>&lt;분실물 및 안전사고 면책&gt;</h4><ul>
-<li>행사 중 발생한 개인 귀중품 분실, 도난 및 이용자의 부주의로 인한 안전사고에 대해 매장은 일체 법적 책임을 지지 않습니다.</li></ul>
-<h4>&lt;결제방식 안내 - 100% 선결제 원칙&gt;</h4><ul>
-<li>법인 및 단체 회계의 투명성과 원활한 일정 확정을 위해 이용 대금은 예약 승인 시 100% 전액 선결제(계좌이체 또는 법인카드 사전 결제)를 원칙으로 합니다.</li>
-<li>입금 계좌 안내 : 기업은행 336-100686-04-021 / 예금주 : (주)아이에이엠 — 원활한 입금 확인을 위해 반드시 '신청자 성명' 또는 '단체명'으로 입금해주시기 바랍니다.</li>
-<li>증빙 발행 : 전자세금계산서, 현금영수증(지출증빙), 신용카드 매출전표 발행 가능. (세금계산서 발행 시 사업자 등록증 사본 제출 필요)</li></ul>
-<h4>&lt;예약 변경 및 취소, 환불 정책&gt;</h4><ul>
-<li>이용일 15일 이전 취소: 100% 환불</li>
-<li>이용일 7일 - 14일전 취소: 50% 환불</li>
-<li>이용일 2일 - 6일전 취소: 20% 환불 (식자재 발주 및 일정 마감으로 위약금 발생)</li>
-<li>이용일 1일 전-당일 취소: 환불 불가 (전액 위약금 발생)</li></ul>`;
+
 
 
 </script>
@@ -1106,18 +824,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
       </div>
       <div class="fl">
         <div class="fg"><div class="lbl">연락처</div><input id="f-tel"></div>
-        <div class="fg"><div class="lbl">이메일</div><input id="f-email"></div>
+        <div class="fg"><div class="lbl">사업자등록번호</div><input id="f-client-biz" placeholder="000-00-00000"></div>
       </div>
-      <div class="fl">
-        <div class="fg"><div class="lbl">유관기관 여부</div>
-          <select id="f-related" onchange="toggleRelated()"><option value="none">해당없음</option><option value="related">유관기관</option></select></div>
-        <div class="fg" id="f-related-org-wrap"><div class="lbl">유관기관 소속</div><input id="f-related-org"></div>
-      </div>
-      <div class="fl">
-        <div class="fg"><div class="lbl">현장 책임자</div><input id="f-site-mgr"></div>
-        <div class="fg"><div class="lbl">현장 책임자 연락처</div><input id="f-site-tel"></div>
-      </div>
-      <div class="fg"><div class="lbl">사업자등록번호 (세금계산서 발행 시)</div><input id="f-client-biz" placeholder="000-00-00000"></div>
 
       <div class="sec-title">2. 이용 정보</div>
       <div class="fg"><div class="lbl">이용 목적 / 행사명</div><input id="f-purpose"></div>
@@ -1130,9 +838,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
         <div class="fg"><div class="lbl">종료 (철수 포함)</div><input type="time" id="f-end" value="20:00" onchange="onTimeChange()"></div>
       </div>
       <div class="hint" style="margin:-6px 0 10px">평일 18:00~21:00 단독 대관 / 주말 별도 협의</div>
-      <label class="chk-opt"><input type="checkbox" id="f-ext-food" onchange="onFoodChange()">외부 음식 반입 (사전 협의)<span class="badge">확인서 첨부</span></label>
-      <div class="fg" id="f-ext-food-items-wrap" style="display:none"><div class="lbl">반입 음식 품목</div><input id="f-ext-food-items" placeholder="예: 단체 도시락, 다과"></div>
-      <div class="fg"><div class="lbl">기타 요청 사항</div><textarea id="f-request" style="min-height:50px"></textarea></div>
+      <label class="chk-opt"><input type="checkbox" id="f-ext-food" onchange="onFoodChange()">외부 음식 반입 (사전 협의)<span class="badge">클리닝 차지</span></label>
 
       <div class="sec-title">3-1. 시설 비용</div>
       <div class="chk-opt" style="cursor:default"><input type="checkbox" checked disabled>장소 사용료 (기본 2시간)<span class="badge">100,000</span></div>
@@ -1199,11 +905,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 
         <div class="print-opts">
           <div class="lbl">출력 문서</div>
-          <label><input type="checkbox" id="pr-quote" checked> ① 종합 견적서 (선택 항목·금액)</label>
-          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked> ② 장비 견적 + 업체 견적서 이미지</label>
-          <label><input type="checkbox" id="pr-app" checked> ③ 예약 신청서 (기존 양식 그대로)</label>
-          <label style="padding-left:24px;color:var(--text2)"><input type="checkbox" id="pr-fill" checked> 신청서·확인서에 입력 내용 채워 넣기 (해제 시 빈 양식)</label>
-          <label id="pr-food-wrap" style="display:none"><input type="checkbox" id="pr-food" checked> ④ 외부 음식 반입 준수 확인서</label>
+          <label><input type="checkbox" id="pr-quote" checked> 종합 견적서 (선택 항목·금액)</label>
+          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked> 장비 견적 + 업체 견적서 이미지</label>
           <label style="color:var(--text3)"><input type="checkbox" id="pr-save" checked> 발행 이력에 저장</label>
         </div>
         <button class="print-btn" onclick="printPackage()">🖨️ 인쇄 / PDF 저장</button>
