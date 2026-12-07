@@ -367,7 +367,9 @@ function compute() {
 
   const equipOn  = $('f-equip-on').checked;
   const equipRows = equipOn ? equip.filter(e => equipAmt(e) > 0 || e.item) : [];
-  const equipTotal = equipRows.reduce((s, e) => s + equipAmt(e), 0);
+  const equipItemSum = equipRows.reduce((s, e) => s + equipAmt(e), 0);
+  const equipDirect  = equipOn ? (parseInt($('f-equip-total').value) || 0) : 0;   // 업체 견적 총액 직접 입력 시 우선
+  const equipTotal   = equipDirect || equipItemSum;
 
   return { facility, drinkRows, mealRows, adjRows, sFac, sDrink, sMeal, sAdj, supply, vat, total, vatIncl,
            equipOn, equipRows, equipTotal, exSpace, exStaff };
@@ -423,7 +425,7 @@ window.updateCalc = () => {
 // ── 상태 저장/복원 ─────────────────────────────────────────
 const FIELDS = ['f-name','f-org','f-tel',
   'f-purpose','f-date','f-start','f-end','f-people',
-  'f-extra-space','f-extra-staff','f-adj-label','f-adj-amt','f-vendor','f-vendor-tel','f-memo','f-client-biz'];
+  'f-extra-space','f-extra-staff','f-adj-label','f-adj-amt','f-vendor','f-vendor-tel','f-equip-total','f-memo','f-client-biz'];
 const CHECKS = ['f-ext-food','f-cleaning','f-equip-on','f-vat-incl'];
 function readState() {
   const s = {};
@@ -446,7 +448,7 @@ function applyState(s) {
 }
 
 // ── 인쇄 ───────────────────────────────────────────────────
-window.printPackage = async () => {
+window.printPackage = async (mode = 'print') => {
   const c = compute();
   const s = readState();
   const incQuote = $('pr-quote').checked;
@@ -628,14 +630,24 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
 .img-cap{font-size:9px;color:#666;margin-bottom:8px;text-align:left;}
 .img-page img{max-width:100%;max-height:255mm;object-fit:contain;}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+${mode === 'pdf' ? `/* PDF 변환용: 화면에서 A4 한 장 크기로 배치 */
+html,body{background:#fff;}
+.page{width:210mm;min-height:297mm;padding:16mm 15mm 14mm;overflow:hidden;}` : ''}
 </style></head><body>${pages.join('')}</body></html>`;
 
-  const win = window.open('', '_blank', 'width=900,height=1100');
-  if (!win) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
-  win.document.write(html);
-  win.document.close();
-  // Pretendard 웹폰트 로드 후 인쇄 (최대 3초 대기)
-  win.onload = () => Promise.race([win.document.fonts.ready, new Promise(r => setTimeout(r, 3000))]).then(() => win.print());
+  if (mode === 'pdf') {
+    // 파일명은 영문만 사용 (일부 브라우저에서 한글 파일명이 'download'로 바뀌는 문제 방지)
+    const fname = `JoesTable_Quote_${(s['f-date'] || issueDate).replace(/-/g, '')}${category !== '신청' ? '_' + ({ '변경': 'revised', '취소': 'cancel' }[category] || '') : ''}.pdf`;
+    const ok = await makePdf(html, fname);
+    if (!ok) return;
+  } else {
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (!win) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
+    win.document.write(html);
+    win.document.close();
+    // Pretendard 웹폰트 로드 후 인쇄 (최대 3초 대기)
+    win.onload = () => Promise.race([win.document.fonts.ready, new Promise(r => setTimeout(r, 3000))]).then(() => win.print());
+  }
 
   if (!$('pr-save').checked) return;
   try {
@@ -651,6 +663,54 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
     await loadHistory();
   } catch (e) { console.error('Quote save error:', e); alert('발행 이력 저장 중 오류가 발생했습니다. (인쇄물은 정상 출력)'); }
 };
+
+// ── PDF 파일 저장 (html2canvas + jsPDF, 필요할 때만 CDN에서 로드) ──
+const PDF_LIBS = [
+  ['html2canvas', 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'],
+  ['jspdf',       'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'],
+];
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('load fail: ' + src));
+    document.head.appendChild(el);
+  });
+}
+async function makePdf(html, fname) {
+  const btn = $('pdf-btn'); const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'PDF 만드는 중…';
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;';
+  document.body.appendChild(frame);
+  try {
+    for (const [g, src] of PDF_LIBS) if (!window[g]) await loadScript(src);
+    const fd = frame.contentDocument;
+    fd.open(); fd.write(html); fd.close();
+    if (fd.readyState !== 'complete') await new Promise(r => { frame.contentWindow.addEventListener('load', r, { once: true }); setTimeout(r, 3000); });
+    await Promise.race([fd.fonts.ready, new Promise(r => setTimeout(r, 4000))]);
+    await Promise.all([...fd.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const pagesEl = [...fd.querySelectorAll('.page')];
+    for (let i = 0; i < pagesEl.length; i++) {
+      const canvas = await window.html2canvas(pagesEl[i], { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      // A4(210×297mm)에 맞추되, 내용이 길면 비율 유지 축소
+      let w = 210, h = canvas.height * 210 / canvas.width;
+      if (h > 297) { w = w * 297 / h; h = 297; }
+      if (i > 0) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (210 - w) / 2, 0, w, h);
+    }
+    pdf.save(fname);
+    return true;
+  } catch (e) {
+    console.error('PDF error:', e);
+    alert('PDF를 만들지 못했습니다. 「인쇄」 버튼에서 대상(프린터)을 「PDF로 저장」으로 선택해 저장해 주세요.');
+    return false;
+  } finally {
+    frame.remove();
+    btn.disabled = false; btn.textContent = label;
+  }
+}
 
 // ── 발행 이력 ──────────────────────────────────────────────
 async function loadHistory() {
@@ -795,6 +855,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 .print-opts input{width:16px;height:16px;accent-color:var(--brown);}
 .print-btn{width:100%;padding:14px;border-radius:10px;border:none;cursor:pointer;background:var(--green);color:#fff;font-size:16px;font-weight:700;font-family:var(--font);margin-top:12px;}
 .print-btn:hover{filter:brightness(.92);}
+.print-btn.pdf{background:#111;}
+.print-btn:disabled{opacity:.6;cursor:wait;}
 .hist-title{font-size:16px;font-weight:700;margin-bottom:12px;}
 .hist-row{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border2);}
 .hist-row:last-child{border-bottom:none;}
@@ -885,8 +947,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
           <div class="fg"><div class="lbl">업체명</div><input id="f-vendor" oninput="updateCalc()"></div>
           <div class="fg"><div class="lbl">업체 연락처</div><input id="f-vendor-tel"></div>
         </div>
+        <div class="fg"><div class="lbl">장비 견적 금액 (원)</div>
+          <input type="number" id="f-equip-total" min="0" step="1000" placeholder="업체 견적서의 총액" oninput="updateCalc()">
+          <div class="hint">총액만 입력해도 됩니다. 아래 항목을 입력하면 항목 합계가 자동 계산되며, 이 칸에 금액이 있으면 이 금액이 우선합니다.</div></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <div class="lbl" style="margin:0">장비 항목 (업체 견적 금액 그대로)</div>
+          <div class="lbl" style="margin:0">장비 항목 (선택 · 업체 견적 금액 그대로)</div>
           <button class="add-btn" onclick="addEquip()">+ 항목 추가</button>
         </div>
         <div id="equip-rows"></div>
@@ -930,7 +995,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
           <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked> 장비 견적 + 업체 견적서 이미지</label>
           <label style="color:var(--text3)"><input type="checkbox" id="pr-save" checked> 발행 이력에 저장</label>
         </div>
-        <button class="print-btn" onclick="printPackage()">🖨️ 인쇄 / PDF 저장</button>
+        <div style="display:flex;gap:8px">
+          <button class="print-btn" onclick="printPackage('print')">🖨️ 인쇄</button>
+          <button class="print-btn pdf" id="pdf-btn" onclick="printPackage('pdf')">📄 PDF 다운로드</button>
+        </div>
       </div>
 
       <div class="hist-card">
