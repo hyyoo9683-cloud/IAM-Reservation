@@ -69,12 +69,6 @@ const JT_ISSUER = {
   phone:   '',
   bank:    '기업은행 336-100686-04-021 / 예금주 (주)아이에이엠',
 };
-// 접수·안내 대행 (아이엠센터)
-const AGENT = {
-  name:  '아이엠센터 공간운영',
-  email: 'iamspace@suwoncca.org',
-  phone: '070-7018-1380',
-};
 
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -474,14 +468,13 @@ window.printPackage = async () => {
       ${JT_ISSUER.bizNo ? `사업자등록번호 ${esc(JT_ISSUER.bizNo)}<br>` : ''}
       ${JT_ISSUER.ceo ? `대표 ${esc(JT_ISSUER.ceo)}&nbsp;&nbsp;(인)<br>` : ''}
       ${JT_ISSUER.address ? `${esc(JT_ISSUER.address)}<br>` : ''}
-      ${JT_ISSUER.phone ? `${esc(JT_ISSUER.phone)}<br>` : ''}
-      접수·안내 대행: ${esc(AGENT.name)}
+      ${JT_ISSUER.phone ? `${esc(JT_ISSUER.phone)}` : ''}
     </div>`;
   const header = (title, sub) => `
     <div class="doc-header">
       <div class="logo-block">
         <div class="jt-mark">JOS<br>TABLE</div>
-        <div><div class="logo-text-name">JOS TABLE</div><div class="logo-text-sub">조스테이블 · 접수 대행 아이엠센터</div></div>
+        <div><div class="logo-text-name">JOS TABLE</div><div class="logo-text-sub">조스테이블</div></div>
       </div>
       <div style="text-align:right">
         ${sub ? `<div class="doc-cat" style="color:${category==='취소'?'#a32d2d':category==='변경'?'#854f0b':'#7a5230'}">${esc(sub)}</div>` : ''}
@@ -545,9 +538,8 @@ window.printPackage = async () => {
         <b>확정 기한</b> — 음료: 행사 ${JT.leadDays.drinks}일 전 · 케이터링/도시락: 행사 ${JT.leadDays.meals}일 전 (${JT.leadDays.largePeople}인 이상 ${JT.leadDays.mealsLarge}일 전)<br>
         <b>취소·환불</b> — 15일 전 100% / 7~14일 전 50% / 2~6일 전 20% / 1일 전~당일 환불 불가<br>
         ${s['f-memo'] ? `<b>비고</b> — ${esc(s['f-memo'])}<br>` : ''}
-        문의(접수 대행): ${esc(AGENT.name)} ${esc(AGENT.email)} / ${esc(AGENT.phone)}
-        <div class="note-line">※ 본 견적은 발행일로부터 일주일간 유효하며, 케이터링 단가는 최종 메뉴 확정 시 조정될 수 있습니다.<br>
-        ※ 아이엠센터는 조스테이블의 대관 접수·안내를 대행하며, 계약·결제·증빙 발행 주체는 ${esc(JT_ISSUER.company || JT_ISSUER.name)}입니다.</div>
+        ${JT_ISSUER.phone ? `문의: ${esc(JT_ISSUER.name)} ${esc(JT_ISSUER.phone)}` : ''}
+        <div class="note-line">※ 본 견적은 발행일로부터 일주일간 유효하며, 케이터링 단가는 최종 메뉴 확정 시 조정될 수 있습니다.</div>
       </div>
     </section>`);
   }
@@ -938,8 +930,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 
   <div class="layout">
     <div class="form-panel">
-      <div class="agency-note">☕ <b>조스테이블 대관 — 접수 대행</b><br>
-        아이엠센터 공간이 아닌 조스테이블((주)아이에이엠) 매장 대관입니다. 견적서의 공급자·입금계좌는 조스테이블 기준으로 출력됩니다.</div>
+      <div class="agency-note">☕ <b>조스테이블 대관 (매니징 지원)</b><br>
+        아이엠센터 견적과 별개인 조스테이블((주)아이에이엠) 문서입니다. 출력물에는 아이엠센터 정보 없이 조스테이블 명의·계좌만 표시됩니다.</div>
 
       <div class="sec-title" style="margin-top:0">견적 분류</div>
       <div class="cat-group">
