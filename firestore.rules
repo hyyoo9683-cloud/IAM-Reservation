@@ -148,6 +148,10 @@ service cloud.firestore {
     match /quotations/{doc} {
       allow read, write: if isAdmin();
     }
+    // 조스테이블 예약 목록 — 관리자만 추가·조회·수정 (이용자 신청 없음)
+    match /jostableReservations/{doc} {
+      allow read, write: if isAdmin();
+    }
     match /eventChecklists/{doc} {
       allow read, write: if isAdmin();
     }

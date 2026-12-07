@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>조스테이블 예약 목록 — IAM 인트라넷</title>
+<style>
+:root{--g:#4C7660;--gl:#E8F0EA;--text:#2B2E2C;--t2:#6b706d;--line:#e3e6e4;--red:#A32D2D;--amber:#854F0B;
+  --font:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);color:var(--text);background:#fff;font-size:15px}
+button,input,select,textarea{font-family:inherit;font-size:inherit}
+#login{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#fff;text-align:center;padding:24px}
+#login h1{font-size:22px} #login p{color:var(--t2)} #login .err{color:var(--red);display:none}
+.btn{border:none;border-radius:999px;padding:9px 18px;font-weight:700;cursor:pointer;background:var(--g);color:#fff}
+.btn.ghost{background:var(--gl);color:var(--g)} .btn.red{background:#FCEBEB;color:var(--red)} .btn.sm{padding:5px 12px;font-size:13px}
+#app{display:none;max-width:980px;margin:0 auto;padding:20px 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--text);padding-bottom:12px;margin-bottom:14px}
+.top h1{font-size:24px} .top .sub{font-size:13px;color:var(--t2);margin-top:3px}
+.top a{color:var(--g);font-size:13px;text-decoration:none;font-weight:600}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.bar input,.bar select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+.bar input[type=search]{flex:1;min-width:140px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:none;border-radius:999px;padding:6px 14px;background:#f1f3f2;color:var(--t2);font-weight:600;cursor:pointer}
+.chip.on{background:var(--g);color:#fff}
+.day{font-weight:800;font-size:15px;margin:18px 0 6px;padding-bottom:5px;border-bottom:1px solid var(--text)}
+.row{display:flex;gap:12px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row .tm{width:96px;font-weight:700;color:var(--g);flex-shrink:0}
+.row .main{flex:1;min-width:180px} .row .nm{font-weight:700;font-size:16px}
+.row .meta{font-size:13.5px;color:var(--t2);margin-top:3px;line-height:1.6}
+.row .act{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:1px}
+.tag.예정{background:var(--gl);color:var(--g)} .tag.완료{background:#f1f3f2;color:var(--t2)} .tag.취소{background:#FCEBEB;color:var(--red)}
+.row.취소 .nm{text-decoration:line-through;color:var(--t2)}
+.empty{text-align:center;color:var(--t2);padding:40px 0}
+.sum{font-size:13.5px;color:var(--t2);margin-bottom:6px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:14px;z-index:9}
+#modal .box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:480px;max-height:92vh;overflow:auto}
+#modal h2{font-size:18px;margin-bottom:12px}
+.f{margin-bottom:10px} .f label{display:block;font-size:12.5px;font-weight:700;color:var(--t2);margin-bottom:4px}
+.f input,.f select,.f textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mb{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>조스테이블 예약 목록</h1>
+  <p>관리자로 등록된 계정만 이용할 수 있습니다.</p>
+  <button class="btn" onclick="doLogin()">Google 로그인</button>
+  <p class="err" id="login-error"></p>
+</div>
+
+<div id="app">
+  <div class="top">
+    <div><h1>조스테이블 예약 목록</h1><div class="sub">관리자만 보고 추가·수정하는 내부 관리용 목록입니다. 이용자 신청은 받지 않습니다.</div></div>
+    <div style="display:flex;gap:12px;align-items:center"><a href="portal.html">← 인트라넷</a><button class="btn" onclick="openForm()">+ 예약 추가</button></div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="예약자·내용·연락처 검색" oninput="render()">
+    <input type="date" id="from" onchange="render()" title="시작일">
+    <span>~</span>
+    <input type="date" id="to" onchange="render()" title="종료일">
+    <button class="btn ghost sm" onclick="resetFilter()">초기화</button>
+  </div>
+  <div class="sum" id="sum"></div>
+  <div id="list"></div>
+</div>
+
+<div id="modal" onclick="if(event.target===this)closeForm()"><div class="box">
+  <h2 id="m-title">예약 추가</h2>
+  <div class="f"><label>예약자·단체명 *</label><input id="f-name"></div>
+  <div class="f2">
+    <div class="f"><label>날짜 *</label><input type="date" id="f-date"></div>
+    <div class="f"><label>인원</label><input type="number" min="0" id="f-people"></div>
+  </div>
+  <div class="f2">
+    <div class="f"><label>시작 시간 *</label><input type="time" id="f-start"></div>
+    <div class="f"><label>종료 시간</label><input type="time" id="f-end"></div>
+  </div>
+  <div class="f"><label>연락처</label><input id="f-tel" inputmode="tel"></div>
+  <div class="f"><label>예약 내용 (메뉴·행사 등)</label><input id="f-menu"></div>
+  <div class="f2">
+    <div class="f"><label>금액(원)</label><input type="number" min="0" id="f-amount"></div>
+    <div class="f"><label>상태</label><select id="f-status"><option>예정</option><option>완료</option><option>취소</option></select></div>
+  </div>
+  <div class="f"><label>메모</label><textarea id="f-memo" rows="3"></textarea></div>
+  <div class="mb">
+    <button class="btn red" id="m-del" onclick="delItem()" style="margin-right:auto;display:none">삭제</button>
+    <button class="btn ghost" onclick="closeForm()">닫기</button>
+    <button class="btn" onclick="saveItem()">저장</button>
+  </div>
+</div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import { getFirestore, getDoc, collection, addDoc, doc, updateDoc, deleteDoc, getDocs, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey:"AIzaSyCSHQFknw_hsxNMCvrBDer3z0cB4mG347w", authDomain:"iamreservation.firebaseapp.com", projectId:"iamreservation",
+  storageBucket:"iamreservation.firebasestorage.app", messagingSenderId:"634977833386", appId:"1:634977833386:web:043a9acab5b2b229f75bd3"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const ADMIN_EMAILS = ["hyyoo9683@gmail.com"];
+const COL = 'jostableReservations';
+window.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+let items = [], editId = null, curUser = null, chip = '다가오는';
+
+async function isAdminAccount(email) {
+  if (!email) return false;
+  if (ADMIN_EMAILS.includes(email)) return true;
+  try { return (await getDoc(doc(db, 'admins', email))).exists(); } catch (_) { return false; }
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const DOW = ['일','월','화','수','목','금','토'];
+const dayLabel = d => { const x = new Date(d + 'T00:00:00'); return `${d.replace(/-/g,'.')} (${DOW[x.getDay()]})`; };
+
+setPersistence(auth, browserLocalPersistence).catch(()=>{});
+onAuthStateChanged(auth, async user => {
+  if (!user) { $('login').style.display = 'flex'; $('app').style.display = 'none'; return; }
+  if (!(await isAdminAccount(user.email))) {
+    await signOut(auth);
+    $('login-error').textContent = '관리자로 등록된 계정만 이용할 수 있습니다.'; $('login-error').style.display = 'block';
+    $('login').style.display = 'flex'; return;
+  }
+  curUser = user; $('login').style.display = 'none'; $('app').style.display = 'block';
+  buildChips(); await load();
+});
+window.doLogin = async () => {
+  $('login-error').style.display = 'none';
+  try { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt:'select_account' }); await signInWithPopup(auth, p); }
+  catch (e) { $('login-error').textContent = '로그인에 실패했습니다. (' + (e.code || e.message) + ')'; $('login-error').style.display = 'block'; }
+};
+
+async function load() {
+  try {
+    const snap = await getDocs(collection(db, COL));
+    items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (e) { $('list').innerHTML = `<div class="empty">불러오지 못했습니다. (${esc(e.code || e.message)})</div>`; return; }
+  render();
+}
+function buildChips() {
+  $('chips').innerHTML = ['다가오는','지난','취소 포함 전체'].map(c =>
+    `<button class="chip${c === chip ? ' on' : ''}" onclick="setChip('${c}')">${c}</button>`).join('');
+}
+window.setChip = c => { chip = c; buildChips(); render(); };
+window.resetFilter = () => { $('q').value = ''; $('from').value = ''; $('to').value = ''; chip = '다가오는'; buildChips(); render(); };
+
+window.render = () => {
+  const q = $('q').value.trim().toLowerCase(), from = $('from').value, to = $('to').value, t = today();
+  let data = items.filter(r => {
+    if (chip === '다가오는' && (r.status === '취소' || r.date < t)) return false;
+    if (chip === '지난' && (r.status === '취소' || r.date >= t)) return false;
+    if (from && r.date < from) return false;
+    if (to && r.date > to) return false;
+    if (q && ![r.name, r.menu, r.tel, r.memo].some(v => String(v || '').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  data.sort((a, b) => chip === '지난' ? (b.date + (b.start||'')).localeCompare(a.date + (a.start||'')) : (a.date + (a.start||'')).localeCompare(b.date + (b.start||'')));
+  const active = data.filter(r => r.status !== '취소');
+  const ppl = active.reduce((s, r) => s + (Number(r.people) || 0), 0);
+  const amt = active.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  $('sum').textContent = `${data.length}건` + (ppl ? ` · 인원 합계 ${ppl}명` : '') + (amt ? ` · 금액 합계 ₩${amt.toLocaleString()}` : '');
+  if (!data.length) { $('list').innerHTML = '<div class="empty">표시할 예약이 없습니다. 오른쪽 위 “+ 예약 추가”로 등록해 주세요.</div>'; return; }
+  let html = '', lastDay = '';
+  data.forEach(r => {
+    if (r.date !== lastDay) { html += `<div class="day">${dayLabel(r.date)}</div>`; lastDay = r.date; }
+    const st = r.status || '예정';
+    html += `<div class="row ${esc(st)}">
+      <div class="tm">${esc(r.start || '')}${r.end ? ' – ' + esc(r.end) : ''}</div>
+      <div class="main">
+        <div class="nm">${esc(r.name)}<span class="tag ${esc(st)}">${esc(st)}</span></div>
+        <div class="meta">${[r.menu ? esc(r.menu) : '', r.people ? esc(r.people) + '명' : '', r.amount ? '₩' + Number(r.amount).toLocaleString() : '', r.tel ? esc(r.tel) : ''].filter(Boolean).join(' · ')}
+        ${r.memo ? `<br>${esc(r.memo)}` : ''}</div>
+      </div>
+      <div class="act"><button class="btn ghost sm" onclick="openForm('${esc(r.id)}')">수정</button></div>
+    </div>`;
+  });
+  $('list').innerHTML = html;
+};
+
+window.openForm = id => {
+  editId = id || null;
+  const r = id ? items.find(x => x.id === id) : null;
+  $('m-title').textContent = r ? '예약 수정' : '예약 추가';
+  $('f-name').value = r?.name || ''; $('f-date').value = r?.date || today(); $('f-people').value = r?.people ?? '';
+  $('f-start').value = r?.start || ''; $('f-end').value = r?.end || ''; $('f-tel').value = r?.tel || '';
+  $('f-menu').value = r?.menu || ''; $('f-amount').value = r?.amount ?? ''; $('f-status').value = r?.status || '예정';
+  $('f-memo').value = r?.memo || '';
+  $('m-del').style.display = r ? '' : 'none';
+  $('modal').style.display = 'flex';
+};
+window.closeForm = () => { $('modal').style.display = 'none'; };
+
+window.saveItem = async () => {
+  const name = $('f-name').value.trim(), date = $('f-date').value, start = $('f-start').value;
+  if (!name || !date || !start) { alert('예약자·단체명, 날짜, 시작 시간을 입력해 주시기 바랍니다.'); return; }
+  const end = $('f-end').value;
+  if (end && end <= start) { alert('종료 시간은 시작 시간보다 늦어야 합니다.'); return; }
+  const data = {
+    name, date, start, end, tel: $('f-tel').value.trim(), menu: $('f-menu').value.trim(),
+    people: $('f-people').value === '' ? null : Number($('f-people').value),
+    amount: $('f-amount').value === '' ? null : Number($('f-amount').value),
+    status: $('f-status').value, memo: $('f-memo').value.trim(), updatedAt: serverTimestamp(), updatedBy: curUser.email
+  };
+  try {
+    if (editId) await updateDoc(doc(db, COL, editId), data);
+    else await addDoc(collection(db, COL), { ...data, createdAt: serverTimestamp(), createdBy: curUser.email });
+    closeForm(); await load();
+  } catch (e) { alert('저장하지 못했습니다. (' + (e.code || e.message) + ')'); }
+};
+window.delItem = async () => {
+  if (!editId || !confirm('이 예약을 삭제하시겠습니까? 되돌릴 수 없습니다. (취소만 하려면 상태를 “취소”로 바꿔 주시기 바랍니다.)')) return;
+  try { await deleteDoc(doc(db, COL, editId)); closeForm(); await load(); }
+  catch (e) { alert('삭제하지 못했습니다. (' + (e.code || e.message) + ')'); }
+};
+</script>
+</body>
+</html>
