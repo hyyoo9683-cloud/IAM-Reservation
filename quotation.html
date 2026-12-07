@@ -641,14 +641,16 @@ async function makePdf(html, fname) {
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const pagesEl = [...fd.querySelectorAll('.page')];
     for (let i = 0; i < pagesEl.length; i++) {
-      const canvas = await window.html2canvas(pagesEl[i], { scale: 2.5, backgroundColor: '#ffffff', logging: false });
+      const canvas = await window.html2canvas(pagesEl[i], { scale: 3.5, backgroundColor: '#ffffff', logging: false });
       // 가로 첨부 페이지는 A4 가로(297×210), 나머지는 A4 세로(210×297). 넘치면 비율 유지 축소
       const land = pagesEl[i].classList.contains('land');
       const PW = land ? 297 : 210, PH = land ? 210 : 297;
       let w = PW, h = canvas.height * PW / canvas.width;
       if (h > PH) { w = w * PH / h; h = PH; }
       if (i > 0) pdf.addPage('a4', land ? 'landscape' : 'portrait');
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (PW - w) / 2, 0, w, h);
+      // 글자 페이지는 PNG(무손실)로 넣어 글씨 번짐을 없앰. 첨부(사진·스캔) 페이지만 JPEG
+      const isImg = pagesEl[i].classList.contains('img-page');
+      pdf.addImage(isImg ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png'), isImg ? 'JPEG' : 'PNG', (PW - w) / 2, 0, w, h, undefined, 'FAST');
     }
     pdf.save(fname);
     return true;

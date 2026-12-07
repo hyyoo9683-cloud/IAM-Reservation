@@ -81,8 +81,8 @@ const auth = getAuth(app);
 const db   = getFirestore(app);
 let curUser  = null;
 let history  = [];
-let drinks   = [];   // { kind, option, sets, name, unit }
-let meals    = [];   // { kind, people, unit, note }
+let drinks   = [];   // { kind, option, sets, name, unit, pending }  pending: 조정중 표시(형광펜)
+let meals    = [];   // { kind, people, unit, note, pending }
 let equipImgs = [];  // { name, pages:[{url,land}] } — 업체 견적서 첨부 (별첨, 인쇄·PDF용, 저장 안 됨)
 let appImgs   = [];  // { name, pages:[{url,land}] } — 작성된 예약 신청서 첨부 (별첨, 저장 안 됨)
 
@@ -207,9 +207,10 @@ function renderDrinks() {
     const unitIn = d.kind === 'etc'
       ? `<input type="number" min="0" step="1000" placeholder="세트 단가" value="${d.unit||''}" oninput="setDrink(${i},'unit',this.value)">`
       : `<span class="unit-txt">${comma(drinkUnit(d))}원/세트</span>`;
-    return `<div class="line-card">
+    return `<div class="line-card${d.pending ? ' pending' : ''}">
       <div class="line-top">
         <select onchange="setDrink(${i},'kind',this.value)">${kindSel}</select>
+        <label class="pend-chk"><input type="checkbox" ${d.pending ? 'checked' : ''} onchange="setDrink(${i},'pending',this.checked)">조정중</label>
         <button class="x-btn" onclick="delDrink(${i})">×</button>
       </div>
       <div class="line-grid">
@@ -228,7 +229,7 @@ window.setDrink = (i, f, v) => {
   const d = drinks[i]; if (!d) return;
   d[f] = v;
   if (f === 'kind') { d.option = JT.drinks[v].options[0]?.v || ''; renderDrinks(); }
-  else if (f === 'option') renderDrinks();
+  else if (f === 'option' || f === 'pending') renderDrinks();
   else refreshLineTotals();
   updateCalc();
 };
@@ -248,9 +249,10 @@ function renderMeals() {
       `<option value="${k}" ${k===m.kind?'selected':''}>${y.label}</option>`).join('');
     const ppl = parseInt(m.people) || 0;
     const warn = (!x.lump && x.min && ppl && ppl < x.min) ? `<div class="warn-sm">⚠ 최소 ${x.min}인부터 예약 가능</div>` : '';
-    return `<div class="line-card">
+    return `<div class="line-card${m.pending ? ' pending' : ''}">
       <div class="line-top">
         <select onchange="setMeal(${i},'kind',this.value)">${kindSel}</select>
+        <label class="pend-chk"><input type="checkbox" ${m.pending ? 'checked' : ''} onchange="setMeal(${i},'pending',this.checked)">조정중</label>
         <button class="x-btn" onclick="delMeal(${i})">×</button>
       </div>
       <div class="ex-txt">${esc(x.ex)}${x.min ? ` · ${x.min}인~` : ''}${x.price ? ` · 1인 ${comma(x.price)}원~` : ''}</div>
@@ -272,7 +274,7 @@ window.setMeal = (i, f, v, noRender) => {
   const m = meals[i]; if (!m) return;
   m[f] = v;
   if (f === 'kind') m.unit = JT.meals[v].price || '';
-  if (!noRender && f === 'kind') renderMeals();
+  if (!noRender && (f === 'kind' || f === 'pending')) renderMeals();
   else if (!noRender) refreshLineTotals();
   updateCalc();
 };
@@ -375,12 +377,12 @@ function compute() {
   const drinkRows = drinks.filter(d => (parseInt(d.sets)||0) > 0).map(d => {
     const m = JT.drinks[d.kind];
     const nm = d.kind === 'etc' ? (d.name || '기타 음료') : `${m.label} — ${d.option}`;
-    return { item: nm, detail: `5L(15인 기준) ${comma(drinkUnit(d))}원 × ${d.sets}세트`, amt: drinkAmt(d) };
+    return { item: nm, detail: `5L(15인 기준) ${comma(drinkUnit(d))}원 × ${d.sets}세트`, amt: drinkAmt(d), pending: !!d.pending };
   });
   const mealRows = meals.filter(m => mealAmt(m) > 0).map(m => {
     const x = JT.meals[m.kind];
     const detail = x.lump ? (m.note || '협의 금액') : `${comma(parseInt(m.unit)||0)}원 × ${m.people}명${m.note ? ' · ' + m.note : ''}`;
-    return { item: x.label, detail, amt: mealAmt(m) };
+    return { item: x.label, detail, amt: mealAmt(m), pending: !!m.pending };
   });
   const adjAmt = parseInt($('f-adj-amt').value) || 0;
   const adjRows = adjAmt ? [{ item: val('f-adj-label') || '조정 금액', detail: '', amt: adjAmt }] : [];
@@ -510,7 +512,7 @@ window.printPackage = async (mode = 'print') => {
   if (incQuote) {
     const sec = (title, rows, subtotal) => rows.length ? `
       <tr class="sec"><td colspan="3">${title}</td></tr>
-      ${rows.map(r => `<tr><td class="it">${esc(r.item)}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
+      ${rows.map(r => `<tr${r.pending ? ' class="pend"' : ''}><td class="it">${esc(r.item)}${r.pending ? '<span class="pend-tag">조정중</span>' : ''}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
       <tr class="sub"><td colspan="2">소계</td><td class="n">${comma(subtotal)}</td></tr>` : '';
     pages.push(`<section class="page">
       ${header('견적서', 'QUOTATION')}
@@ -549,6 +551,7 @@ window.printPackage = async (mode = 'print') => {
           ${s['f-memo'] ? `<dt>비고</dt><dd>${esc(s['f-memo'])}</dd>` : ''}
           ${JT_ISSUER.phone ? `<dt>문의</dt><dd>${esc(JT_ISSUER.phone)}</dd>` : ''}
         </dl>
+        ${[...c.drinkRows, ...c.mealRows].some(r => r.pending) ? '<p class="note"><span class="pend-mark">조정중</span> 표시 항목은 현재 메뉴·수량·단가를 조정 중이며, 확정 시 금액이 변경될 수 있습니다.</p>' : ''}
         <p class="note">케이터링 단가는 최종 메뉴 확정 시 조정될 수 있습니다.</p>
       </div>
     </section>`);
@@ -609,6 +612,9 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
 .tb td{padding:7px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:11.5px;}
 .tb td.it{font-weight:500;}
 .tb td.dt{color:#555;font-size:10.5px;line-height:1.5;}
+.tb tr.pend td{background:#fff7c2;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pend-tag,.pend-mark{display:inline-block;font-size:8.5px;font-weight:600;color:#7a5c00;border:.5px solid #d9b400;border-radius:3px;padding:0 4px;line-height:1.5;margin-left:6px;vertical-align:1px;background:#fff7c2;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pend-mark{margin:0 2px 0 0;}
 .tb tr.sec td{padding-top:11px;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#111;border-bottom:.5px solid #bbb;}
 .tb tr.sub td{color:#888;font-size:10px;border-bottom:none;padding-top:4px;padding-bottom:4px;}
 .tb tr.sub td:first-child{text-align:right;}
@@ -701,14 +707,16 @@ async function makePdf(html, fname) {
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const pagesEl = [...fd.querySelectorAll('.page')];
     for (let i = 0; i < pagesEl.length; i++) {
-      const canvas = await window.html2canvas(pagesEl[i], { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      const canvas = await window.html2canvas(pagesEl[i], { scale: 3.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
       // 가로 첨부 페이지는 A4 가로(297×210), 나머지는 A4 세로(210×297). 넘치면 비율 유지 축소
       const land = pagesEl[i].classList.contains('land');
       const PW = land ? 297 : 210, PH = land ? 210 : 297;
       let w = PW, h = canvas.height * PW / canvas.width;
       if (h > PH) { w = w * PH / h; h = PH; }
       if (i > 0) pdf.addPage('a4', land ? 'landscape' : 'portrait');
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (PW - w) / 2, 0, w, h);
+      // 글자 페이지는 PNG(무손실)로 넣어 글씨 번짐을 없앰. 첨부(사진·스캔) 페이지만 JPEG
+      const isImg = pagesEl[i].classList.contains('img-page');
+      pdf.addImage(isImg ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png'), isImg ? 'JPEG' : 'PNG', (PW - w) / 2, 0, w, h, undefined, 'FAST');
     }
     pdf.save(fname);
     return true;
@@ -828,6 +836,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 .add-btn{padding:4px 11px;border-radius:7px;border:1px dashed var(--border);background:#fff;font-size:12px;font-family:var(--font);cursor:pointer;color:var(--text2);letter-spacing:0;}
 .add-btn:hover{border-color:var(--brown);color:var(--brown);}
 .line-card{border:1px solid var(--border2);border-radius:10px;padding:10px;margin-bottom:8px;background:#fcfcfd;}
+.line-card.pending{background:#fff9d6;border-color:#e8d36a;}
+.pend-chk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text2,#555);white-space:nowrap;cursor:pointer;margin:0 4px 0 auto;}
+.pend-chk input{width:14px;height:14px;accent-color:#c9a400;}
 .line-top{display:flex;gap:6px;margin-bottom:6px;}
 .line-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
 .qty-wrap{display:flex;align-items:center;gap:5px;}
