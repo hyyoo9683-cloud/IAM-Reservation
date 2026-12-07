@@ -159,6 +159,7 @@ function initForm() {
 // ── 공간 전환 ─────────────────────────────────────────────
 window.switchVenue = () => {
   const venue     = document.getElementById('q-venue').value;
+  if (venue === '__jostable') { location.href = 'jostable-quote.html'; return; }
   const vInfo     = VENUES[venue];
   const hourly    = vInfo.type === 'hourly';
   const isLodging = !hourly;
@@ -598,6 +599,7 @@ function renderHistory(q = '') {
 window.reissue = id => {
   const h = history.find(x => x.id === id);
   if (!h) return;
+  if (h.venue === '조스테이블') { location.href = `jostable-quote.html?id=${encodeURIComponent(id)}`; return; }
 
   const venueEl = document.getElementById('q-venue');
   if (venueEl && h.venue && VENUES[h.venue]) venueEl.value = h.venue;
@@ -840,6 +842,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
           <option value="아론홀">아론홀</option>
           <option value="샤론홀">샤론홀</option>
           <option value="지혜홀">지혜홀</option>
+          <option value="__jostable">조스테이블 (대행) ↗</option>
         </select>
       </div>
 
