@@ -479,6 +479,26 @@ exports.kioskCounseling = onCall(async (request) => {
   return { ok: true, url: cfg.parkingUrl, mode: cfg.mode, room, meeting: logBase.meeting };
 });
 
+// ───────── 다른 팀 공유용 예약 현황 ─────────
+// 관리자가 weekly-calendar.html 화면에서 발급한 열쇠(system/teamCalendar.key)가 맞을 때만 '예약명·인원·시간·기관·공간'을 내려줌.
+// 담당자·청지기 이름, 연락처 등은 함수에서 아예 빼므로 링크가 퍼져도 개인정보는 나가지 않음. 열쇠를 새로 발급하면 이전 링크는 막힘.
+const teamCal = require('./lib/teamCalendar');
+exports.teamCalendar = onCall(async (request) => {
+  const data = request.data || {};
+  const snap = await getFirestore().collection('system').doc('teamCalendar').get();
+  const cfg = snap.exists ? snap.data() : {};
+  if (cfg.enabled === false || !kiosk.keyMatches(data.key, typeof cfg.key === 'string' ? cfg.key : '')) {
+    throw new HttpsError('permission-denied', '공유 링크가 올바르지 않거나 더 이상 사용할 수 없습니다.');
+  }
+  if (!teamCal.validRange(data.from, data.to)) {
+    throw new HttpsError('invalid-argument', '조회 기간이 올바르지 않습니다.');
+  }
+  const q = await getFirestore().collection('reservations').where('date', '>=', data.from).where('date', '<=', data.to).get();
+  const reservations = [];
+  q.forEach((d) => { const r = d.data(); if (r.status === '확정') reservations.push(teamCal.toTeamReservation(d.id, r)); });
+  return { reservations };
+});
+
 // 모임 선택 + 청지기 연락처 뒤 4자리 확인 → 통과하면 기록 후 주차 링크 반환
 exports.kioskVerify = onCall(async (request) => {
   const data = request.data || {};

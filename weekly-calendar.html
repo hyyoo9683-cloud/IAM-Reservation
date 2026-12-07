@@ -5,6 +5,7 @@
 <link rel="apple-touch-icon" href="img/app-icon-cal.png">
 <link rel="icon" type="image/png" href="img/app-icon-cal.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js">
@@ -280,6 +281,10 @@
   }
 
   /* index.html 과 같은 메뉴바 모양 (페이지를 옮겨도 메뉴바가 달라 보이지 않게) */
+  body.team-mode #appnav, body.team-mode #tabbar, body.team-mode .strip-login, body.team-mode #share-bar { display: none !important; }
+  body.team-mode #page-scroll { padding-bottom: 30px; }
+  .nav-btn-x { background: #fff; border: 1px solid var(--brand); color: var(--brand); padding: 8px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 800; cursor: pointer; font-family: inherit; }
+  .nav-btn-x.warn { border-color: #E4B8B8; color: var(--red); }
   .strip-login { display: none; }
   .strip-login[hidden] { display: none !important; }
   .topbar-strip { min-height: 46px; border-bottom: 1px solid var(--border2); display: flex; align-items: center; padding: 0 20px; background: #fff; font-size: 18px; color: var(--text); }
@@ -380,6 +385,7 @@
   <span id="daytext-summary"></span>
   <span>›</span>
 </div>
+<div class="daytext-bar" id="share-bar" onclick="openShare()"><span>🔗 다른 팀 공유 링크 만들기·복사 (예약명·인원·시간·기관만 보임)</span><span>›</span></div>
 <div id="body"><div class="loading">불러오는 중…</div></div>
 </div><!-- /page-scroll -->
 
@@ -408,6 +414,22 @@
   </div>
 </div>
 
+<div class="modal-bg" id="modal-share">
+  <div class="modal wide">
+    <button class="modal-close" onclick="closeShare()">×</button>
+    <div class="modal-title">다른 팀 공유 링크</div>
+    <p style="font-size:13.5px;color:var(--text2);line-height:1.6;margin-bottom:12px">이 링크를 아는 사람은 로그인 없이 <b>예약명·인원·시간·기관·공간</b>을 볼 수 있습니다. 담당자·청지기 이름과 연락처는 보이지 않습니다. 링크를 공유할 범위만 조심해 주시기 바랍니다.</p>
+    <div id="share-state" style="font-size:13.5px;margin-bottom:8px"></div>
+    <input id="share-link" readonly onclick="this.select()" style="width:100%;font-size:13px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;display:none;margin-bottom:10px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="nav-btn-x" id="share-copy" onclick="copyShare()" style="display:none">링크 복사</button>
+      <button type="button" class="nav-btn-x" id="share-new" onclick="newShare()">새 링크 만들기</button>
+      <button type="button" class="nav-btn-x warn" id="share-off" onclick="offShare()" style="display:none">공유 끄기</button>
+    </div>
+    <div id="share-msg" style="font-size:13px;color:var(--brand);margin-top:10px"></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="modal-daytext">
   <div class="modal wide">
     <button class="modal-close" onclick="closeDayText()">×</button>
@@ -427,7 +449,8 @@
 
 <script type="module">
 import { initializeApp }           from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
-import { getFirestore, collection, onSnapshot, doc, getDoc, query, where } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js';
+import { getFirestore, collection, onSnapshot, doc, getDoc, setDoc, serverTimestamp, query, where } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js';
 
 const app = initializeApp({
@@ -441,7 +464,11 @@ const app = initializeApp({
 const db = getFirestore(app);
 const auth = getAuth(app);
 const ADMIN_EMAILS = ['hyyoo9683@gmail.com'];
-let viewerIsAdmin = false; // 관리자 로그인 시에만 담당자·청지기·연락처 표시
+// 공유 링크(?k=열쇠)로 열면 로그인 없이 '내용 보기'(예약명·인원·시간·기관) — 서버 함수가 열쇠를 확인하고 담당자·연락처는 아예 내려주지 않음
+const teamKey = (new URLSearchParams(location.search).get('k') || '').trim();
+const teamMode = !!teamKey;
+if (teamMode) document.body.classList.add('team-mode');
+let viewerIsAdmin = teamMode; // 관리자 로그인 시에만 담당자·청지기·연락처 표시(공유 링크는 내용 보기 화면만 같음)
 
 const FLOOR5_ROOMS = ['505호','506호','507호','508호','509호','510호','511호'];
 // 1차 분류 순서(관리자 보기): 5층 소그룹실 → 5층 탕비실 → 아론홀 → 샤론홀 → 아이엠홀 → 지혜홀 → 로비
@@ -663,14 +690,15 @@ function updateDayTextBar(ds) {
   const bar = document.getElementById('daytext-bar');
   if (!bar) return;
   dayTextDate = ds;
-  const n = viewerIsAdmin ? dayTextItems(ds).length : 0;
-  bar.style.display = (mode === 'day' && viewerIsAdmin) ? 'flex' : 'none';
+  const full = viewerIsAdmin && !teamMode;
+  const n = full ? dayTextItems(ds).length : 0;
+  bar.style.display = (mode === 'day' && full) ? 'flex' : 'none';
   document.getElementById('daytext-summary').textContent = n
     ? `📋 이 날 일정 문자 형식으로 보기 (${n}건 · 장소·시간·청지기·인원)`
     : '📋 이 날 일정 문자 형식으로 보기 (예약 없음)';
 }
 window.openDayText = () => {
-  if (!viewerIsAdmin) return;
+  if (!viewerIsAdmin || teamMode) return;
   renderDayText();
   document.getElementById('modal-daytext').classList.add('open');
 };
@@ -940,7 +968,7 @@ window.showDetail = (id) => {
     <div class="modal-row"><span class="k">공간</span><span class="v">${esc(r.room)}</span></div>
     <div class="modal-row"><span class="k">일시</span><span class="v">${esc(r.date)} ${esc(r.start)}–${esc(r.end)}</span></div>
     <div class="modal-row"><span class="k">기관</span><span class="v">${esc(r.type)}${r.subOrg ? ' · ' + esc(r.subOrg) : ''}</span></div>
-    ${viewerIsAdmin ? `
+    ${viewerIsAdmin && !teamMode ? `
     <div class="modal-row"><span class="k">담당자</span><span class="v">${esc(r.managerName)}</span></div>
     <div class="modal-row"><span class="k">청지기</span><span class="v">${esc(r.stewardName)} ${esc(r.stewardTel)}</span></div>
     ${r.userEmail ? `<div class="modal-row"><span class="k">신청 이메일</span><span class="v">${esc(r.userEmail)}</span></div>` : ''}` : ''}
@@ -978,6 +1006,7 @@ let adminHint = false;
 try { adminHint = localStorage.getItem('iamAdminHint') === '1'; } catch (_) {}
 if (adminHint) viewerIsAdmin = true;
 function renderAppNav() {
+  if (teamMode) { const t = document.getElementById('strip-title'); if (t) t.textContent = '예약 현황 · 공유용'; return; }
   const admin = viewerIsAdmin;
   const its = admin ? [
     { t: '오늘', h: 'index.html?page=dashboard' },
@@ -1007,6 +1036,7 @@ function renderAppNav() {
       ? `<span class="an-email">${esc(email)}</span>${admin ? '<a class="an-pill" href="portal.html">인트라넷</a>' : ''}<a class="an-more" aria-label="더보기" href="${menuHref}">${menuIc}</a>`
       : `<button type="button" id="admin-login-btn" class="an-pill f" onclick="toggleAdminLogin()">로그인</button>`;
   }
+  const shb = document.getElementById('share-bar'); if (shb) shb.style.display = admin ? 'flex' : 'none';
   const sl = document.getElementById('strip-login'); if (sl) sl.hidden = !!login;   // 핸드폰은 위쪽 메뉴바가 없어서 로그인 버튼을 이 줄에 둠
   if (window.__buildTabs) window.__buildTabs(admin, login);
 }
@@ -1042,7 +1072,26 @@ function writeCache(admin, docs) {
     } catch (_) {}
   }, 400);
 }
+// 공유 링크 보기: 서버 함수에서 받아 오고 1분마다 갱신(바뀐 게 있을 때만 다시 그림)
+const callTeam = teamMode ? httpsCallable(getFunctions(app), 'teamCalendar') : null;
+let teamTimer = null, teamSig = '';
+async function loadTeam() {
+  clearTimeout(teamTimer);
+  try {
+    const { data } = await callTeam({ key: teamKey, from: minBound, to: maxBound });
+    const list = data.reservations || [];
+    const sig = minBound + maxBound + JSON.stringify(list);
+    if (!loaded.res || sig !== teamSig) { teamSig = sig; reservations = list; loaded.res = true; render(); }
+    teamTimer = setTimeout(loadTeam, 60000);
+  } catch (e) {
+    console.warn('공유 예약 현황 불러오기 실패', e);
+    const denied = e && (e.code === 'functions/permission-denied' || e.code === 'permission-denied');
+    document.getElementById('body').innerHTML = `<div class="loading">${denied ? '이 링크는 올바르지 않거나 더 이상 사용할 수 없습니다.<br>링크를 보내 준 담당자에게 문의해 주시기 바랍니다.' : '예약 정보를 불러오지 못했습니다. 잠시 후 다시 열어 주시기 바랍니다.'}</div>`;
+    if (!denied) teamTimer = setTimeout(loadTeam, 15000);
+  }
+}
 function listenReservations(col) {
+  if (teamMode) { curCol = 'team'; loadTeam(); return; }
   if (resUnsub) resUnsub();
   curCol = col;
   resUnsub = onSnapshot(query(collection(db, col), where('date', '>=', minBound), where('date', '<=', maxBound)), snap => {
@@ -1071,12 +1120,13 @@ function ensureBound(a, b) {
 }
 // 마지막으로 관리자였던 기기는 처음부터 원본을 구독(공개 사본 → 원본 두 번 불러오는 지연 방지)
 {
-  const c = readCache(adminHint);
+  const c = teamMode ? null : readCache(adminHint);
   if (c) { reservations = c.d; loaded.res = true; setTimeout(render, 0); }
 }
 listenReservations(adminHint ? 'reservations' : 'publicReservations');
 
 onAuthStateChanged(auth, async user => {
+  if (teamMode) return;
   let admin = false;
   if (user) {
     admin = ADMIN_EMAILS.includes(user.email);
@@ -1093,6 +1143,47 @@ onAuthStateChanged(auth, async user => {
   if (changedAdmin) listenReservations(admin ? 'reservations' : 'publicReservations');
   if (changedAdmin || changedUser || firstSettle) { renderAppNav(); if (loaded.res) render(); }
 });
+// ── 다른 팀 공유 링크(관리자 전용): system/teamCalendar {key, enabled} ──
+let shareCfg = null;
+const shareUrl = (k) => location.origin + location.pathname + '?k=' + encodeURIComponent(k);
+function paintShare() {
+  const on = shareCfg && shareCfg.enabled !== false && shareCfg.key;
+  document.getElementById('share-state').innerHTML = on ? '<b style="color:#3B6D11">공유 중</b> — 아래 링크를 다른 팀에 보내면 됩니다.' : (shareCfg && shareCfg.key ? '<b>공유가 꺼져 있습니다.</b> 다시 켜려면 새 링크를 만들어 주시기 바랍니다.' : '아직 만든 링크가 없습니다.');
+  const inp = document.getElementById('share-link');
+  inp.style.display = on ? 'block' : 'none'; if (on) inp.value = shareUrl(shareCfg.key);
+  document.getElementById('share-copy').style.display = on ? '' : 'none';
+  document.getElementById('share-off').style.display = on ? '' : 'none';
+  document.getElementById('share-new').textContent = on ? '새 링크 만들기 (이전 링크는 막힘)' : '링크 만들기';
+}
+window.openShare = async () => {
+  if (!viewerIsAdmin || teamMode) return;
+  document.getElementById('share-msg').textContent = '';
+  document.getElementById('modal-share').classList.add('open');
+  try { const s = await getDoc(doc(db, 'system', 'teamCalendar')); shareCfg = s.exists() ? s.data() : null; } catch (_) { shareCfg = null; document.getElementById('share-msg').textContent = '설정을 불러오지 못했습니다.'; }
+  paintShare();
+};
+window.closeShare = () => document.getElementById('modal-share').classList.remove('open');
+document.getElementById('modal-share').addEventListener('click', e => { if (e.target.id === 'modal-share') closeShare(); });
+window.newShare = async () => {
+  const on = shareCfg && shareCfg.enabled !== false && shareCfg.key;
+  if (on && !confirm('새 링크를 만들면 지금 링크는 바로 막힙니다. 이미 공유한 곳에는 새 링크를 다시 보내야 합니다. 계속하시겠습니까?')) return;
+  const a = new Uint8Array(24); crypto.getRandomValues(a);
+  const key = Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+  try { await setDoc(doc(db, 'system', 'teamCalendar'), { key, enabled: true, updatedAt: serverTimestamp() }); shareCfg = { key, enabled: true }; document.getElementById('share-msg').textContent = '새 링크를 만들었습니다.'; }
+  catch (e) { document.getElementById('share-msg').textContent = '저장하지 못했습니다: ' + e.message; }
+  paintShare();
+};
+window.offShare = async () => {
+  if (!confirm('공유를 끄면 지금 링크로는 더 이상 볼 수 없습니다. 끄시겠습니까?')) return;
+  try { await setDoc(doc(db, 'system', 'teamCalendar'), { enabled: false, updatedAt: serverTimestamp() }, { merge: true }); shareCfg = { ...(shareCfg || {}), enabled: false }; document.getElementById('share-msg').textContent = '공유를 껐습니다.'; }
+  catch (e) { document.getElementById('share-msg').textContent = '저장하지 못했습니다: ' + e.message; }
+  paintShare();
+};
+window.copyShare = async () => {
+  const inp = document.getElementById('share-link');
+  try { await navigator.clipboard.writeText(inp.value); } catch (_) { inp.select(); document.execCommand('copy'); }
+  document.getElementById('share-msg').textContent = '복사되었습니다.';
+};
 window.toggleAdminLogin = async () => {
   if (auth.currentUser) { await signOut(auth); return; }
   try {
