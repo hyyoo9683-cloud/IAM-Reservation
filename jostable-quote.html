@@ -81,7 +81,7 @@ const auth = getAuth(app);
 const db   = getFirestore(app);
 let curUser  = null;
 let history  = [];
-let drinks   = [];   // { kind, option, sets, name, unit, pending }  pending: 조정중 표시(형광펜)
+let drinks   = [];   // { kind, option, sets, name, unit, pending }  pending: 확정전 표시(형광펜)
 let meals    = [];   // { kind, people, unit, note, pending }
 let equipImgs = [];  // { name, pages:[{url,land}] } — 업체 견적서 첨부 (별첨, 인쇄·PDF용, 저장 안 됨)
 let appImgs   = [];  // { name, pages:[{url,land}] } — 작성된 예약 신청서 첨부 (별첨, 저장 안 됨)
@@ -210,7 +210,7 @@ function renderDrinks() {
     return `<div class="line-card${d.pending ? ' pending' : ''}">
       <div class="line-top">
         <select onchange="setDrink(${i},'kind',this.value)">${kindSel}</select>
-        <label class="pend-chk"><input type="checkbox" ${d.pending ? 'checked' : ''} onchange="setDrink(${i},'pending',this.checked)">조정중</label>
+        <label class="pend-chk"><input type="checkbox" ${d.pending ? 'checked' : ''} onchange="setDrink(${i},'pending',this.checked)">확정전</label>
         <button class="x-btn" onclick="delDrink(${i})">×</button>
       </div>
       <div class="line-grid">
@@ -252,7 +252,7 @@ function renderMeals() {
     return `<div class="line-card${m.pending ? ' pending' : ''}">
       <div class="line-top">
         <select onchange="setMeal(${i},'kind',this.value)">${kindSel}</select>
-        <label class="pend-chk"><input type="checkbox" ${m.pending ? 'checked' : ''} onchange="setMeal(${i},'pending',this.checked)">조정중</label>
+        <label class="pend-chk"><input type="checkbox" ${m.pending ? 'checked' : ''} onchange="setMeal(${i},'pending',this.checked)">확정전</label>
         <button class="x-btn" onclick="delMeal(${i})">×</button>
       </div>
       <div class="ex-txt">${esc(x.ex)}${x.min ? ` · ${x.min}인~` : ''}${x.price ? ` · 1인 ${comma(x.price)}원~` : ''}</div>
@@ -512,7 +512,7 @@ window.printPackage = async (mode = 'print') => {
   if (incQuote) {
     const sec = (title, rows, subtotal) => rows.length ? `
       <tr class="sec"><td colspan="3">${title}</td></tr>
-      ${rows.map(r => `<tr${r.pending ? ' class="pend"' : ''}><td class="it">${esc(r.item)}${r.pending ? '<span class="pend-tag">조정중</span>' : ''}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
+      ${rows.map(r => `<tr${r.pending ? ' class="pend"' : ''}><td class="it">${esc(r.item)}${r.pending ? '<span class="pend-tag">확정전</span>' : ''}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
       <tr class="sub"><td colspan="2">소계</td><td class="n">${comma(subtotal)}</td></tr>` : '';
     pages.push(`<section class="page">
       ${header('견적서', 'QUOTATION')}
@@ -551,7 +551,7 @@ window.printPackage = async (mode = 'print') => {
           ${s['f-memo'] ? `<dt>비고</dt><dd>${esc(s['f-memo'])}</dd>` : ''}
           ${JT_ISSUER.phone ? `<dt>문의</dt><dd>${esc(JT_ISSUER.phone)}</dd>` : ''}
         </dl>
-        ${[...c.drinkRows, ...c.mealRows].some(r => r.pending) ? '<p class="note"><span class="pend-mark">조정중</span> 표시 항목은 현재 메뉴·수량·단가를 조정 중이며, 확정 시 금액이 변경될 수 있습니다.</p>' : ''}
+        ${[...c.drinkRows, ...c.mealRows].some(r => r.pending) ? '<p class="note"><span class="pend-mark">확정전</span> 표시 항목은 메뉴·수량·단가가 아직 확정되지 않았으며, 확정 시 금액이 변경될 수 있습니다.</p>' : ''}
         <p class="note">케이터링 단가는 최종 메뉴 확정 시 조정될 수 있습니다.</p>
       </div>
     </section>`);
