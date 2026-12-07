@@ -177,7 +177,7 @@ window.onTimeChange = () => {
   const s = toMin(val('f-start')), e = toMin(val('f-end'));
   if (s != null && e != null && e > s) {
     const dur = e - s;
-    $('f-extra-space').value = Math.max(0, Math.ceil((dur - JT.space.baseMin) / JT.space.unitMin));
+    $('f-extra-space').value = Math.max(0, Math.floor((dur - JT.space.baseMin) / JT.space.unitMin));  // 만 30분부터 산정
     $('f-extra-staff').value = Math.max(0, Math.floor((dur - JT.staff.baseMin) / JT.staff.unitMin));  // 만 1시간부터 산정
   }
   updateCalc();
@@ -982,10 +982,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
       <div class="chk-opt" style="cursor:default"><input type="checkbox" checked disabled>장소 사용료 (기본 2시간)<span class="badge">100,000</span></div>
       <div class="chk-opt" style="cursor:default"><input type="checkbox" checked disabled>운영 지원 인력 (기본 2시간)<span class="badge">50,000</span></div>
       <div class="fl">
-        <div class="fg"><div class="lbl">장소 초과 (30분 단위)</div><input type="number" id="f-extra-space" min="0" value="0" oninput="updateCalc()"><div class="hint">30분당 30,000원</div></div>
+        <div class="fg"><div class="lbl">장소 초과 (30분 단위)</div><input type="number" id="f-extra-space" min="0" value="0" oninput="updateCalc()"><div class="hint">30분당 30,000원 · 30분 미만 미산정</div></div>
         <div class="fg"><div class="lbl">인력 초과 (1시간 단위)</div><input type="number" id="f-extra-staff" min="0" value="0" oninput="updateCalc()"><div class="hint">시간당 25,000원 · 1시간 미만 미산정</div></div>
       </div>
-      <div class="hint" style="margin:-6px 0 10px">이용 시간을 입력하면 자동 계산됩니다 (장소: 30분 단위 올림 / 인력: 만 1시간부터). 필요 시 직접 조정하세요.</div>
+      <div class="hint" style="margin:-6px 0 10px">이용 시간을 입력하면 자동 계산됩니다 (장소: 만 30분부터 / 인력: 만 1시간부터, 미만은 미산정). 필요 시 직접 조정하세요.</div>
       <label class="chk-opt"><input type="checkbox" id="f-cleaning" onchange="updateCalc()">클리닝 차지 (외부 음식 반입 시)<span class="badge">50,000</span></label>
 
       <div class="sec-title">3-2. 음료 (필수 · 15인 세트) <button class="add-btn" onclick="addDrink()">+ 음료 추가</button></div>
