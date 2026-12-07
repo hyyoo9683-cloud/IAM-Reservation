@@ -57,6 +57,13 @@ const ISSUER = {
   bank:    '신한 110-557-411395 민혜영',
 };
 
+// 견적서 로고 (iam-logo.png) — 인쇄 창·PDF에서 바로 쓰도록 미리 data URL로 읽어 둠
+let IAM_LOGO = '';
+fetch('iam-logo.png').then(r => r.ok ? r.blob() : null).then(b => {
+  if (!b) return;
+  const fr = new FileReader(); fr.onload = () => { IAM_LOGO = fr.result; }; fr.readAsDataURL(b);
+}).catch(() => {});
+
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db   = getFirestore(app);
@@ -396,12 +403,9 @@ window.printQuote = async (forPdf = false) => {
     }
   };
 
-  const logoSvg = `<svg viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg">
-    <rect width="52" height="52" rx="10" fill="#111"/>
-    <text x="26" y="24" fill="#fff" font-family="Arial Black,sans-serif" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">IAM</text>
-    <line x1="10" y1="30" x2="42" y2="30" stroke="rgba(255,255,255,.45)" stroke-width="0.8"/>
-    <text x="26" y="43" fill="rgba(255,255,255,.9)" font-family="Arial,sans-serif" font-size="9" text-anchor="middle" letter-spacing="1.5">CENTER</text>
-  </svg>`;
+  const logoHtml = IAM_LOGO
+    ? `<img src="${IAM_LOGO}" alt="I AM">`
+    : `<span class="logo-txt">I AM···</span>`;
 
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <title>견적서 — ${esc(clientNm)}</title>
@@ -415,10 +419,9 @@ body{font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic
 .nw{white-space:nowrap;}
 .mute{color:#888;}
 .hd{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;margin-bottom:12px;border-bottom:1.5px solid #111;}
-.logo{display:flex;align-items:center;gap:10px;}
-.logo svg{width:40px;height:40px;display:block;}
-.logo .nm{font-size:15px;font-weight:700;letter-spacing:.08em;line-height:1.1;}
-.logo .sb{font-size:9px;color:#888;margin-top:2px;}
+.logo img{height:30px;width:auto;display:block;}
+.logo .logo-txt{font-family:Georgia,serif;font-size:30px;line-height:1;}
+.logo .sb{font-size:8.5px;color:#888;margin-top:6px;letter-spacing:.08em;}
 .ttl{text-align:right;}
 .ttl .en{font-size:8.5px;font-weight:500;letter-spacing:.32em;color:#888;margin-bottom:4px;}
 .ttl h1{font-size:24px;font-weight:700;letter-spacing:.06em;line-height:1;}
@@ -452,7 +455,7 @@ ${forPdf ? 'html,body{background:#fff;} .page{width:210mm;min-height:297mm;paddi
 </style></head><body><section class="page">
 
 <header class="hd">
-  <div class="logo">${logoSvg}<div><div class="nm">IAM CENTER</div><div class="sb">아이엠센터</div></div></div>
+  <div class="logo">${logoHtml}<div class="sb">아이엠센터</div></div>
   <div class="ttl">
     <div class="en">QUOTATION</div>
     <h1>견적서</h1>
