@@ -83,7 +83,8 @@ let curUser  = null;
 let history  = [];
 let drinks   = [];   // { kind, option, sets, name, unit }
 let meals    = [];   // { kind, people, unit, note }
-let equipImgs = [];  // { name, pages:[dataUrl] } — 업체 견적서 첨부 (인쇄·PDF용, 저장 안 됨)
+let equipImgs = [];  // { name, pages:[{url,land}] } — 업체 견적서 첨부 (별첨, 인쇄·PDF용, 저장 안 됨)
+let appImgs   = [];  // { name, pages:[{url,land}] } — 작성된 예약 신청서 첨부 (별첨, 저장 안 됨)
 
 // ── 인증 ───────────────────────────────────────────────────
 setPersistence(auth, browserLocalPersistence).catch(console.error);
@@ -313,18 +314,25 @@ async function pdfToImages(file) {
   }
   return out;
 }
-window.addEquipFiles = async files => {
+const ATT = {
+  equip: { arr: () => equipImgs, input: 'f-equip-img', list: 'img-list' },
+  app:   { arr: () => appImgs,   input: 'f-app-img',   list: 'app-list' },
+};
+window.addEquipFiles = files => addAttFiles('equip', files);
+window.addAppFiles   = files => addAttFiles('app', files);
+async function addAttFiles(kind, files) {
+  const A = ATT[kind], arr = A.arr();
   const list = [...files];
-  $('f-equip-img').value = '';
+  $(A.input).value = '';
   for (const f of list) {
     try {
       if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-        $('img-list').insertAdjacentHTML('beforeend', `<div class="img-chip">⏳ ${esc(f.name)} 변환 중…</div>`);
-        equipImgs.push({ name: f.name, pages: await pdfToImages(f) });
+        $(A.list).insertAdjacentHTML('beforeend', `<div class="img-chip">⏳ ${esc(f.name)} 변환 중…</div>`);
+        arr.push({ name: f.name, pages: await pdfToImages(f) });
       } else if (f.type.startsWith('image/')) {
         const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
         const land = await new Promise(r => { const im = new Image(); im.onload = () => r(im.naturalWidth > im.naturalHeight); im.onerror = () => r(false); im.src = url; });
-        equipImgs.push({ name: f.name, pages: [{ url, land }] });
+        arr.push({ name: f.name, pages: [{ url, land }] });
       } else {
         alert(`${f.name}: PDF 또는 이미지(JPG/PNG) 파일만 첨부할 수 있습니다.`);
       }
@@ -334,11 +342,14 @@ window.addEquipFiles = async files => {
     }
     renderImgs();
   }
-};
-window.delImg = i => { equipImgs.splice(i, 1); renderImgs(); };
+}
+window.delImg = (kind, i) => { ATT[kind].arr().splice(i, 1); renderImgs(); };
 function renderImgs() {
-  $('img-list').innerHTML = equipImgs.map((im, i) =>
-    `<div class="img-chip">📎 ${esc(im.name)}${im.pages.length > 1 ? ` (${im.pages.length}쪽)` : ''} <button onclick="delImg(${i})">×</button></div>`).join('');
+  for (const kind of Object.keys(ATT)) {
+    const A = ATT[kind];
+    $(A.list).innerHTML = A.arr().map((im, i) =>
+      `<div class="img-chip">📎 ${esc(im.name)}${im.pages.length > 1 ? ` (${im.pages.length}쪽)` : ''} <button onclick="delImg('${kind}',${i})">×</button></div>`).join('');
+  }
   updateCalc();
 }
 
@@ -358,7 +369,7 @@ function compute() {
   const equipRows = [];
   if (equipTotal) {
     const hasAtt = equipImgs.length > 0 && $('pr-equip').checked;
-    equipRows.push({ item: '음향·영상 장비 대여', detail: [val('f-vendor'), hasAtt ? '세부내역 별첨' : ''].filter(Boolean).join(' · ') || '협력업체', amt: equipTotal });
+    equipRows.push({ item: '음향·영상 장비 대여', detail: [val('f-vendor'), hasAtt ? '세부내역 별첨 1' : ''].filter(Boolean).join(' · ') || '협력업체', amt: equipTotal });
   }
 
   const drinkRows = drinks.filter(d => (parseInt(d.sets)||0) > 0).map(d => {
@@ -430,6 +441,8 @@ window.updateCalc = () => {
   $('warn-box').innerHTML = w.map(x => `<div>⚠ ${esc(x)}</div>`).join('');
   $('pr-equip-wrap').style.display = (c.equipOn && equipImgs.length) ? '' : 'none';
   $('pr-equip-cnt').textContent = equipImgs.reduce((a, x) => a + x.pages.length, 0);
+  $('pr-app-wrap').style.display = appImgs.length ? '' : 'none';
+  $('pr-app-cnt').textContent = appImgs.reduce((a, x) => a + x.pages.length, 0);
 };
 
 // ── 상태 저장/복원 ─────────────────────────────────────────
@@ -450,7 +463,7 @@ function applyState(s) {
   CHECKS.forEach(id => { if (s[id] !== undefined) $(id).checked = !!s[id]; });
   drinks = (s.drinks || []).map(d => ({...d}));
   meals  = (s.meals  || []).map(m => ({...m}));
-  equipImgs = [];
+  equipImgs = []; appImgs = [];
   renderDrinks(); renderMeals(); renderImgs();
   toggleEquip(); updateCalc();
 }
@@ -461,7 +474,11 @@ window.printPackage = async (mode = 'print') => {
   const s = readState();
   const incQuote = $('pr-quote').checked;
   const incEquip = c.equipOn && equipImgs.length > 0 && $('pr-equip').checked;
-  if (!incQuote && !incEquip) { alert('출력할 문서를 하나 이상 선택해 주세요.'); return; }
+  const incApp   = appImgs.length > 0 && $('pr-app').checked;
+  // 별첨 번호: 장비 세부내역 → 1, 예약 신청서 → 2 (장비 별첨이 없으면 1)
+  const attEquipNo = incEquip ? 1 : 0;
+  const attAppNo   = incApp ? attEquipNo + 1 : 0;
+  if (!incQuote && !incEquip && !incApp) { alert('출력할 문서를 하나 이상 선택해 주세요.'); return; }
 
   const category  = document.querySelector('.cat-btn.active')?.dataset.val || '신청';
   const issueDate = val('f-issue-date') || todayStr();
@@ -527,6 +544,7 @@ window.printPackage = async (mode = 'print') => {
           <dt>입금 계좌</dt><dd>${esc(JT_ISSUER.bank)}</dd>
           <dt>증빙</dt><dd>전자세금계산서 · 현금영수증(지출증빙) · 신용카드 매출전표 (세금계산서 발행 시 사업자등록증 사본 제출)</dd>
           <dt>확정 기한</dt><dd>음료 행사 ${JT.leadDays.drinks}일 전 · 케이터링/도시락 행사 ${JT.leadDays.meals}일 전 (${JT.leadDays.largePeople}인 이상 ${JT.leadDays.mealsLarge}일 전)</dd>
+          ${(attEquipNo || attAppNo) ? `<dt>별첨</dt><dd>${[attEquipNo ? `${attEquipNo}. 음향·영상 장비 세부내역` : '', attAppNo ? `${attAppNo}. 예약 신청서` : ''].filter(Boolean).join(' · ')}</dd>` : ''}
           <dt>취소·환불</dt><dd>15일 전 100% · 7~14일 전 50% · 2~6일 전 20% · 1일 전~당일 환불 불가</dd>
           ${s['f-memo'] ? `<dt>비고</dt><dd>${esc(s['f-memo'])}</dd>` : ''}
           ${JT_ISSUER.phone ? `<dt>문의</dt><dd>${esc(JT_ISSUER.phone)}</dd>` : ''}
@@ -540,7 +558,15 @@ window.printPackage = async (mode = 'print') => {
   if (incEquip) {
     const all = equipImgs.flatMap(f => f.pages.map((pg, k) => ({ url: pg.url, land: pg.land, name: f.name, k: k + 1, n: f.pages.length })));
     all.forEach((im, idx) => pages.push(`<section class="page img-page${im.land ? ' land' : ''}">
-      <div class="img-cap"><span><b>별첨 ${idx + 1}</b> · 음향·영상 장비 세부내역${s['f-vendor'] ? ` (${esc(s['f-vendor'])})` : ''}</span><span>${esc(im.name)}${im.n > 1 ? ` ${im.k}/${im.n}` : ''}</span></div>
+      <div class="img-cap"><span><b>별첨 ${attEquipNo}</b> · 음향·영상 장비 세부내역${s['f-vendor'] ? ` (${esc(s['f-vendor'])})` : ''}</span><span>${esc(im.name)}${all.length > 1 ? ` ${idx + 1}/${all.length}` : ''}</span></div>
+      <img src="${im.url}"></section>`));
+  }
+
+  // 3) 예약 신청서 — 작성된 신청서 파일을 별첨으로 붙임
+  if (incApp) {
+    const all = appImgs.flatMap(f => f.pages.map(pg => ({ url: pg.url, land: pg.land, name: f.name })));
+    all.forEach((im, idx) => pages.push(`<section class="page img-page${im.land ? ' land' : ''}">
+      <div class="img-cap"><span><b>별첨 ${attAppNo}</b> · 예약 신청서</span><span>${esc(im.name)}${all.length > 1 ? ` ${idx + 1}/${all.length}` : ''}</span></div>
       <img src="${im.url}"></section>`));
   }
 
@@ -941,6 +967,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
         </div>
       </div>
 
+      <div class="sec-title">5. 작성된 예약 신청서 첨부 (선택)</div>
+      <div class="fg">
+        <input type="file" id="f-app-img" accept="application/pdf,image/*" multiple onchange="addAppFiles(this.files)">
+        <div class="hint">신청자가 작성한 신청서(PDF · JPG · PNG)를 첨부하면 견적서 뒤 「별첨 2 · 예약 신청서」로 붙습니다 (장비 별첨이 없으면 별첨 1). 발행 이력에는 저장되지 않습니다.</div>
+        <div id="app-list"></div>
+      </div>
+
       <div class="sec-title">조정 · 기타</div>
       <div class="fl">
         <div class="fg" style="flex:1.4"><div class="lbl">조정 항목명</div><input id="f-adj-label" placeholder="예: 유관기관 협의 할인" oninput="updateCalc()"></div>
@@ -967,6 +1000,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
           <div class="lbl">출력 문서</div>
           <label><input type="checkbox" id="pr-quote" checked> 종합 견적서 (선택 항목·금액)</label>
           <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked onchange="updateCalc()"> 장비 세부내역 첨부 (<span id="pr-equip-cnt">0</span>쪽)</label>
+          <label id="pr-app-wrap" style="display:none"><input type="checkbox" id="pr-app" checked onchange="updateCalc()"> 예약 신청서 첨부 (<span id="pr-app-cnt">0</span>쪽)</label>
           <label style="color:var(--text3)"><input type="checkbox" id="pr-save" checked> 발행 이력에 저장</label>
         </div>
         <div style="display:flex;gap:8px">

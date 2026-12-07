@@ -24,7 +24,7 @@
 | `notices-public.html` | 공지사항 공개 페이지 |
 | `portal.html` | 인트라넷 포털 |
 | `quotation.html` | 견적서 발급 |
-| `jostable-quote.html` | 조스테이블(타 기관, (주)아이에이엠) 대관 견적 — 아이엠센터 견적과 별개, 매니징 지원용(출력물에 아이엠센터 정보 없음). 종합 견적서 + 장비(협력업체) 견적 출력 (신청서는 출력하지 않음). 요금표는 파일 상단 `JT`, 공급자 정보는 `JT_ISSUER` 상수. `quotations` 컬렉션에 `venue:'조스테이블'`, `jt`(입력 전체)로 저장 |
+| `jostable-quote.html` | 조스테이블(타 기관, (주)아이에이엠) 대관 견적 — 아이엠센터 견적과 별개, 매니징 지원용(출력물에 아이엠센터 정보 없음). 종합 견적서 + 별첨(1: 장비 협력업체 견적, 2: 작성된 예약 신청서 파일 — 업로드한 PDF·이미지를 그대로 붙임, 저장 안 됨). 요금표는 파일 상단 `JT`, 공급자 정보는 `JT_ISSUER` 상수. `quotations` 컬렉션에 `venue:'조스테이블'`, `jt`(입력 전체)로 저장 |
 | `joes-table-logo.svg` | Joe's Table 로고 (BI 파일에서 추출, 견적서 출력에 사용). 견적서 글꼴은 Pretendard(jsDelivr CDN) |
 | `iam-logo.png` | 아이엠센터 "I AM···" 로고 (검정·투명 배경, 아이엠센터 견적서 출력에 사용) |
 | `venue.html` | 대관 신청 관리 |
