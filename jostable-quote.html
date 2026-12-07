@@ -83,8 +83,7 @@ let curUser  = null;
 let history  = [];
 let drinks   = [];   // { kind, option, sets, name, unit }
 let meals    = [];   // { kind, people, unit, note }
-let equip    = [];   // { item, spec, qty, unit }
-let equipImgs = [];  // { name, dataUrl }  — 인쇄용, 저장 안 됨
+let equipImgs = [];  // { name, pages:[dataUrl] } — 업체 견적서 첨부 (인쇄·PDF용, 저장 안 됨)
 
 // ── 인증 ───────────────────────────────────────────────────
 setPersistence(auth, browserLocalPersistence).catch(console.error);
@@ -161,7 +160,7 @@ function numToKor(n) {
 // ── 초기화 ─────────────────────────────────────────────────
 function initForm() {
   $('f-issue-date').value = todayStr();
-  renderDrinks(); renderMeals(); renderEquip(); renderImgs();
+  renderDrinks(); renderMeals(); renderImgs();
   toggleEquip();
   updateCalc();
 }
@@ -286,50 +285,60 @@ function refreshLineTotals() {
   document.querySelectorAll('#meal-rows .line-card').forEach((c, i) => {
     const b = c.querySelector('.line-foot b'); if (b && meals[i]) b.textContent = comma(mealAmt(meals[i])) + '원';
   });
-  document.querySelectorAll('#equip-rows .line-card').forEach((c, i) => {
-    const b = c.querySelector('.line-foot b'); if (b && equip[i]) b.textContent = comma(equipAmt(equip[i])) + '원';
-  });
 }
 
 // ── 장비 행 ────────────────────────────────────────────────
-function equipAmt(e) { return (parseInt(e.qty) || 0) * (parseInt(e.unit) || 0); }
 window.toggleEquip = () => {
   $('equip-wrap').style.display = $('f-equip-on').checked ? '' : 'none';
   updateCalc();
 };
-function renderEquip() {
-  const el = $('equip-rows');
-  if (!equip.length) { el.innerHTML = '<div class="empty-hint">장비 항목 없음</div>'; return; }
-  el.innerHTML = equip.map((e, i) => `<div class="line-card">
-      <div class="line-top">
-        <input placeholder="품목 (예: 무선 마이크)" value="${esc(e.item||'')}" oninput="setEquip(${i},'item',this.value)">
-        <button class="x-btn" onclick="delEquip(${i})">×</button>
-      </div>
-      <input class="note-in" placeholder="규격·비고 (예: 2채널, 설치·운영 포함)" value="${esc(e.spec||'')}" oninput="setEquip(${i},'spec',this.value)">
-      <div class="line-grid">
-        <div class="qty-wrap"><input type="number" min="0" value="${e.qty||1}" oninput="setEquip(${i},'qty',this.value)"><span>개</span></div>
-        <div class="qty-wrap"><input type="number" min="0" step="1000" value="${e.unit||''}" placeholder="단가" oninput="setEquip(${i},'unit',this.value)"><span>원</span></div>
-      </div>
-      <div class="line-foot"><span></span><b>${comma(equipAmt(e))}원</b></div>
-    </div>`).join('');
-}
-window.addEquip = () => { equip.push({ item: '', spec: '', qty: 1, unit: '' }); renderEquip(); updateCalc(); };
-window.setEquip = (i, f, v) => { if (!equip[i]) return; equip[i][f] = v; refreshLineTotals(); updateCalc(); };
-window.delEquip = i => { equip.splice(i, 1); renderEquip(); updateCalc(); };
 
-window.addEquipImgs = files => {
-  [...files].forEach(f => {
-    if (!f.type.startsWith('image/')) { alert(`${f.name}: 이미지 파일(JPG/PNG)만 첨부할 수 있습니다.\nPDF 견적서는 별도로 함께 보내 주세요.`); return; }
-    const r = new FileReader();
-    r.onload = () => { equipImgs.push({ name: f.name, dataUrl: r.result }); renderImgs(); };
-    r.readAsDataURL(f);
-  });
+// 업체 견적서 첨부: 이미지(JPG/PNG)는 그대로, PDF는 페이지별 이미지로 변환해 견적서 뒤에 붙임 (저장되지 않음)
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+async function pdfToImages(file) {
+  if (!window.pdfjsLib) {
+    await loadScript(PDFJS + 'pdf.min.js');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+  }
+  const doc = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const vp = page.getViewport({ scale: 2 });
+    const cv = document.createElement('canvas');
+    cv.width = vp.width; cv.height = vp.height;
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push(cv.toDataURL('image/jpeg', 0.92));
+  }
+  return out;
+}
+window.addEquipFiles = async files => {
+  const list = [...files];
   $('f-equip-img').value = '';
+  for (const f of list) {
+    try {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        $('img-list').insertAdjacentHTML('beforeend', `<div class="img-chip">⏳ ${esc(f.name)} 변환 중…</div>`);
+        equipImgs.push({ name: f.name, pages: await pdfToImages(f) });
+      } else if (f.type.startsWith('image/')) {
+        const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+        equipImgs.push({ name: f.name, pages: [url] });
+      } else {
+        alert(`${f.name}: PDF 또는 이미지(JPG/PNG) 파일만 첨부할 수 있습니다.`);
+      }
+    } catch (e) {
+      console.error('attach error', e);
+      alert(`${f.name}: 파일을 읽지 못했습니다. JPG/PNG로 저장해 다시 첨부해 주세요.`);
+    }
+    renderImgs();
+  }
 };
 window.delImg = i => { equipImgs.splice(i, 1); renderImgs(); };
 function renderImgs() {
   $('img-list').innerHTML = equipImgs.map((im, i) =>
-    `<div class="img-chip">🖼 ${esc(im.name)} <button onclick="delImg(${i})">×</button></div>`).join('');
+    `<div class="img-chip">📎 ${esc(im.name)}${im.pages.length > 1 ? ` (${im.pages.length}쪽)` : ''} <button onclick="delImg(${i})">×</button></div>`).join('');
+  updateCalc();
 }
 
 // ── 계산 ───────────────────────────────────────────────────
@@ -360,19 +369,16 @@ function compute() {
   const sFac = sum(facility), sDrink = sum(drinkRows), sMeal = sum(mealRows), sAdj = sum(adjRows);
   const gross = sFac + sDrink + sMeal + sAdj;
 
-  const vatIncl = $('f-vat-incl').checked;
-  let supply, vat, total;
-  if (vatIncl) { total = gross; supply = Math.round(total / 1.1); vat = total - supply; }
-  else         { supply = gross; vat = Math.round(supply * 0.1); total = supply + vat; }
+  // 요금표 금액은 부가세 포함 가격 (조스테이블 확인) — 부가세를 따로 더하지 않음
+  const vatIncl = true;
+  const total  = gross;
+  const supply = Math.round(total / 1.1), vat = total - supply;   // 이력 저장용 참고값
 
   const equipOn  = $('f-equip-on').checked;
-  const equipRows = equipOn ? equip.filter(e => equipAmt(e) > 0 || e.item) : [];
-  const equipItemSum = equipRows.reduce((s, e) => s + equipAmt(e), 0);
-  const equipDirect  = equipOn ? (parseInt($('f-equip-total').value) || 0) : 0;   // 업체 견적 총액 직접 입력 시 우선
-  const equipTotal   = equipDirect || equipItemSum;
+  const equipTotal = equipOn ? (parseInt($('f-equip-total').value) || 0) : 0;   // 업체 견적서 총액
 
   return { facility, drinkRows, mealRows, adjRows, sFac, sDrink, sMeal, sAdj, supply, vat, total, vatIncl,
-           equipOn, equipRows, equipTotal, exSpace, exStaff };
+           equipOn, equipTotal, exSpace, exStaff };
 }
 
 function warnings() {
@@ -408,8 +414,6 @@ window.updateCalc = () => {
   $('c-meal').textContent  = c.sMeal ? comma(c.sMeal) : '–';
   $('row-adj').style.display = c.sAdj ? '' : 'none';
   $('c-adj').textContent   = (c.sAdj > 0 ? '+' : '') + comma(c.sAdj);
-  $('c-supply').textContent = comma(c.supply);
-  $('c-vat').textContent    = comma(c.vat);
   $('c-total').textContent  = comma(c.total);
   $('row-equip').style.display = c.equipOn ? '' : 'none';
   $('c-equip').textContent  = comma(c.equipTotal);
@@ -419,21 +423,21 @@ window.updateCalc = () => {
   const w = warnings();
   $('warn-box').style.display = w.length ? '' : 'none';
   $('warn-box').innerHTML = w.map(x => `<div>⚠ ${esc(x)}</div>`).join('');
-  $('pr-equip-wrap').style.display = c.equipOn ? '' : 'none';
+  $('pr-equip-wrap').style.display = (c.equipOn && equipImgs.length) ? '' : 'none';
+  $('pr-equip-cnt').textContent = equipImgs.reduce((a, x) => a + x.pages.length, 0);
 };
 
 // ── 상태 저장/복원 ─────────────────────────────────────────
 const FIELDS = ['f-name','f-org','f-tel',
   'f-purpose','f-date','f-start','f-end','f-people',
   'f-extra-space','f-extra-staff','f-adj-label','f-adj-amt','f-vendor','f-vendor-tel','f-equip-total','f-memo','f-client-biz'];
-const CHECKS = ['f-ext-food','f-cleaning','f-equip-on','f-vat-incl'];
+const CHECKS = ['f-ext-food','f-cleaning','f-equip-on'];
 function readState() {
   const s = {};
   FIELDS.forEach(id => s[id] = $(id).value);
   CHECKS.forEach(id => s[id] = $(id).checked);
   s.drinks = drinks.map(d => ({...d}));
   s.meals  = meals.map(m => ({...m}));
-  s.equip  = equip.map(e => ({...e}));
   return s;
 }
 function applyState(s) {
@@ -441,9 +445,8 @@ function applyState(s) {
   CHECKS.forEach(id => { if (s[id] !== undefined) $(id).checked = !!s[id]; });
   drinks = (s.drinks || []).map(d => ({...d}));
   meals  = (s.meals  || []).map(m => ({...m}));
-  equip  = (s.equip  || []).map(e => ({...e}));
   equipImgs = [];
-  renderDrinks(); renderMeals(); renderEquip(); renderImgs();
+  renderDrinks(); renderMeals(); renderImgs();
   toggleEquip(); updateCalc();
 }
 
@@ -452,7 +455,7 @@ window.printPackage = async (mode = 'print') => {
   const c = compute();
   const s = readState();
   const incQuote = $('pr-quote').checked;
-  const incEquip = c.equipOn && $('pr-equip').checked;
+  const incEquip = c.equipOn && equipImgs.length > 0 && $('pr-equip').checked;
   if (!incQuote && !incEquip) { alert('출력할 문서를 하나 이상 선택해 주세요.'); return; }
 
   const category  = document.querySelector('.cat-btn.active')?.dataset.val || '신청';
@@ -484,14 +487,9 @@ window.printPackage = async (mode = 'print') => {
   // 1) 종합 견적서
   if (incQuote) {
     const sec = (title, rows, subtotal) => rows.length ? `
-      <tr class="sec"><td colspan="5">${title}</td></tr>
-      ${rows.map(r => {
-        const sp = c.vatIncl ? Math.round(r.amt/1.1) : r.amt;
-        const vt = c.vatIncl ? r.amt - sp : Math.round(r.amt*0.1);
-        return `<tr><td class="it">${esc(r.item)}</td><td class="dt">${esc(r.detail)}</td>
-          <td class="n">${comma(sp)}</td><td class="n mute">${comma(vt)}</td><td class="n">${comma(sp+vt)}</td></tr>`;
-      }).join('')}
-      <tr class="sub"><td colspan="4">소계</td><td class="n">${comma(c.vatIncl ? subtotal : Math.round(subtotal*1.1))}</td></tr>` : '';
+      <tr class="sec"><td colspan="3">${title}</td></tr>
+      ${rows.map(r => `<tr><td class="it">${esc(r.item)}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
+      <tr class="sub"><td colspan="2">소계</td><td class="n">${comma(subtotal)}</td></tr>` : '';
     pages.push(`<section class="page">
       ${header('견적서', 'QUOTATION')}
       ${meta([
@@ -505,8 +503,8 @@ window.printPackage = async (mode = 'print') => {
         <div class="amt">₩ ${comma(c.total)}</div>
       </div>
       <table class="tb">
-        <colgroup><col style="width:27%"><col><col style="width:12%"><col style="width:9%"><col style="width:12%"></colgroup>
-        <thead><tr><th>항목</th><th>내용</th><th class="n">공급가액</th><th class="n">세액</th><th class="n">금액</th></tr></thead>
+        <colgroup><col style="width:30%"><col><col style="width:16%"></colgroup>
+        <thead><tr><th>항목</th><th>내용</th><th class="n">금액 (VAT 포함)</th></tr></thead>
         <tbody>
           ${sec('대관 및 운영 지원', c.facility, c.sFac)}
           ${sec('음료', c.drinkRows, c.sDrink)}
@@ -514,14 +512,12 @@ window.printPackage = async (mode = 'print') => {
           ${sec('기타 조정', c.adjRows, c.sAdj)}
         </tbody>
         <tfoot>
-          <tr><td colspan="4">공급가액</td><td class="n">${comma(c.supply)}</td></tr>
-          <tr><td colspan="4">부가세 (10%)</td><td class="n">${comma(c.vat)}</td></tr>
-          <tr class="grand"><td colspan="4">합계 <span>100% 선결제</span></td><td class="n">₩ ${comma(c.total)}</td></tr>
+          <tr class="grand"><td colspan="2">합계 <span>VAT 포함 · 100% 선결제</span></td><td class="n">₩ ${comma(c.total)}</td></tr>
         </tfoot>
       </table>
       ${c.equipOn ? `
       <div class="extra">
-        <div class="row"><div><b>별도 · 음향·영상 장비</b> — ${esc(s['f-vendor'] || '협력업체')} 견적 (별첨)<div class="s">업체 발행 견적 기준 · 계약 및 결제는 해당 업체와 별도 진행</div></div><div class="n">₩ ${comma(c.equipTotal)}</div></div>
+        <div class="row"><div><b>별도 · 음향·영상 장비</b>${s['f-vendor'] ? ` — ${esc(s['f-vendor'])}` : ''}${incEquip ? ' <span class="att">세부내역 별첨</span>' : ''}<div class="s">업체 발행 견적 기준 · 계약 및 결제는 해당 업체와 별도 진행</div></div><div class="n">₩ ${comma(c.equipTotal)}</div></div>
         <div class="row strong"><div>총 예상 비용 <span class="s">(Joe's Table + 장비, 참고용)</span></div><div class="n">₩ ${comma(c.total + c.equipTotal)}</div></div>
       </div>` : ''}
       <div class="info">
@@ -539,33 +535,12 @@ window.printPackage = async (mode = 'print') => {
     </section>`);
   }
 
-  // 2) 장비 견적 (요약 + 업체 견적 이미지)
+  // 2) 장비 세부내역 — 첨부한 업체 견적서를 견적서 뒤에 페이지로 붙임
   if (incEquip) {
-    pages.push(`<section class="page">
-      ${header('장비 견적', 'EQUIPMENT')}
-      ${meta([
-        ['수신', `${esc(client)} 귀하`, ''],
-        ['발행일', issueFmt, ''],
-        ['행사', esc(s['f-purpose'] || '–'), `${s['f-date'] ? fmtDate(s['f-date']) : ''} ${esc(timeStr)} · Joe's Table`],
-        ['장비 업체', esc(s['f-vendor'] || '–'), esc(s['f-vendor-tel'] || '')],
-      ])}
-      <table class="tb">
-        <colgroup><col style="width:6%"><col style="width:26%"><col><col style="width:8%"><col style="width:13%"><col style="width:14%"></colgroup>
-        <thead><tr><th>No</th><th>품목</th><th>규격·비고</th><th class="n">수량</th><th class="n">단가</th><th class="n">금액</th></tr></thead>
-        <tbody>${c.equipRows.map((e, i) => `<tr><td class="mute">${i+1}</td><td class="it">${esc(e.item)}</td><td class="dt">${esc(e.spec)}</td>
-          <td class="n">${esc(e.qty)}</td><td class="n">${comma(parseInt(e.unit)||0)}</td><td class="n">${comma(equipAmt(e))}</td></tr>`).join('')
-          || '<tr><td colspan="6" class="mute">업체 견적서 별첨 참조</td></tr>'}</tbody>
-        <tfoot><tr class="grand"><td colspan="5">합계</td><td class="n">₩ ${comma(c.equipTotal)}</td></tr></tfoot>
-      </table>
-      <div class="info">
-        <p>위 금액은 ${esc(s['f-vendor'] || '협력업체')}의 견적을 요약한 것이며, 부가세 포함 여부 등 세부 조건은 업체 발행 원본 견적서를 기준으로 합니다.</p>
-        <p>장비 대여 계약 및 결제는 해당 업체와 별도로 진행됩니다. 매장 내 음향·영상 장비는 별도 지원되지 않습니다.</p>
-        <p>반입 장비는 매장 허용 전력 용량 확인을 위해 사전에 품목을 공유해 주셔야 합니다.</p>
-      </div>
-    </section>`);
-    equipImgs.forEach(im => pages.push(`<section class="page img-page">
-      <div class="img-cap">별첨 — ${esc(s['f-vendor'] || '장비 업체')} 견적서 (${esc(im.name)})</div>
-      <img src="${im.dataUrl}"></section>`));
+    const all = equipImgs.flatMap(f => f.pages.map((url, k) => ({ url, name: f.name, k: k + 1, n: f.pages.length })));
+    all.forEach((im, idx) => pages.push(`<section class="page img-page">
+      <div class="img-cap"><span><b>별첨 ${idx + 1}</b> · 음향·영상 장비 세부내역${s['f-vendor'] ? ` (${esc(s['f-vendor'])})` : ''}</span><span>${esc(im.name)}${im.n > 1 ? ` ${im.k}/${im.n}` : ''}</span></div>
+      <img src="${im.url}"></section>`));
   }
 
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
@@ -619,6 +594,7 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
 .extra{margin-top:12px;border-top:.5px solid #ccc;}
 .extra .row{display:flex;justify-content:space-between;gap:16px;padding:9px 6px;border-bottom:.5px solid #ccc;font-size:10px;}
 .extra .row.strong{font-weight:700;font-size:11px;}
+.extra .att{display:inline-block;margin-left:6px;font-size:8.5px;font-weight:600;border:.8px solid #111;padding:0 5px;}
 .extra .s{font-size:8.5px;color:#888;font-weight:400;margin-top:2px;}
 /* 안내 */
 .info{margin-top:16px;padding-top:10px;border-top:.5px solid #ccc;font-size:8.8px;color:#555;line-height:1.75;}
@@ -627,8 +603,9 @@ body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Goth
 .info p{margin-bottom:2px;}
 .info .note{margin-top:6px;color:#999;}
 .img-page{text-align:center;}
-.img-cap{font-size:9px;color:#666;margin-bottom:8px;text-align:left;}
-.img-page img{max-width:100%;max-height:255mm;object-fit:contain;}
+.img-cap{display:flex;justify-content:space-between;font-size:9px;color:#666;margin-bottom:8px;padding-bottom:6px;border-bottom:.5px solid #ccc;text-align:left;}
+.img-cap b{color:#111;}
+.img-page img{max-width:100%;max-height:250mm;object-fit:contain;}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 ${mode === 'pdf' ? `/* PDF 변환용: 화면에서 A4 한 장 크기로 배치 */
 html,body{background:#fff;}
@@ -941,23 +918,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
       <div class="hint">단가는 시작 단가가 기본 입력됩니다. 상담으로 확정된 단가로 수정하세요.</div>
 
       <div class="sec-title">4. 음향·영상 장비 (협력업체)</div>
-      <label class="chk-opt"><input type="checkbox" id="f-equip-on" onchange="toggleEquip()">외부 장비 반입·대여 있음<span class="badge">장비 견적 첨부</span></label>
+      <label class="chk-opt"><input type="checkbox" id="f-equip-on" onchange="toggleEquip()">외부 장비 반입·대여 있음<span class="badge">세부내역 별첨</span></label>
       <div id="equip-wrap" style="display:none">
         <div class="fl">
           <div class="fg"><div class="lbl">업체명</div><input id="f-vendor" oninput="updateCalc()"></div>
           <div class="fg"><div class="lbl">업체 연락처</div><input id="f-vendor-tel"></div>
         </div>
-        <div class="fg"><div class="lbl">장비 견적 금액 (원)</div>
+        <div class="fg"><div class="lbl">장비 금액 (원)</div>
           <input type="number" id="f-equip-total" min="0" step="1000" placeholder="업체 견적서의 총액" oninput="updateCalc()">
-          <div class="hint">총액만 입력해도 됩니다. 아래 항목을 입력하면 항목 합계가 자동 계산되며, 이 칸에 금액이 있으면 이 금액이 우선합니다.</div></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <div class="lbl" style="margin:0">장비 항목 (선택 · 업체 견적 금액 그대로)</div>
-          <button class="add-btn" onclick="addEquip()">+ 항목 추가</button>
-        </div>
-        <div id="equip-rows"></div>
-        <div class="fg" style="margin-top:6px"><div class="lbl">업체 견적서 이미지 첨부 (선택)</div>
-          <input type="file" id="f-equip-img" accept="image/*" multiple onchange="addEquipImgs(this.files)">
-          <div class="hint">JPG/PNG는 인쇄물 뒤에 한 장씩 붙습니다 (저장되지 않음). PDF 견적서는 메일에 따로 첨부해 주세요.</div>
+          <div class="hint">견적서 첫 페이지에는 이 금액만 표시되고, 아래 첨부한 업체 견적서가 「세부내역 별첨」으로 뒤에 붙습니다.</div></div>
+        <div class="fg"><div class="lbl">업체 견적서 첨부 (PDF · JPG · PNG)</div>
+          <input type="file" id="f-equip-img" accept="application/pdf,image/*" multiple onchange="addEquipFiles(this.files)">
+          <div class="hint">PDF는 페이지마다 견적서 뒤에 한 장씩 붙습니다. 첨부 파일은 발행 이력에 저장되지 않으니 재발행 시 다시 첨부해 주세요.</div>
           <div id="img-list"></div>
         </div>
       </div>
@@ -967,8 +939,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
         <div class="fg" style="flex:1.4"><div class="lbl">조정 항목명</div><input id="f-adj-label" placeholder="예: 유관기관 협의 할인" oninput="updateCalc()"></div>
         <div class="fg"><div class="lbl">금액 (할인은 −)</div><input type="number" id="f-adj-amt" step="1000" oninput="updateCalc()"></div>
       </div>
-      <label class="chk-opt"><input type="checkbox" id="f-vat-incl" onchange="updateCalc()">표시 단가가 부가세 포함 금액</label>
-      <div class="hint" style="margin:-4px 0 10px">기본: 단가 = 공급가액, 부가세 10% 별도 가산. 체크하면 단가를 부가세 포함 금액으로 계산합니다. (조스테이블 측 기준 확인 필요)</div>
       <div class="fl">
         <div class="fg"><div class="lbl">발행일</div><input type="date" id="f-issue-date"></div>
       </div>
@@ -982,9 +952,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
         <div class="calc-row"><span class="calc-label">3-2. 음료</span><span class="calc-val" id="c-drink">–</span></div>
         <div class="calc-row"><span class="calc-label">3-3. 케이터링</span><span class="calc-val" id="c-meal">–</span></div>
         <div class="calc-row" id="row-adj" style="display:none"><span class="calc-label">조정</span><span class="calc-val" id="c-adj" style="color:var(--red)">–</span></div>
-        <div class="calc-row"><span class="calc-label">공급가액</span><span class="calc-val" id="c-supply">–</span></div>
-        <div class="calc-row"><span class="calc-label">부가세 (10%)</span><span class="calc-val" id="c-vat">–</span></div>
-        <div class="calc-total"><span>조스테이블 결제 금액</span><span id="c-total">–</span></div>
+        <div class="calc-total"><span>조스테이블 결제 금액 (VAT 포함)</span><span id="c-total">–</span></div>
         <div class="calc-grand" id="row-equip" style="display:none"><span>＋ 장비 (업체 별도 결제)</span><b id="c-equip">–</b></div>
         <div class="calc-grand" id="row-grand" style="display:none"><span>총 예상 비용 (참고)</span><b id="c-grand">–</b></div>
         <div id="warn-box" style="display:none"></div>
@@ -992,7 +960,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
         <div class="print-opts">
           <div class="lbl">출력 문서</div>
           <label><input type="checkbox" id="pr-quote" checked> 종합 견적서 (선택 항목·금액)</label>
-          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked> 장비 견적 + 업체 견적서 이미지</label>
+          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked> 장비 세부내역 첨부 (<span id="pr-equip-cnt">0</span>쪽)</label>
           <label style="color:var(--text3)"><input type="checkbox" id="pr-save" checked> 발행 이력에 저장</label>
         </div>
         <div style="display:flex;gap:8px">
