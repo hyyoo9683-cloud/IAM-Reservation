@@ -202,7 +202,7 @@ function renderDrinks() {
     const optSel = d.kind === 'etc'
       ? `<input placeholder="품목명" value="${esc(d.name||'')}" oninput="setDrink(${i},'name',this.value)">`
       : `<select onchange="setDrink(${i},'option',this.value)">${m.options.map(o =>
-          `<option ${o.v===d.option?'selected':''}>${o.v}${o.add?` (+${comma(o.add)})`:''}</option>`).join('')}</select>`;
+          `<option value="${o.v}" ${o.v===d.option?'selected':''}>${o.v}${o.add?` (+${comma(o.add)})`:''}</option>`).join('')}</select>`;
     const unitIn = d.kind === 'etc'
       ? `<input type="number" min="0" step="1000" placeholder="세트 단가" value="${d.unit||''}" oninput="setDrink(${i},'unit',this.value)">`
       : `<span class="unit-txt">${comma(drinkUnit(d))}원/세트</span>`;
