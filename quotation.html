@@ -273,7 +273,7 @@ window.updateCalc = () => {
 };
 
 // ── 인쇄 ─────────────────────────────────────────────────
-window.printQuote = async () => {
+window.printQuote = async (forPdf = false) => {
   const venue      = document.getElementById('q-venue').value;
   const vInfo      = VENUES[venue];
   const g          = id => document.getElementById(id);
@@ -371,165 +371,138 @@ window.printQuote = async () => {
       return rows.map(r => {
         const s = Math.round(r.perDateCost/1.1), v = r.perDateCost - s;
         return `<tr>
-          <td>${r.date}</td><td>${r.time}</td><td>${r.space}</td>
-          <td class="left">${r.item}</td>
-          <td class="num">${comma(s)}</td><td class="num">${comma(v)}</td>
-          <td class="left sm">${r.remarks}</td>
+          <td class="nw">${r.date}</td><td class="nw mute">${r.time}</td><td class="nw">${r.space}</td>
+          <td class="it">${esc(r.item)}<div class="dt">${esc(r.remarks)}</div></td>
+          <td class="n">${comma(s)}</td><td class="n mute">${comma(v)}</td>
         </tr>`;
       }).join('');
     } else {
       let html = '';
-      rows.forEach((r, i) => {
+      rows.forEach(r => {
         const s = r.total ? Math.round(r.total/1.1) : 0;
         const v = r.total ? r.total - s : 0;
         html += `<tr>
-          <td>${r.date||''}</td><td>${r.time||''}</td><td>${r.space||''}</td>
-          <td class="left">${r.item}</td>
-          <td class="num">${r.total ? comma(s) : ''}</td>
-          <td class="num">${r.total ? comma(v) : ''}</td>
-          <td class="left sm">${r.remarks||''}</td>
+          <td class="nw">${r.date||''}</td><td class="nw mute">${r.time||''}</td><td class="nw">${r.space||''}</td>
+          <td class="it">${esc(r.item)}${r.remarks ? `<div class="dt">${esc(r.remarks)}</div>` : ''}</td>
+          <td class="n">${r.total ? comma(s) : ''}</td><td class="n mute">${r.total ? comma(v) : ''}</td>
         </tr>`;
       });
       if (discountAmt) {
-        html += `<tr><td colspan="4" class="left" style="color:#a00;font-style:italic">${discountLabel}</td>
-          <td class="num" style="color:#a00">-${comma(Math.round(discountAmt/1.1))}</td>
-          <td class="num" style="color:#a00">-${comma(discountAmt - Math.round(discountAmt/1.1))}</td>
-          <td></td></tr>`;
+        html += `<tr><td colspan="4" class="it">${discountLabel}</td>
+          <td class="n">-${comma(Math.round(discountAmt/1.1))}</td>
+          <td class="n mute">-${comma(discountAmt - Math.round(discountAmt/1.1))}</td></tr>`;
       }
       return html;
     }
   };
 
-  const logoSvg = `<svg width="52" height="52" viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg">
-    <rect width="52" height="52" rx="10" fill="#185FA5"/>
-    <text x="26" y="24" fill="white" font-family="Arial Black,sans-serif" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">IAM</text>
-    <line x1="10" y1="30" x2="42" y2="30" stroke="rgba(255,255,255,.4)" stroke-width="0.8"/>
+  const logoSvg = `<svg viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg">
+    <rect width="52" height="52" rx="10" fill="#111"/>
+    <text x="26" y="24" fill="#fff" font-family="Arial Black,sans-serif" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">IAM</text>
+    <line x1="10" y1="30" x2="42" y2="30" stroke="rgba(255,255,255,.45)" stroke-width="0.8"/>
     <text x="26" y="43" fill="rgba(255,255,255,.9)" font-family="Arial,sans-serif" font-size="9" text-anchor="middle" letter-spacing="1.5">CENTER</text>
   </svg>`;
 
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
-<title>견적서 — ${clientNm}</title>
+<title>견적서 — ${esc(clientNm)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
 <style>
-@page { size:A4; margin:18mm 16mm 16mm; }
+@page { size:A4; margin:16mm 15mm 14mm; }
 *{box-sizing:border-box;margin:0;padding:0;}
-body{font-family:'Malgun Gothic','AppleGothic','Noto Sans KR',sans-serif;font-size:11px;color:#111;}
-/* ── 헤더 ── */
-.doc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:14px;border-bottom:2.5px solid #185FA5;}
-.logo-block{display:flex;align-items:center;gap:10px;}
-.logo-text-name{font-size:14px;font-weight:900;color:#185FA5;letter-spacing:1.5px;line-height:1.2;}
-.logo-text-sub{font-size:9px;color:#888;letter-spacing:.5px;margin-top:2px;}
-.doc-title{font-size:28px;font-weight:900;letter-spacing:6px;color:#1a2533;}
-/* ── 정보 박스 ── */
-.info-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #bbb;margin-bottom:10px;}
-.info-cell{padding:9px 12px;border-right:1px solid #bbb;border-bottom:1px solid #bbb;}
-.info-cell:nth-child(2n){border-right:none;}
-.info-cell:nth-last-child(-n+2){border-bottom:none;}
-.info-label{font-size:9px;color:#777;margin-bottom:3px;letter-spacing:.5px;text-transform:uppercase;}
-.info-val{font-weight:700;font-size:12px;color:#111;}
-.info-sub{font-size:9px;color:#555;margin-top:2px;line-height:1.5;}
-/* ── 합계 ── */
-.total-banner{background:#f5f8fc;border:1px solid #ccddf0;border-radius:5px;
-  padding:10px 16px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;}
-.total-label{font-size:11px;color:#444;}
-.total-amt{font-size:15px;font-weight:900;color:#185FA5;}
-/* ── 표 ── */
-table{width:100%;border-collapse:collapse;margin-top:4px;}
-th{background:#1a2533;color:#fff;padding:7px 6px;font-size:10px;text-align:center;border:1px solid #1a2533;}
-td{padding:7px 6px;border:1px solid #ddd;font-size:10px;vertical-align:top;text-align:center;}
-td.left{text-align:left;}
-td.num{text-align:right;font-variant-numeric:tabular-nums;}
-td.sm{font-size:9px;color:#555;}
-tfoot tr.sub-total td{background:#f5f5f5;font-weight:700;border-top:2px solid #aaa;}
-tfoot tr.grand-total td{background:#1a2533;color:#fff;font-weight:900;font-size:12px;border-color:#1a2533;}
-/* ── 푸터 ── */
-.doc-footer{margin-top:16px;font-size:9px;color:#555;line-height:1.9;border-top:1px solid #ddd;padding-top:10px;}
-.note-line{font-style:italic;color:#888;margin-top:6px;}
+body{font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:10px;color:#111;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased;}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.nw{white-space:nowrap;}
+.mute{color:#888;}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;margin-bottom:12px;border-bottom:1.5px solid #111;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo svg{width:40px;height:40px;display:block;}
+.logo .nm{font-size:15px;font-weight:700;letter-spacing:.08em;line-height:1.1;}
+.logo .sb{font-size:9px;color:#888;margin-top:2px;}
+.ttl{text-align:right;}
+.ttl .en{font-size:8.5px;font-weight:500;letter-spacing:.32em;color:#888;margin-bottom:4px;}
+.ttl h1{font-size:24px;font-weight:700;letter-spacing:.06em;line-height:1;}
+.ttl .tag{display:inline-block;margin-top:6px;font-size:9px;font-weight:600;border:1px solid #111;padding:2px 8px;letter-spacing:.1em;}
+.meta{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin-bottom:14px;}
+.meta .m{padding:7px 0;border-bottom:.5px solid #ddd;}
+.meta .k{font-size:8.5px;color:#888;font-weight:500;margin-bottom:3px;}
+.meta .v{font-size:11.5px;font-weight:600;}
+.meta .s{font-size:9px;color:#666;margin-top:2px;line-height:1.5;}
+.total{display:flex;justify-content:space-between;align-items:center;background:#f4f4f4;padding:12px 16px;margin-bottom:14px;}
+.total .k{font-size:10px;font-weight:600;}
+.total .kor{font-size:9px;color:#777;margin-top:3px;}
+.total .amt{font-size:22px;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
+.tb{width:100%;border-collapse:collapse;}
+.tb th{font-size:8.5px;font-weight:600;color:#888;text-align:left;padding:0 6px 7px;border-bottom:1px solid #111;}
+.tb th.n{text-align:right;}
+.tb td{padding:7px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:10px;}
+.tb td.it{font-weight:500;}
+.tb .dt{color:#666;font-size:9px;font-weight:400;line-height:1.5;margin-top:2px;}
+.tb tfoot td{border-bottom:none;padding:5px 6px;color:#555;}
+.tb tfoot td:first-child{text-align:right;}
+.tb tfoot tr:first-child td{border-top:1px solid #111;padding-top:10px;}
+.tb tfoot tr.grand td{color:#111;font-size:13px;font-weight:700;padding-top:9px;}
+.tb tfoot tr.grand td span{font-size:8.5px;font-weight:500;color:#888;margin-left:6px;}
+.info{margin-top:18px;padding-top:10px;border-top:.5px solid #ccc;font-size:8.8px;color:#555;line-height:1.75;}
+.info dl{display:grid;grid-template-columns:64px 1fr;row-gap:2px;}
+.info dt{font-weight:600;color:#111;}
+.info .note{margin-top:6px;color:#999;}
+${forPdf ? 'html,body{background:#fff;} .page{width:210mm;min-height:297mm;padding:16mm 15mm 14mm;overflow:hidden;}' : ''}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
-</style></head><body>
+</style></head><body><section class="page">
 
-<div class="doc-header">
-  <div class="logo-block">
-    ${logoSvg}
-    <div>
-      <div class="logo-text-name">IAM CENTER</div>
-      <div class="logo-text-sub">아이엠센터</div>
-    </div>
+<header class="hd">
+  <div class="logo">${logoSvg}<div><div class="nm">IAM CENTER</div><div class="sb">아이엠센터</div></div></div>
+  <div class="ttl">
+    <div class="en">QUOTATION</div>
+    <h1>견적서</h1>
+    ${quoteCategory !== '신청' ? `<div class="tag">${esc(quoteCategory)}</div>` : ''}
   </div>
-  <div style="text-align:right">
-    <div style="font-size:9px;letter-spacing:2px;font-weight:700;margin-bottom:4px;color:${quoteCategory==='취소'?'#a32d2d':quoteCategory==='변경'?'#854f0b':'#185fa5'}">${quoteCategory}</div>
-    <div class="doc-title">견&nbsp;&nbsp;적&nbsp;&nbsp;서</div>
-  </div>
+</header>
+
+<div class="meta">
+  <div class="m"><div class="k">수신</div><div class="v">${esc(clientNm)} 귀하</div>${clientBiz ? `<div class="s">사업자등록번호 ${esc(clientBiz)}</div>` : ''}</div>
+  <div class="m"><div class="k">발행일</div><div class="v">${issueDateFmt}</div><div class="s">발행일로부터 7일간 유효</div></div>
+  <div class="m"><div class="k">공간 · 목적</div><div class="v">${esc(venue)}</div><div class="s">${esc(purpose)}</div></div>
+  <div class="m"><div class="k">공급자</div><div class="v">${ISSUER.name}</div><div class="s">대표 ${ISSUER.ceo} (인) · ${ISSUER.phone}<br>${ISSUER.address}</div></div>
 </div>
 
-<div class="info-grid">
-  <div class="info-cell">
-    <div class="info-label">수신</div>
-    <div class="info-val">${clientNm} 귀하</div>
-    ${clientBiz ? `<div class="info-sub">사업자등록번호 ${clientBiz}</div>` : ''}
-  </div>
-  <div class="info-cell">
-    <div class="info-label">발행일</div>
-    <div class="info-val">${issueDateFmt}</div>
-  </div>
-  <div class="info-cell">
-    <div class="info-label">공급자</div>
-    <div class="info-val">${ISSUER.name}</div>
-    <div class="info-sub">
-      대표 ${ISSUER.ceo}&nbsp;&nbsp;(인)<br>
-      ${ISSUER.address}<br>
-      ${ISSUER.phone}
-    </div>
-  </div>
-  <div class="info-cell" style="display:flex;align-items:center;">
-    <span style="font-size:11px;color:#555;font-style:italic">아래와 같이 견적합니다.</span>
-  </div>
+<div class="total">
+  <div><div class="k">견적 금액</div><div class="kor">일금 ${numToKor(total)}원정 · VAT 포함</div></div>
+  <div class="amt">₩ ${comma(total)}</div>
 </div>
 
-<div class="total-banner">
-  <span class="total-label">합계금액 (공급가액+세액)</span>
-  <span class="total-amt">${numToKor(total)}원정&nbsp;&nbsp;(₩&nbsp;${comma(total)})&nbsp;&nbsp;<span style="font-size:11px;font-weight:400;color:#666">VAT 포함</span></span>
-</div>
-
-<table>
-  <thead>
-    <tr>
-      <th style="width:12%">날짜</th>
-      <th style="width:11%">시간</th>
-      <th style="width:9%">공간</th>
-      <th>항목</th>
-      <th style="width:11%">공급가액</th>
-      <th style="width:9%">세액</th>
-      <th style="width:20%">비고</th>
-    </tr>
-  </thead>
-  <tbody>
-    ${buildRows()}
-  </tbody>
+<table class="tb">
+  <colgroup><col style="width:12%"><col style="width:12%"><col style="width:9%"><col><col style="width:12%"><col style="width:10%"></colgroup>
+  <thead><tr><th>날짜</th><th>시간</th><th>공간</th><th>항목</th><th class="n">공급가액</th><th class="n">세액</th></tr></thead>
+  <tbody>${buildRows()}</tbody>
   <tfoot>
-    <tr class="sub-total">
-      <td colspan="4" style="text-align:right">계</td>
-      <td class="num">${comma(supply)}</td>
-      <td class="num">${comma(vat)}</td>
-      <td class="left sm">${memo||''}</td>
-    </tr>
-    <tr class="grand-total">
-      <td colspan="4" style="text-align:right">총&nbsp;&nbsp;계</td>
-      <td colspan="3" class="num">₩&nbsp;${comma(total)}</td>
-    </tr>
+    <tr><td colspan="5">공급가액</td><td class="n">${comma(supply)}</td></tr>
+    <tr><td colspan="5">부가세 (10%)</td><td class="n">${comma(vat)}</td></tr>
+    <tr class="grand"><td colspan="5">합계 <span>VAT 포함</span></td><td class="n">₩ ${comma(total)}</td></tr>
   </tfoot>
 </table>
 
-<div class="doc-footer">
-  계좌정보: ${ISSUER.bank}<br>
-  문의 / ${ISSUER.email}&nbsp;&nbsp;/&nbsp;&nbsp;${ISSUER.phone}
-  <div class="note-line">※ 위 견적은 발행일로부터 일주일간 유효하며, 이후 금액이 변동될 수 있습니다.</div>
+<div class="info">
+  <dl>
+    <dt>입금 계좌</dt><dd>${ISSUER.bank}</dd>
+    <dt>문의</dt><dd>${ISSUER.email} · ${ISSUER.phone}</dd>
+    ${memo ? `<dt>비고</dt><dd>${esc(memo)}</dd>` : ''}
+  </dl>
+  <p class="note">위 견적은 발행일로부터 일주일간 유효하며, 이후 금액이 변동될 수 있습니다.</p>
 </div>
-</body></html>`;
+</section></body></html>`;
 
-  const win = window.open('', '_blank', 'width=900,height:1100');
-  win.document.write(html);
-  win.document.close();
-  win.onload = () => win.print();
+  if (forPdf) {
+    const ok = await makePdf(html, `IAM_Quote_${(quoteDates.find(d => d.date)?.date || issueDate).replace(/-/g, '')}${quoteCategory !== '신청' ? '_' + ({ '변경': 'revised', '취소': 'cancel' }[quoteCategory] || '') : ''}.pdf`);
+    if (!ok) return;
+  } else {
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (!win) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
+    win.document.write(html);
+    win.document.close();
+    win.onload = () => Promise.race([win.document.fonts.ready, new Promise(r => setTimeout(r, 3000))]).then(() => win.print());
+  }
 
   try {
     await addDoc(collection(db,'quotations'), {
@@ -637,6 +610,51 @@ window.reissue = id => {
 };
 
 function comma(n) { return Math.round(n).toLocaleString('ko-KR'); }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ── PDF 파일 저장 (html2canvas + jsPDF, 필요할 때만 CDN에서 로드) ──
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('load fail: ' + src));
+    document.head.appendChild(el);
+  });
+}
+async function makePdf(html, fname) {
+  const btn = document.getElementById('pdf-btn'); const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'PDF 만드는 중…';
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;';
+  document.body.appendChild(frame);
+  try {
+    if (!window.html2canvas) await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+    if (!window.jspdf) await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+    const fd = frame.contentDocument;
+    fd.open(); fd.write(html); fd.close();
+    if (fd.readyState !== 'complete') await new Promise(r => { frame.contentWindow.addEventListener('load', r, { once: true }); setTimeout(r, 3000); });
+    await Promise.race([fd.fonts.ready, new Promise(r => setTimeout(r, 4000))]);
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const pagesEl = [...fd.querySelectorAll('.page')];
+    for (let i = 0; i < pagesEl.length; i++) {
+      const canvas = await window.html2canvas(pagesEl[i], { scale: 2.5, backgroundColor: '#ffffff', logging: false });
+      let w = 210, h = canvas.height * 210 / canvas.width;
+      if (h > 297) { w = w * 297 / h; h = 297; }
+      if (i > 0) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (210 - w) / 2, 0, w, h);
+    }
+    pdf.save(fname);
+    return true;
+  } catch (e) {
+    console.error('PDF error:', e);
+    alert('PDF를 만들지 못했습니다. 「인쇄」 버튼에서 대상(프린터)을 「PDF로 저장」으로 선택해 저장해 주세요.');
+    return false;
+  } finally {
+    frame.remove();
+    btn.disabled = false; btn.textContent = label;
+  }
+}
 
 function numToKor(n) {
   const u=['','십','백','천'], hi=['','만','억'], d=['영','일','이','삼','사','오','육','칠','팔','구'];
@@ -764,6 +782,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
   background:var(--green);color:#fff;font-size:16px;font-weight:700;font-family:var(--font);
   display:flex;align-items:center;justify-content:center;gap:8px;transition:filter .15s;margin-top:6px;}
 .print-btn:hover{filter:brightness(.92);}
+.print-btn.pdf{background:#111;}
+.print-btn:disabled{opacity:.6;cursor:wait;}
 
 .hist-card{background:#fff;border:1px solid var(--border2);border-radius:12px;padding:20px;}
 .hist-title{font-size:16px;font-weight:700;margin-bottom:14px;}
@@ -1014,7 +1034,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
           <span class="calc-total-label">합계 (VAT 포함)</span>
           <span class="calc-total-val" id="c-total">–</span>
         </div>
-        <button class="print-btn" onclick="printQuote()">🖨️ 견적서 인쇄 / PDF</button>
+        <div style="display:flex;gap:8px">
+          <button class="print-btn" onclick="printQuote(false)">🖨️ 인쇄</button>
+          <button class="print-btn pdf" id="pdf-btn" onclick="printQuote(true)">📄 PDF 다운로드</button>
+        </div>
       </div>
 
       <div class="hist-card">
