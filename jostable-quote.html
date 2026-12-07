@@ -825,6 +825,10 @@ body{font-family:var(--font);background:var(--bg2);color:var(--text);min-height:
 .login-btn{width:100%;padding:14px;border-radius:10px;border:none;cursor:pointer;background:var(--blue);color:#fff;font-size:15px;font-weight:700;font-family:var(--font);}
 .login-error{margin-top:12px;font-size:13px;color:var(--red);display:none;padding:8px;background:var(--red-lt);border-radius:7px;}
 #app-wrap{display:none;flex-direction:column;min-height:100vh;}
+.q-tabs{display:flex;gap:4px;background:#f0f0f2;border-radius:10px;padding:4px;margin-bottom:18px;}
+.q-tabs a{flex:1;text-align:center;padding:9px 0;border-radius:7px;font-size:14px;font-weight:600;color:#666;text-decoration:none;}
+.q-tabs a.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.q-tabs a:not(.on):hover{color:#111;}
 .topbar{background:#fff;border-bottom:1px solid var(--border2);height:56px;padding:0 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;box-shadow:0 1px 6px rgba(24,95,165,.07);}
 .tb-logo{display:flex;align-items:center;gap:10px;text-decoration:none;}
 .tb-mark{width:30px;height:30px;background:var(--blue);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800;}
@@ -929,6 +933,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 
   <div class="layout">
     <div class="form-panel">
+      <div class="q-tabs">
+        <a href="quotation.html">아이엠센터 견적</a>
+        <a href="jostable-quote.html" class="on">☕ 조스테이블 견적</a>
+      </div>
       <div class="agency-note">☕ <b>조스테이블 대관 (매니징 지원)</b><br>
         아이엠센터 견적과 별개인 조스테이블((주)아이에이엠) 문서입니다. 출력물에는 아이엠센터 정보 없이 조스테이블 명의·계좌만 표시됩니다.</div>
 
