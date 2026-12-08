@@ -4577,6 +4577,9 @@ window.submitQuickApply = async () => {
 // ── CSV 가져오기 ────────────────────────────────────────────────
 let _importRows = [];
 let _importAborted = false;
+let _importParsed = []; // 자동 인식된 원본 행 (검토 반영 전)
+let _importIssues = []; // 자동 인식 실패 행 (관리자 검토 후 포함)
+const _escI = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 function parseCSV(text) {
   const rows = [];
@@ -4698,7 +4701,7 @@ function parseRecur(s) {
 async function _runPreviewFromText(text, headerIsFirst = false) {
   const previewEl = document.getElementById('import-preview');
   const btn = document.getElementById('import-submit-btn');
-  btn.style.display = 'none'; _importRows = [];
+  btn.style.display = 'none'; _importRows = []; _importIssues = []; _importParsed = [];
   previewEl.innerHTML = '<div style="font-size:12px;color:var(--text2)">⏳ 분석 중... 잠시 기다려주세요</div>';
   await new Promise(r => setTimeout(r, 50));
 
@@ -4733,7 +4736,6 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
     const endRaw  = cols.end   !== undefined ? (r[cols.end]   || '') : '';
     const start   = parseKorTime(startRaw) || parseKorTime(dateRaw);
     const end     = parseKorTime(endRaw);
-    if (!room || !date || !start || !end) continue;
     const statusRaw = cols.status !== undefined ? (r[cols.status] || '').trim() : '';
     const status  = parseStatus(statusRaw);
     // 기관 분류: 등록된 상위 기관명과 일치하면 그 이름으로 맞춤
@@ -4762,6 +4764,16 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
     if (cols.parking         !== undefined) iamFields.parking        = r[cols.parking] || '';
     if (cols.etcNote         !== undefined) iamFields.etcNote        = r[cols.etcNote] || '';
 
+    // 필수값(공간·날짜·시작·종료) 인식 실패 → 관리자 검토 목록으로
+    if (!room || !date || !start || !end) {
+      const reasons = [!room && '공간', !date && '날짜', !start && '시작', !end && '종료'].filter(Boolean);
+      _importIssues.push({ rowNo: i + 1, raw: r.filter(Boolean).join(' | '), reasons,
+        room, date, start, end, status, statusRaw, type, subOrg, managerName: manager,
+        stewardName: steward, stewardTel: tel, purpose, people, email, recurType: null, ...iamFields,
+        _source: 'CSV 가져오기 (관리자 검토)' });
+      continue;
+    }
+
     // 정기 예약 행: 시작날짜 ~ 종료날짜 범위를 모두 확장해서 등록
     if (recurType && recurEndDate && recurEndDate >= date) {
       const recurCode = recurType.includes('격') ? 'biweekly' : recurType.includes('달') ? 'monthly' : 'weekly';
@@ -4774,7 +4786,7 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
     }
   }
 
-  if (!_importRows.length) {
+  if (!_importRows.length && !_importIssues.length) {
     previewEl.innerHTML = '<div style="color:var(--red);font-size:12px">파싱된 데이터가 없습니다. 날짜·시간·장소 컬럼을 확인해주세요.</div>';
     return;
   }
@@ -4801,14 +4813,86 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
   html += `</tbody></table></div>`;
   if (total > 10) html += `<div style="font-size:11px;color:var(--text3);margin-top:6px">... 외 ${total - 10}건</div>`;
   previewEl.innerHTML = html;
-  if (cols.type !== undefined) {
-    const unknown = [...new Set(_importRows.map(r => r.type).filter(t => t && !orgsList.some(o => !o.parentId && o.name === t)))];
-    html += `<div style="font-size:11px;color:${unknown.length ? 'var(--amber)' : 'var(--green)'};margin-top:6px">🏷 기관 컬럼 인식됨${unknown.length ? ` — 기관 관리에 없는 이름 ${unknown.length}개(리포트 기관별 표에는 집계되지 않음): ${unknown.slice(0, 8).join(', ')}${unknown.length > 8 ? ' …' : ''}` : ''}</div>`;
-    previewEl.innerHTML = html;
-  }
+  if (cols.type !== undefined) html += `<div style="font-size:11px;color:var(--green);margin-top:6px">🏷 기관 컬럼 인식됨</div>`;
+  _importParsed = _importRows.slice();
+  html += importReviewHtml(cols.type !== undefined);
+  previewEl.innerHTML = html;
   btn.style.display = '';
-  btn.textContent = `${document.getElementById('import-archive-only')?.checked ? '📊 분석용으로 ' : ''}가져오기 (${total}건)`;
+  updateImportBtnLabel();
 }
+
+// ── 가져오기 검토: 이름 매핑(공간·기관) + 인식 실패 행 수정 ─────────────
+function importReviewHtml(hasTypeCol) {
+  const all = _importParsed.concat(_importIssues);
+  const roomNames = spaces.map(sp => sp.name);
+  const parentOrgs = orgsList.filter(o => !o.parentId).map(o => o.name);
+  const cntBy = (key) => { const m = {}; all.forEach(r => { const v = r[key]; if (v) m[v] = (m[v] || 0) + 1; }); return m; };
+  const roomCnt = cntBy('room'), orgCnt = cntBy('type');
+  const unknownRooms = roomNames.length ? Object.keys(roomCnt).filter(n => !roomNames.includes(n)) : [];
+  const unknownOrgs  = hasTypeCol ? Object.keys(orgCnt).filter(n => !parentOrgs.includes(n)) : [];
+  const roomOpts = (sel) => roomNames.map(n => `<option value="${_escI(n)}"${n === sel ? ' selected' : ''}>${_escI(n)}</option>`).join('');
+  const orgOpts  = (sel) => parentOrgs.map(n => `<option value="${_escI(n)}"${n === sel ? ' selected' : ''}>${_escI(n)}</option>`).join('');
+  let h = '';
+
+  if (unknownRooms.length || unknownOrgs.length) {
+    const mapRow = (kind, name, n, opts) => `<tr>
+      <td>${kind}</td><td style="font-weight:600">${_escI(name)}</td><td style="text-align:right">${n}건</td>
+      <td><select class="im-map" data-kind="${kind === '공간' ? 'room' : 'type'}" data-from="${_escI(name)}" style="font-size:11px;min-width:150px">
+        <option value="">(그대로 두기)</option>${opts}</select></td></tr>`;
+    h += `<div style="margin-top:14px;border:1px solid var(--amber);border-radius:8px;padding:10px 12px;background:var(--amber-lt)">
+      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:4px">🔎 등록되지 않은 이름 — 해당하는 공간·기관으로 연결해 주세요</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">선택하면 같은 이름의 행에 한꺼번에 적용됩니다. '그대로 두기'를 고르면 원래 이름 그대로 저장되며, 리포트의 공간별·기관별 표에는 집계되지 않습니다(총 건수에는 포함).</div>
+      <div style="overflow-x:auto"><table class="tbl" style="font-size:11px"><thead><tr><th>구분</th><th>시트의 이름</th><th>건수</th><th>연결할 이름</th></tr></thead><tbody>
+      ${unknownRooms.map(n => mapRow('공간', n, roomCnt[n], roomOpts(''))).join('')}
+      ${unknownOrgs.map(n => mapRow('기관', n, orgCnt[n], orgOpts(''))).join('')}
+      </tbody></table></div></div>`;
+  }
+
+  if (_importIssues.length) {
+    h += `<div style="margin-top:14px;border:1px solid var(--red);border-radius:8px;padding:10px 12px">
+      <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:4px">⚠️ 자동 인식 실패 ${_importIssues.length}행 — 검토 후 포함</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:8px">공간·날짜·시작·종료 <strong>4개를 모두 채운 행만</strong> 함께 저장됩니다. 비워 두면 그 행은 제외됩니다(합계·메모 행 등).</div>
+      <div style="overflow-x:auto;max-height:340px;overflow-y:auto"><table class="tbl" style="font-size:11px;white-space:nowrap">
+        <thead><tr><th>시트 행</th><th>원본 내용</th><th>누락</th><th>공간</th><th>날짜</th><th>시작</th><th>종료</th>${hasTypeCol ? '<th>기관</th>' : ''}</tr></thead><tbody>
+        ${_importIssues.map((r, k) => `<tr data-k="${k}">
+          <td>${r.rowNo}</td>
+          <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis" title="${_escI(r.raw)}">${_escI(r.raw)}</td>
+          <td style="color:var(--red)">${r.reasons.join(', ')}</td>
+          <td><select class="iv-room" style="font-size:11px;width:90px"><option value="">선택</option>${roomOpts(r.room)}</select></td>
+          <td><input type="date" class="iv-date" value="${_escI(r.date)}" style="font-size:11px;width:125px"></td>
+          <td><input type="time" class="iv-start" value="${_escI(r.start)}" step="600" style="font-size:11px;width:90px"></td>
+          <td><input type="time" class="iv-end" value="${_escI(r.end)}" step="600" style="font-size:11px;width:90px"></td>
+          ${hasTypeCol ? `<td><select class="iv-type" style="font-size:11px;width:110px"><option value="${_escI(r.type)}">${r.type ? _escI(r.type) : '-'}</option>${orgOpts('')}</select></td>` : ''}
+        </tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  return h ? `<div id="import-review" oninput="updateImportBtnLabel()" onchange="updateImportBtnLabel()">${h}</div>` : '';
+}
+
+// 검토 화면에서 채워진 실패 행 + 이름 매핑을 반영한 최종 저장 목록
+function collectImportRows() {
+  const map = { room: {}, type: {} };
+  document.querySelectorAll('#import-review .im-map').forEach(sel => { if (sel.value) map[sel.dataset.kind][sel.dataset.from] = sel.value; });
+  const fixed = [];
+  document.querySelectorAll('#import-review tr[data-k]').forEach(tr => {
+    const r = _importIssues[+tr.dataset.k]; if (!r) return;
+    const room = tr.querySelector('.iv-room').value, date = tr.querySelector('.iv-date').value;
+    const start = tr.querySelector('.iv-start').value, end = tr.querySelector('.iv-end').value;
+    if (!room || !date || !start || !end || end <= start) return;
+    const typeSel = tr.querySelector('.iv-type');
+    fixed.push({ ...r, room, date, start, end, ...(typeSel ? { type: typeSel.value } : {}) });
+  });
+  return _importParsed.concat(fixed).map(r => ({ ...r,
+    room: map.room[r.room] || r.room,
+    type: map.type[r.type] || r.type }));
+}
+
+window.updateImportBtnLabel = () => {
+  const btn = document.getElementById('import-submit-btn'); if (!btn) return;
+  const n = collectImportRows().length;
+  const archive = document.getElementById('import-archive-only')?.checked;
+  btn.textContent = `${archive ? '📊 분석용으로 ' : ''}가져오기 (${n}건)`;
+};
 
 window.previewImportText = async () => {
   const header = document.getElementById('import-header').value.trim();
@@ -4855,7 +4939,9 @@ window.deleteAllReservations = async () => {
 window.abortImport = () => { _importAborted = true; };
 
 window.runImport = async () => {
-  if (!_importRows.length) return;
+  // 붙여넣기 모드: 검토 화면(실패 행 수정·이름 매핑) 반영
+  if (document.getElementById('import-review')) _importRows = collectImportRows();
+  if (!_importRows.length) { T('저장할 행이 없습니다', '#A32D2D'); return; }
   const cu = curUser;
   if (!cu) { T('로그인이 필요합니다', '#A32D2D'); return; }
   const btn = document.getElementById('import-submit-btn');
@@ -4923,7 +5009,7 @@ window.runImport = async () => {
       T(archiveOnly ? `분석용 데이터 ${done}건 저장 완료 — 리포트에 반영됩니다` : `${done}건 가져오기 완료!`, '#3B6D11');
       const cbA = document.getElementById('import-archive-only'); if (cbA) { cbA.checked = false; onArchiveToggle(); }
       closeModal('modal-import');
-      _importRows = [];
+      _importRows = []; _importIssues = [];
       document.getElementById('import-header').value = '';
       document.getElementById('import-text').value = '';
       document.getElementById('import-preview').innerHTML = '';
@@ -5011,7 +5097,8 @@ window.runManualImport = () => {
     });
   }
   if (!built.length) { T('입력된 행이 없습니다', '#A32D2D'); return; }
-  _importRows = built;
+  _importRows = built; _importIssues = [];
+  document.getElementById('import-review')?.remove();
   document.getElementById('import-submit-btn').textContent = `가져오기 (${built.length}건)`;
   runImport();
 };
@@ -6625,8 +6712,7 @@ window.onArchiveToggle = () => {
   const on = document.getElementById('import-archive-only')?.checked;
   const box = document.getElementById('import-archive-box');
   if (box) box.style.background = on ? 'var(--blue-lt, #e8eef9)' : 'var(--bg2)';
-  const btn = document.getElementById('import-submit-btn');
-  if (btn && _importRows.length) btn.textContent = `${on ? '📊 분석용으로 ' : ''}가져오기 (${_importRows.length}건)`;
+  if (_importRows.length || _importIssues.length) updateImportBtnLabel();
 };
 
 window.deleteReportArchiveYear = async (y) => {
