@@ -5762,6 +5762,10 @@ window.removeMultiDate = (idx) => {
   .mdc-d.rn{color:#b9bdbb}
   .mdc-d.rx{background:#fff;box-shadow:inset 0 0 0 1.5px #e3a9a9;border-radius:9px}
   .mdc-d.rs.rx2{background:#fff !important;color:#A32D2D !important;text-decoration:line-through;box-shadow:inset 0 0 0 1.5px #e3a9a9;border-radius:9px !important}
+  .mdc-modes{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+  .mdc-modes button{border:1px solid var(--border);background:var(--bg2);color:var(--text2);border-radius:999px;padding:5px 12px;font-weight:600;cursor:pointer}
+  .mdc-modes button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .mdc-d.anc{box-shadow:inset 0 0 0 2px var(--blue);background:#E8F0EA}
   .mdc-hint-top{margin:0 0 8px;color:var(--text2);font-weight:600;line-height:1.5}
   .mdc-d.rs.rfirst{border-radius:9px 0 0 9px}.mdc-d.rs.rlast{border-radius:0 9px 9px 0}.mdc-d.rs.rfirst.rlast{border-radius:9px}
   .rc.rc-off{opacity:.3;pointer-events:none;text-decoration:line-through}
@@ -5852,12 +5856,17 @@ window.applyTimeToAll = (kind) => {
 };
 function makeMultiCal(kind, calId, opts) {
   const k = MULTI_KIND[kind];
-  let ym = null, drag = null;
+  let ym = null, drag = null, mode = 'one', anchor = null;   // mode: 'one' 날짜 하나씩 | 'range' 시작→종료로 기간 선택(여러 번 추가 가능)
   const root = () => document.getElementById(calId);
   const has = d => k.list().some(x => x.date === d);
   const disabled = d => opts.disabled ? opts.disabled(d) : false;
-  const cellCls = d => 'mdc-d' + (has(d) ? ' sel' : '') + (disabled(d) ? ' dis' : '') + (d === tsToday() ? ' today' : '')
+  const cellCls = d => 'mdc-d' + (has(d) ? ' sel' : '') + (disabled(d) ? ' dis' : '') + (d === tsToday() ? ' today' : '') + (anchor === d ? ' anc' : '')
     + (new Date(d + 'T00:00:00').getDay() === 0 ? ' sun' : '') + (getBlockedInfo(d) ? ' blk' : '');
+  function hint() {
+    return mode === 'range'
+      ? (anchor ? '시작 날짜를 골랐습니다. 종료 날짜를 눌러 주시기 바랍니다.' : '시작 날짜를 누르고 이어서 종료 날짜를 누르면 그 기간이 모두 선택됩니다. 다른 기간도 이어서 더할 수 있습니다.')
+      : '날짜를 누르면 선택·해제됩니다. 시간은 옆 목록에서 날짜별로 바꿉니다.';
+  }
   function render() {
     const el = root(); if (!el) return;
     if (!ym) { const f = k.list()[0]; const b = f ? new Date(f.date + 'T00:00:00') : new Date(); ym = { y: b.getFullYear(), m: b.getMonth() }; }
@@ -5865,14 +5874,16 @@ function makeMultiCal(kind, calId, opts) {
     let cells = DOWS_KR_MULTI.map((w, i) => `<div class="mdc-dow"${i === 0 ? ' style="color:#A32D2D"' : ''}>${w}</div>`).join('');
     for (let i = 0; i < first; i++) cells += '<div class="mdc-d out"></div>';
     for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cellCls(ds)}" data-d="${ds}">${d}</div>`; }
-    el.innerHTML = `<div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
+    el.innerHTML = `<div class="mdc-modes"><button type="button" data-mode="one" class="${mode === 'one' ? 'on' : ''}">날짜 하나씩</button><button type="button" data-mode="range" class="${mode === 'range' ? 'on' : ''}">기간(시작~종료)</button></div>
+      <div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
       <div class="mdc-grid">${cells}</div>
-      <div class="mdc-hint">날짜를 누르면 선택, 끌면 기간 선택. 시간은 옆 목록에서 날짜별로 바꿉니다.</div>`;
+      <div class="mdc-hint" data-hint>${hint()}</div>`;
   }
   function refresh() {
     const el = root(); if (!el) return;
     if (!el.querySelector('.mdc-grid')) { render(); return; }
     el.querySelectorAll('[data-d]').forEach(c => { c.className = cellCls(c.dataset.d); });
+    const h = el.querySelector('[data-hint]'); if (h) h.textContent = hint();
   }
   function apply() {
     const dates = eachDay(drag.anchor, drag.cur).filter(d => !disabled(d));
@@ -5893,20 +5904,36 @@ function makeMultiCal(kind, calId, opts) {
     const el = host(); if (!el || !el.contains(e.target)) return;
     const nav = e.target.closest('[data-nav]');
     if (nav) { ym.m += +nav.dataset.nav; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } render(); return; }
+    const md = e.target.closest('[data-mode]');
+    if (md) { mode = md.dataset.mode; anchor = null; render(); return; }
     const c = e.target.closest('[data-d]'); if (!c || disabled(c.dataset.d)) return;
     e.preventDefault();
+    if (mode === 'range') {
+      if (anchor) {   // 두 번째 누름 = 종료 날짜: 시작~종료를 모두 선택
+        drag = { anchor, cur: c.dataset.d, mode: 'add', snap: k.list().map(x => ({ ...x })) };
+        apply(); drag = null; anchor = null; k.after(); refresh(); return;
+      }
+      drag = { anchor: c.dataset.d, cur: c.dataset.d, mode: 'add', snap: k.list().map(x => ({ ...x })), rangeClick: true, moved: false };
+      return;
+    }
     drag = { anchor: c.dataset.d, cur: c.dataset.d, mode: has(c.dataset.d) ? 'remove' : 'add', snap: k.list().map(x => ({ ...x })) };
     apply();
   });
   document.addEventListener('pointermove', e => {
     if (!drag) return;
     const d = cellAt(e.clientX, e.clientY);
-    if (d && d !== drag.cur) { drag.cur = d; apply(); }
+    if (d && d !== drag.cur) { drag.cur = d; if (drag.rangeClick) drag.moved = true; apply(); }
   });
-  const end = () => { if (drag) { drag = null; k.after(); } };
+  const end = () => {
+    if (!drag) return;
+    const dr = drag; drag = null;
+    if (dr.rangeClick && !dr.moved) { anchor = dr.anchor; refresh(); return; }   // 기간 모드에서 한 번 누름 = 시작 날짜 지정
+    if (dr.rangeClick) anchor = null;
+    k.after();
+  };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
-  return { render, refresh, reset() { ym = null; } };
+  return { render, refresh, reset() { ym = null; anchor = null; } };
 }
 const mdcM = makeMultiCal('m', 'm-multi-cal', {
   disabled: d => d < tsToday() || isLastMinuteDate(d) || !!getBlockedInfo(d)
@@ -12160,6 +12187,7 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
 #p-apply .mdc-hd{font-size:17px}
 #p-apply .mdc-dow{font-size:13px}
 #p-apply .mdc-hint{font-size:13.5px}
+#p-apply .mdc-modes button{font-size:14px}
 #p-apply .mdc-row{font-size:14px;padding:4px 8px}
 #p-apply .mdc-row select{width:auto !important;min-width:78px;padding:6px 4px !important;font-size:14.5px !important;border-radius:8px;flex:0 0 auto}
 #p-apply .mdc-row .mw{font-size:13px}
