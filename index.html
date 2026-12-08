@@ -5180,6 +5180,7 @@ window.renderRecurWeekdayList = () => {
 let recurExcludedDates = new Set();
 window.toggleRecurExcludeDate = (d, checked) => {
   if (checked) recurExcludedDates.delete(d); else recurExcludedDates.add(d);
+  renderRecurExcludeList();
   updateApplySummary();
 };
 window.renderRecurExcludeList = () => {
@@ -5198,14 +5199,15 @@ window.renderRecurExcludeList = () => {
   recurExcludedDates.forEach(d => { if (!dates.includes(d)) recurExcludedDates.delete(d); });
   if (dates.length <= 1) { wrap.style.display = 'none'; listEl.innerHTML = ''; return; }
   wrap.style.display = '';
-  listEl.innerHTML = dates.map(d => {
+  const kept = dates.filter(d => !recurExcludedDates.has(d));   // 제외한 날짜는 이 목록에서 빠짐(되돌리기는 위 달력에서 그 날짜를 다시 누름)
+  listEl.innerHTML = kept.length ? kept.map(d => {
     const dt = new Date(d + 'T00:00:00');
     const lbl = `${dt.getMonth()+1}/${dt.getDate()}(${DOWS_KR_MULTI[dt.getDay()]})`;
     const excluded = recurExcludedDates.has(d);
     return `<label style="display:flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:6px;background:${excluded?'#fbeaea':'var(--green-lt)'};color:${excluded?'#A32D2D':'var(--green)'};${excluded?'text-decoration:line-through;':''}cursor:pointer;user-select:none">
       <input type="checkbox" ${excluded?'':'checked'} onchange="toggleRecurExcludeDate('${d}', this.checked)" style="width:12px;height:12px;cursor:pointer">${excluded?'':'✓ '}${lbl}${excluded?' 제외':''}
     </label>`;
-  }).join('');
+  }).join('') : '<div style="font-size:13px;color:#A32D2D;padding:4px 2px">모든 날짜가 제외되었습니다. 위 달력에서 날짜를 눌러 되돌릴 수 있습니다.</div>';
   const lblEl = document.getElementById('m-recur-exclude-lbl');
   if (lblEl) {
     const ex = dates.filter(d => recurExcludedDates.has(d)).length;
