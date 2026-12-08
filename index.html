@@ -5734,6 +5734,9 @@ window.removeMultiDate = (idx) => {
   .mdc-range{max-width:310px;margin:0 0 10px}
   .mdc-d.rs{background:var(--blue);color:#fff;font-weight:700}
   .mdc-d.rm{background:#E8F0EA;border-radius:0}
+  .mdc-d.rx{background:#fbeaea;color:#A32D2D;text-decoration:line-through;border-radius:0}
+  .mdc-d.rn{color:#b9bdbb}
+  .mdc-hint-top{margin:0 0 8px;color:var(--text2);font-weight:600;line-height:1.5}
   .mdc-d.rs.rfirst{border-radius:9px 0 0 9px}.mdc-d.rs.rlast{border-radius:0 9px 9px 0}.mdc-d.rs.rfirst.rlast{border-radius:9px}
   .rc.rc-off{opacity:.3;pointer-events:none;text-decoration:line-through}
   .rc.rc-part{outline:1.5px dashed #C97B00;outline-offset:1px}
@@ -5754,6 +5757,7 @@ window.removeMultiDate = (idx) => {
   .ap-opt em{font-style:normal;font-weight:400;font-size:12px;color:var(--text3)}
   .ap-note{font-size:11.5px;color:var(--text3);margin-top:2px}
   #p-apply:has(#m-is-multi:checked) .ap-sec-time{display:none}
+  #p-apply:has(#m-is-recur:checked) #m-date-row{display:none !important}
   .mdc-hint{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.5}
   .mdc-row{display:flex;align-items:center;gap:4px;background:var(--bg2);border-radius:7px;padding:3px 6px;margin-bottom:3px;font-size:11.5px;flex-wrap:nowrap;white-space:nowrap}
   .mdc-row b{min-width:52px}
@@ -5886,7 +5890,7 @@ const mdcE = makeMultiCal('e', 'e-multi-cal', {});
 
 // ── 정기 예약: 달력에서 시작 날짜 → 종료 날짜 선택(눌러서 시작·종료를 차례로 고르거나, 시작에서 종료까지 끌기). 값은 기존 날짜 입력칸에 넣고 change 이벤트를 보내 기존 로직을 그대로 씀 ──
 function makeRangeCal(calId, startId, endId, wrapId, opts) {
-  let ym = null, drag = null;
+  let ym = null, drag = null, pat = null;
   const root = () => document.getElementById(calId);
   const S = () => document.getElementById(startId), E = () => document.getElementById(endId);
   const val = el => (el && el.value) || '';
@@ -5897,6 +5901,12 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
     const mx = maxEnd(a);
     return !!(mx && d > mx);
   };
+  // 실제 예약이 만들어질 날짜(반복 규칙 + 종료일). 범위가 정해졌을 때만 계산
+  const calcPat = () => {
+    const st = val(S()), en = val(E());
+    pat = (opts.pattern && st && en && en >= st) ? new Set(opts.pattern(st, en)) : null;
+  };
+  const isEx = d => !!(opts.excluded && opts.excluded(d));
   const cls = d => {
     const st = val(S()), en = val(E());
     let c = 'mdc-d';
@@ -5904,7 +5914,7 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
     if (new Date(d + 'T00:00:00').getDay() === 0) c += ' sun';
     if (st && d === st) c += ' rs rfirst' + (!en || en === st ? ' rlast' : '');
     else if (en && d === en) c += ' rs rlast';
-    else if (st && en && d > st && d < en) c += ' rm';
+    else if (st && en && d > st && d < en) c += (!pat || pat.has(d)) ? (isEx(d) ? ' rx' : ' rm') : ' rn';
     if (disabled(d)) c += ' dis';
     return c;
   };
@@ -5917,40 +5927,57 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
   const fmt = d => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth()+1}/${x.getDate()}(${DOWS_KR_MULTI[x.getDay()]})`; };
   function hint() {
     const st = val(S()), en = val(E());
-    return !st ? '시작 날짜를 눌러 주시기 바랍니다.' : !en ? `시작 ${fmt(st)} — 이어서 종료 날짜를 눌러 주시기 바랍니다.` : `${fmt(st)} ~ ${fmt(en)}`;
+    if (!st) return '① 시작 날짜를 눌러 주시기 바랍니다.';
+    if (!en) return `시작 ${fmt(st)} — ② 종료 날짜를 눌러 주시기 바랍니다.`;
+    let t = `${fmt(st)} ~ ${fmt(en)}`;
+    if (pat) {
+      const total = pat.size, ex = [...pat].filter(isEx).length;
+      t += ` · 총 ${total - ex}회` + (ex ? ` (제외 ${ex}일)` : '');
+      t += '<br>제외할 날짜는 달력에서 그 날짜를 누르면 됩니다. 다시 누르면 되돌아갑니다.';
+    }
+    return t;
   }
   function visible() { const w = document.getElementById(wrapId); return !!w && w.style.display !== 'none'; }
   function render() {
     const el = root(); if (!el) return;
     el.style.display = visible() ? '' : 'none';
     if (!visible()) return;
+    calcPat();
     if (!ym) { const f = val(S()); const b = f ? new Date(f + 'T00:00:00') : new Date(); ym = { y: b.getFullYear(), m: b.getMonth() }; }
     const first = new Date(ym.y, ym.m, 1).getDay(), days = new Date(ym.y, ym.m + 1, 0).getDate();
     let cells = DOWS_KR_MULTI.map((w, i) => `<div class="mdc-dow"${i === 0 ? ' style="color:#A32D2D"' : ''}>${w}</div>`).join('');
     for (let i = 0; i < first; i++) cells += '<div class="mdc-d out"></div>';
     for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cls(ds)}" data-d="${ds}">${d}</div>`; }
-    el.innerHTML = `<div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
-      <div class="mdc-grid">${cells}</div><div class="mdc-hint" data-hint>${hint()}</div>`;
+    el.innerHTML = `<div class="mdc-hint mdc-hint-top" data-hint>${hint()}</div>
+      <div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
+      <div class="mdc-grid">${cells}</div>
+      <button type="button" class="mdc-btn" data-reset style="margin-top:8px">기간 다시 선택</button>`;
   }
   function refresh() {
     const el = root(); if (!el) return;
     if (el.style.display === 'none' !== !visible() || !el.querySelector('.mdc-grid')) { render(); return; }
+    calcPat();
     el.querySelectorAll('[data-d]').forEach(c => { c.className = cls(c.dataset.d); });
-    const h = el.querySelector('[data-hint]'); if (h) h.textContent = hint();
+    const h = el.querySelector('[data-hint]'); if (h) h.innerHTML = hint();
   }
   const cellAt = (x, y) => { const t = document.elementFromPoint(x, y); const c = t && t.closest && t.closest('#' + calId + ' [data-d]'); return c ? c.dataset.d : null; };
   document.addEventListener('pointerdown', e => {
     const el = root(); if (!el || !el.contains(e.target)) return;
     const nav = e.target.closest('[data-nav]');
     if (nav) { ym.m += +nav.dataset.nav; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } render(); return; }
+    if (e.target.closest('[data-reset]')) { setVals('', ''); return; }
     const c = e.target.closest('[data-d]'); if (!c) return;
     const d = c.dataset.d;
     e.preventDefault();
     const st = val(S()), en = val(E());
-    // 시작만 정해진 상태에서 시작 이후 날짜를 누르면 종료 날짜로 확정 (끌기 시작도 겸함)
+    // 시작만 정해진 상태에서 시작 이후 날짜를 누르면 종료 날짜로 확정
     const finishing = st && !en && d >= st && d !== st;
-    if (!finishing && disabled(d, '')) return;
     if (finishing) { if (disabled(d)) return; setVals(st, d); drag = null; return; }
+    // 기간이 정해진 뒤 기간 안의 날짜를 누르면 '제외' 토글(끌면 새 기간)
+    const inner = opts.toggleExclude && st && en && d > st && d < en;
+    if (inner && !(pat && !pat.has(d))) { drag = { anchor: d, moved: false, toggle: true }; return; }
+    if (inner) { if (window.T) window.T('반복 요일이 아닌 날짜입니다. 요일을 추가하려면 아래 “반복 요일”에서 선택해 주시기 바랍니다', '#A32D2D'); return; }
+    if (disabled(d, '')) return;
     drag = { anchor: d, moved: false };
   });
   document.addEventListener('pointermove', e => {
@@ -5967,6 +5994,7 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
     if (!drag) return;
     const dr = drag; drag = null;
     if (dr.moved && val(S()) && val(E())) setVals(val(S()), val(E()));
+    else if (dr.toggle) { opts.toggleExclude(dr.anchor); refresh(); }
     else if (!dr.moved) setVals(dr.anchor, ''); // 한 번 누름 = 시작 날짜 지정(종료는 비움)
   };
   document.addEventListener('pointerup', up);
@@ -5978,8 +6006,12 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
 }
 const rngM = makeRangeCal('m-range-cal', 'm-date', 'm-end-date', 'm-end-date-wrap', {
   maxSpan: (typeof RECUR_MAX_SPAN_DAYS !== 'undefined' ? RECUR_MAX_SPAN_DAYS : 0),
-  disabled: d => d < tsToday() || isLastMinuteDate(d)
+  disabled: d => d < tsToday() || isLastMinuteDate(d),
+  pattern: (st, en) => { const rc = (document.getElementById('m-recur')?.value) || 'weekly'; return generateAvailDates(st, en, rc, activeRecurWeekdays(rc)); },
+  excluded: d => recurExcludedDates.has(d),
+  toggleExclude: d => { if (recurExcludedDates.has(d)) recurExcludedDates.delete(d); else recurExcludedDates.add(d); renderRecurExcludeList(); updateApplySummary(); }
 });
+window.refreshRangeCal = () => rngM.refresh();
 const rngE = makeRangeCal('e-range-cal', 'e-date', 'e-end-date', 'e-end-date-wrap', {});
 
 // ── 신청 폼 1단계: 예약 방식(1회·정기·비정기)과 공간 선택 방식(한 곳·여러 실·공실 희망)을 라디오로 고름. 상태는 기존 체크박스·applyRoom이 그대로 갖고, 여기서는 보기만 맞춤 ──
@@ -6203,6 +6235,7 @@ window.checkAvail = () => {
 };
 window.updateApplySummary = () => {
   if (window.updateRoomDim) window.updateRoomDim();
+  if (window.refreshRangeCal) window.refreshRangeCal();
   const g = id => document.getElementById(id)?.value || '';
   const el = document.getElementById('apply-summary'); if (!el) return;
   const isRecur = document.getElementById('m-is-recur')?.checked;
