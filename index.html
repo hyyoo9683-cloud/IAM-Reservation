@@ -6802,6 +6802,7 @@ function loadReportHistory() {
 const REPORT_GROUPS = ['소그룹실', '샤론홀', '아론홀', '아이엠홀', '더가든', '지혜홀', '여호수아홀', '기타'];
 function roomGroupOf(room) {
   if (/^5(0[5-9]|1[01])호$/.test(room) || LEGACY_SG_ROOMS.includes(room)) return '소그룹실';
+  if ((room || '').includes('샤론')) return '샤론홀';
   return REPORT_GROUPS.includes(room) ? room : '기타';
 }
 // 연도별 월 건수: 통계(해당 월·그룹 값이 있으면) + 예약·분석용 데이터(그 외)
@@ -6891,7 +6892,9 @@ function renderReport() {
   ];
 
   // 예약 목록(reservations) + 분석 전용 과거 데이터(reportArchive)를 합산
-  const allData = reservations.concat(reportArchive);
+  // 공간명 표기 통일: '샤론홀  최소 인원 50명 이상 예약 가능' 등 → '샤론홀' (집계용, 원본 데이터는 그대로)
+  const allData = reservations.concat(reportArchive).map(r =>
+    (r.room && r.room !== '샤론홀' && r.room.includes('샤론')) ? { ...r, room: '샤론홀' } : r);
   let base = allData;
   if (yr)  base = base.filter(r => r.date?.startsWith(yr));
   if (stf) base = base.filter(r => r.status === stf);
