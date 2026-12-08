@@ -5764,7 +5764,6 @@ window.removeMultiDate = (idx) => {
   .ap-opt em{font-style:normal;font-weight:400;font-size:12px;color:var(--text3)}
   .ap-note{font-size:11.5px;color:var(--text3);margin-top:2px}
   #p-apply:has(#m-is-multi:checked) .ap-sec-time{display:none}
-  #p-apply:has(#m-is-recur:checked) #m-date-row{display:none !important}
   .mdc-hint{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.5}
   .mdc-row{display:flex;align-items:center;gap:4px;background:var(--bg2);border-radius:7px;padding:3px 6px;margin-bottom:3px;font-size:11.5px;flex-wrap:nowrap;white-space:nowrap}
   .mdc-row b{min-width:52px}
@@ -5938,6 +5937,8 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
     if (!st) return '① 시작 날짜를 눌러 주시기 바랍니다.';
     if (!en) return `시작 ${fmt(st)} — ② 종료 날짜를 눌러 주시기 바랍니다.`;
     let t = `${fmt(st)} ~ ${fmt(en)}`;
+    const mxe = maxEnd(st);
+    if (mxe && en > mxe) return `<span style="color:#A32D2D">${fmt(st)} ~ ${fmt(en)} — 최대 4개월(20주)까지만 가능합니다. 종료 날짜를 앞당겨 주시기 바랍니다.</span>`;
     if (pat) {
       const total = pat.size, ex = [...pat].filter(isEx).length;
       t += ` · 총 ${total - ex}회` + (ex ? ` (제외 ${ex}일)` : '');
@@ -5964,6 +5965,7 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
   function refresh() {
     const el = root(); if (!el) return;
     if (el.style.display === 'none' !== !visible() || !el.querySelector('.mdc-grid')) { render(); return; }
+    if (val(S()) && E()) E().min = val(S());   // 직접 입력하는 종료 날짜는 시작일 이전 불가
     calcPat();
     el.querySelectorAll('[data-d]').forEach(c => { c.className = cls(c.dataset.d); });
     const h = el.querySelector('[data-hint]'); if (h) h.innerHTML = hint();
