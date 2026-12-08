@@ -1584,8 +1584,10 @@ html.show-splash{overflow:hidden}
                 <select id="m-multi-end-input"></select>
                 <button type="button" class="mdc-btn" onclick="applyTimeToAll('m')">선택한 날짜 전체에 적용</button>
               </div>
-              <div id="m-multi-cal" class="mdc"></div>
-              <div id="m-multi-date-list"></div>
+              <div class="mdc-wrap">
+                <div id="m-multi-cal" class="mdc"></div>
+                <div id="m-multi-date-list" class="mdc-list"></div>
+              </div>
               <div style="margin-top:10px;font-size:11px;color:var(--text2);background:var(--bg2);border-radius:7px;padding:8px 10px;line-height:1.6">
                 💡 예약 상황에 따라 다른 실로 배정되실 수 있습니다.<br>
                 희망하시는 날짜에 특정 실을 원하실 경우 요청 사항에 남겨 주시기 바랍니다.
@@ -2500,8 +2502,10 @@ html.show-splash{overflow:hidden}
           <select id="e-multi-end-input"></select>
           <button type="button" class="mdc-btn" onclick="applyTimeToAll('e')">선택한 날짜 전체에 적용</button>
         </div>
-        <div id="e-multi-cal" class="mdc"></div>
-        <div id="e-multi-date-list"></div>
+        <div class="mdc-wrap">
+          <div id="e-multi-cal" class="mdc"></div>
+          <div id="e-multi-date-list" class="mdc-list"></div>
+        </div>
       </div>
     </div>
     <div class="fl" id="e-date-row-wrap">
@@ -5700,7 +5704,9 @@ window.removeMultiDate = (idx) => {
   .mdc-time{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--text2)}
   .mdc-time select{padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff}
   .mdc-btn{font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:var(--bg2);color:var(--blue);cursor:pointer;font-weight:600}
-  .mdc{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff;user-select:none;-webkit-user-select:none}
+  .mdc-wrap{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
+  .mdc{flex:0 0 290px;max-width:100%;border:1px solid var(--border);border-radius:12px;padding:10px;background:#fff;user-select:none;-webkit-user-select:none}
+  .mdc-list{flex:1 1 250px;min-width:0;max-height:392px;overflow-y:auto}
   .mdc-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;font-size:14px}
   .mdc-hd button{border:none;background:var(--bg2);border-radius:999px;width:30px;height:30px;cursor:pointer;color:var(--text);font-size:14px}
   .mdc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;touch-action:none}
@@ -5713,8 +5719,9 @@ window.removeMultiDate = (idx) => {
   .mdc-d.sel{background:var(--blue);color:#fff;font-weight:700}
   .mdc-d.blk:not(.dis){color:#A32D2D}
   .mdc-hint{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.5}
-  .mdc-row{display:flex;align-items:center;gap:6px;background:var(--bg2);border-radius:8px;padding:5px 8px;margin-bottom:3px;font-size:12.5px;flex-wrap:wrap}
-  .mdc-row b{min-width:78px}
+  .mdc-row{display:flex;align-items:center;gap:5px;background:var(--bg2);border-radius:8px;padding:5px 8px;margin-bottom:3px;font-size:12.5px;flex-wrap:nowrap;white-space:nowrap}
+  .mdc-row b{min-width:62px}
+  .mdc-row .mw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
   .mdc-row select{padding:3px 2px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;background:#fff}
   `;
   document.head.appendChild(st);
@@ -5758,7 +5765,7 @@ function renderMultiList(kind) {
       <select onchange="setMultiTime('${kind}',${idx},'start',this.value)">${buildStartOpts(d.start)}</select>
       <span>~</span>
       <select onchange="setMultiTime('${kind}',${idx},'end',this.value)">${buildEndOpts(d.start, d.end)}</select>
-      <span style="flex:1;font-size:11.5px${bad}">${warn}</span>
+      <span class="mw" style="${bad.slice(1)}">${warn}</span>
       <button type="button" onclick="${rm}(${idx})" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:16px;line-height:1;padding:0 4px">×</button>
     </div>`;
   }).join('');
@@ -5795,7 +5802,7 @@ function makeMultiCal(kind, calId, opts) {
     for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cellCls(ds)}" data-d="${ds}">${d}</div>`; }
     el.innerHTML = `<div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
       <div class="mdc-grid">${cells}</div>
-      <div class="mdc-hint">날짜를 누르면 선택·해제되고, 누른 채 끌면 기간이 한꺼번에 선택됩니다. 선택한 날짜의 시간은 아래 목록에서 날짜별로 바꿀 수 있습니다.</div>`;
+      <div class="mdc-hint">날짜를 누르면 선택·해제되고, 누른 채 끌면 기간이 한꺼번에 선택됩니다. 선택한 날짜의 시간은 옆 목록에서 날짜별로 바꿀 수 있습니다.</div>`;
   }
   function refresh() {
     const el = root(); if (!el) return;
