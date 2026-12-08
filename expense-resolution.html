@@ -56,7 +56,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit}
 /* ── 인쇄용 종이(미리보기 겸용) ── */
 .paper-wrap{overflow:auto}
 #sheet{background:#fff;width:210mm;min-height:297mm;margin:0 auto;padding:16mm 15mm;color:#000;font-size:14px;line-height:1.5;box-shadow:0 1px 6px rgba(0,0,0,.15)}
-#sheet .org{text-align:center;font-size:15px;font-weight:700;letter-spacing:.35em;color:#333;margin-bottom:4px}
+#sheet .org{text-align:center;font-size:20px;font-weight:800;letter-spacing:.4em;margin-top:26px}
 #sheet h1{text-align:center;font-size:30px;letter-spacing:.5em;margin-bottom:14px;font-weight:800}
 #sheet .head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
 #sheet table{border-collapse:collapse;width:100%}
@@ -256,7 +256,6 @@ function renderSheet() {
   const checked = proofs();
   const proofHtml = PROOFS.map(p => `${checked.includes(p) ? '☑' : '☐'} ${p}`).join('&nbsp;&nbsp;&nbsp;');
   $('sheet').innerHTML = `
-    <div class="org">아이엠센터</div>
     <h1>지 출 결 의 서</h1>
     <div class="head">
       <table class="info">
@@ -279,7 +278,8 @@ function renderSheet() {
       <tr><th>증빙 서류</th><td colspan="3">${proofHtml}</td></tr>
     </table>
     ${v('memo') ? `<div class="note"><div class="t">비고</div><div class="b">${esc(v('memo'))}</div></div>` : ''}
-    <div class="foot">위와 같이 지출하고자 결의합니다.</div>`;
+    <div class="foot">위와 같이 지출하고자 결의합니다.</div>
+    <div class="org">아이엠센터</div>`;
 }
 
 /* ── 저장·불러오기 ── */
