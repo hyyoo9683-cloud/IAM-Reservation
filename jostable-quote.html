@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<title>조스테이블(Joe's Table) 견적서 — IAM 인트라넷</title>
+
+<script type="module">
+import { initializeApp }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut,
+  onAuthStateChanged, setPersistence, browserLocalPersistence }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import { getFirestore, collection, addDoc, getDocs, getDoc, doc, orderBy, query, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey:            "AIzaSyCSHQFknw_hsxNMCvrBDer3z0cB4mG347w",
+  authDomain:        "iamreservation.firebaseapp.com",
+  projectId:         "iamreservation",
+  storageBucket:     "iamreservation.firebasestorage.app",
+  messagingSenderId: "634977833386",
+  appId:             "1:634977833386:web:043a9acab5b2b229f75bd3"
+};
+const ALLOWED_DOMAIN = "suwoncca.org";
+const ADMIN_EMAILS   = ["hyyoo9683@gmail.com"];
+// 인트라넷은 관리자 전용: 주 관리자 또는 Firestore admins 컬렉션에 등록된 계정만 (firestore.rules의 isAdmin()과 같은 기준)
+async function isAdminAccount(email) {
+  if (!email) return false;
+  if (ADMIN_EMAILS.includes(email)) return true;
+  try { return (await getDoc(doc(db, 'admins', email))).exists(); } catch (_) { return false; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// 조스테이블 요금표 — 「조스테이블 예약 신청서 2026」 기준
+// 요금이 바뀌면 이 블록만 수정하면 됩니다.
+// ═══════════════════════════════════════════════════════════
+const JT = {
+  // 3-1. 시설 비용
+  space:    { base: 100000, baseMin: 120, unitMin: 30, unitPrice: 30000 },  // 장소 사용료: 기본 2시간, 초과 30분당 30,000
+  staff:    { base:  50000, baseMin: 120, unitMin: 60, unitPrice: 25000 },  // 운영 지원 인력: 기본 2시간, 초과 시간당 25,000 (1시간 미만은 미산정)
+  cleaning: 50000,                                                          // 클리닝 차지 (외부 음식 반입 시, 건당)
+
+  // 3-2. 음료 (15인 기준 5L 세트 단위)
+  drinks: {
+    coffee: { label: '커피 (Brewed Coffee)', price: 50000,
+              options: [{ v: '오리지널', add: 0 }, { v: '디카페인', add: 5000 }] },
+    sweet:  { label: '달콤한 음료', price: 50000,
+              options: [{ v: '오렌지 주스' }, { v: '사과 주스' }, { v: '청포도 에이드' }, { v: '핑크 캐모마일' }] },
+    tea:    { label: '티 (TEA)', price: 45000,
+              options: [{ v: '루이보스' }, { v: '캐모마일' }, { v: '페퍼민트' }] },
+    etc:    { label: '기타 (협의)', price: 0, options: [] },
+  },
+
+  // 3-3. 식사 (1인 단가는 "시작 단가" → 상담 후 조정 가능)
+  meals: {
+    snack:   { label: '다과 케이터링',            min: 4,  price: 12000, ex: '조각 파이, 수제 쿠키, 머핀, 마들렌/휘낭시에 등 구움과자 및 계절 과일' },
+    box:     { label: '단체 수제 도시락',          min: 20, price: 15000, ex: '수제 샌드위치 박스 또는 식사형 도시락 (샐러드/사이드 포함)' },
+    semi:    { label: '식사 케이터링 (세미 뷔페)', min: 30, price: 25000, ex: '핫 디쉬, 샐러드, 핑거푸드, 샌드위치 등 빵류' },
+    premium: { label: '프리미엄 맞춤 뷔페',        min: 30, price: 0,     ex: '육류 메인 요리 중심의 맞춤 뷔페 및 셋팅 (별도 협의)' },
+    extra:   { label: '별도 서비스 요청',          min: 0,  price: 0,     ex: '개별 배식·VIP 세팅 등 (협의 금액)', lump: true },
+  },
+
+  leadDays: { drinks: 3, meals: 7, mealsLarge: 10, largePeople: 50 },
+};
+
+// 공급자(계약·결제·증빙 주체) — 비어 있는 항목은 인쇄물에 표시되지 않음
+// ※ 사업자등록번호·대표자·주소·전화는 조스테이블 측에 확인 후 채워 주세요.
+const JT_ISSUER = {
+  name:    '조스테이블',
+  company: '(주)아이에이엠',
+  bizNo:   '',
+  ceo:     '',
+  address: '',
+  phone:   '',
+  bank:    '기업은행 336-100686-04-021 / 예금주 (주)아이에이엠',
+};
+
+// 로고(joes-table-logo.svg)와 Pretendard 웹폰트 — 견적서 출력용
+const PRETENDARD_CSS = 'https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css';
+let JT_LOGO_SVG = '';
+fetch('joes-table-logo.svg').then(r => r.ok ? r.text() : '').then(t => { JT_LOGO_SVG = t; }).catch(() => {});
+
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+let curUser  = null;
+let history  = [];
+let drinks   = [];   // { kind, option, sets, name, unit, pending }  pending: 확정전 표시(형광펜)
+let meals    = [];   // { kind, people, unit, note, pending }
+let equipImgs = [];  // { name, pages:[{url,land}] } — 업체 견적서 첨부 (별첨, 인쇄·PDF용, 저장 안 됨)
+let appImgs   = [];  // { name, pages:[{url,land}] } — 작성된 예약 신청서 첨부 (별첨, 저장 안 됨)
+
+// ── 인증 ───────────────────────────────────────────────────
+setPersistence(auth, browserLocalPersistence).catch(console.error);
+onAuthStateChanged(auth, async user => {
+  if (!user) { showLogin(); return; }
+  if (!(await isAdminAccount(user.email))) { await signOut(auth); showLoginError(`관리자 계정만 이용할 수 있습니다. (${user.email})`); return; }
+  curUser = user;
+  document.getElementById('login-wrap').style.display = 'none';
+  document.getElementById('app-wrap').style.display   = 'flex';
+  document.getElementById('user-avatar').textContent  = (user.displayName||user.email)[0].toUpperCase();
+  document.getElementById('user-name').textContent    = user.displayName||user.email.split('@')[0];
+  initForm();
+  await loadHistory();
+  const id = new URLSearchParams(location.search).get('id');
+  if (id) await reissueById(id);
+});
+function showLogin() {
+  document.getElementById('login-wrap').style.display = 'flex';
+  document.getElementById('app-wrap').style.display   = 'none';
+}
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.style.display = 'block'; showLogin();
+}
+window.doLogin = async () => {
+  document.getElementById('login-error').style.display = 'none';
+  try {
+    const p = new GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    await signInWithPopup(auth, p);
+  } catch(e) { if (e.code !== 'auth/popup-closed-by-user') showLoginError('로그인 실패. 다시 시도해주세요.'); }
+};
+window.doLogout = async () => { await signOut(auth); };
+
+// ── 유틸 ───────────────────────────────────────────────────
+const $   = id => document.getElementById(id);
+const val = id => ($(id)?.value || '').trim();
+const num = id => parseInt($(id)?.value) || 0;
+function comma(n) { return Math.round(n).toLocaleString('ko-KR'); }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function toMin(t) { if (!t) return null; const [h,m] = t.split(':').map(Number); return h*60+m; }
+function fmtDate(d) {
+  if (!d) return '';
+  const [y,m,dd] = d.split('-').map(Number);
+  const w = ['일','월','화','수','목','금','토'][new Date(y, m-1, dd).getDay()];
+  return `${y}년 ${m}월 ${dd}일 (${w})`;
+}
+function daysUntil(d) {
+  if (!d) return null;
+  const [y,m,dd] = d.split('-').map(Number);
+  const t = new Date(); t.setHours(0,0,0,0);
+  return Math.round((new Date(y, m-1, dd) - t) / 86400000);
+}
+function numToKor(n) {
+  const u=['','십','백','천'], hi=['','만','억'], d=['영','일','이','삼','사','오','육','칠','팔','구'];
+  if (!n) return '영';
+  let r='', h=0;
+  while (n>0) {
+    const c=n%10000; n=Math.floor(n/10000);
+    if (c) { let s=''; for(let i=3;i>=0;i--){const x=Math.floor(c/Math.pow(10,i))%10; if(x) s+=(x===1&&i>0?'':d[x])+u[i];} r=s+hi[h]+r; }
+    h++;
+  }
+  return r;
+}
+
+// ── 초기화 ─────────────────────────────────────────────────
+function initForm() {
+  $('f-issue-date').value = todayStr();
+  renderDrinks(); renderMeals(); renderImgs();
+  toggleEquip();
+  updateCalc();
+}
+
+window.setCategory = v => {
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.dataset.val === v));
+};
+window.onFoodChange = () => {
+  // 외부 음식 반입 시 클리닝 차지 자동 체크
+  $('f-cleaning').checked = $('f-ext-food').checked;
+  updateCalc();
+};
+window.onTimeChange = () => {
+  // 이용 시간 → 초과 단위 자동 계산 (값은 수동 조정 가능)
+  const s = toMin(val('f-start')), e = toMin(val('f-end'));
+  if (s != null && e != null && e > s) {
+    const dur = e - s;
+    $('f-extra-space').value = Math.max(0, Math.floor((dur - JT.space.baseMin) / JT.space.unitMin));  // 만 30분부터 산정
+    $('f-extra-staff').value = Math.max(0, Math.floor((dur - JT.staff.baseMin) / JT.staff.unitMin));  // 만 1시간부터 산정
+  }
+  updateCalc();
+};
+
+// ── 음료 행 ────────────────────────────────────────────────
+function drinkUnit(d) {
+  const m = JT.drinks[d.kind];
+  if (d.kind === 'etc') return parseInt(d.unit) || 0;
+  const opt = m.options.find(o => o.v === d.option);
+  return m.price + (opt?.add || 0);
+}
+function drinkAmt(d) { return drinkUnit(d) * (parseInt(d.sets) || 0); }
+function renderDrinks() {
+  const el = $('drink-rows');
+  if (!drinks.length) { el.innerHTML = '<div class="empty-hint">선택한 음료 없음</div>'; return; }
+  el.innerHTML = drinks.map((d, i) => {
+    const m = JT.drinks[d.kind];
+    const kindSel = Object.entries(JT.drinks).map(([k, x]) =>
+      `<option value="${k}" ${k===d.kind?'selected':''}>${x.label}</option>`).join('');
+    const optSel = d.kind === 'etc'
+      ? `<input placeholder="품목명" value="${esc(d.name||'')}" oninput="setDrink(${i},'name',this.value)">`
+      : `<select onchange="setDrink(${i},'option',this.value)">${m.options.map(o =>
+          `<option value="${o.v}" ${o.v===d.option?'selected':''}>${o.v}${o.add?` (+${comma(o.add)})`:''}</option>`).join('')}</select>`;
+    const unitIn = d.kind === 'etc'
+      ? `<input type="number" min="0" step="1000" placeholder="세트 단가" value="${d.unit||''}" oninput="setDrink(${i},'unit',this.value)">`
+      : `<span class="unit-txt">${comma(drinkUnit(d))}원/세트</span>`;
+    return `<div class="line-card${d.pending ? ' pending' : ''}">
+      <div class="line-top">
+        <select onchange="setDrink(${i},'kind',this.value)">${kindSel}</select>
+        <label class="pend-chk"><input type="checkbox" ${d.pending ? 'checked' : ''} onchange="setDrink(${i},'pending',this.checked)">확정전</label>
+        <button class="x-btn" onclick="delDrink(${i})">×</button>
+      </div>
+      <div class="line-grid">
+        ${optSel}
+        <div class="qty-wrap"><input type="number" min="1" value="${d.sets||1}" oninput="setDrink(${i},'sets',this.value)"><span>세트</span></div>
+      </div>
+      <div class="line-foot">${unitIn}<b>${comma(drinkAmt(d))}원</b></div>
+    </div>`;
+  }).join('');
+}
+window.addDrink = () => {
+  drinks.push({ kind: 'coffee', option: '오리지널', sets: 1, name: '', unit: '' });
+  renderDrinks(); updateCalc();
+};
+window.setDrink = (i, f, v) => {
+  const d = drinks[i]; if (!d) return;
+  d[f] = v;
+  if (f === 'kind') { d.option = JT.drinks[v].options[0]?.v || ''; renderDrinks(); }
+  else if (f === 'option' || f === 'pending') renderDrinks();
+  else refreshLineTotals();
+  updateCalc();
+};
+window.delDrink = i => { drinks.splice(i, 1); renderDrinks(); updateCalc(); };
+
+// ── 식사 행 ────────────────────────────────────────────────
+function mealAmt(m) {
+  const x = JT.meals[m.kind];
+  return x.lump ? (parseInt(m.unit) || 0) : (parseInt(m.unit) || 0) * (parseInt(m.people) || 0);
+}
+function renderMeals() {
+  const el = $('meal-rows');
+  if (!meals.length) { el.innerHTML = '<div class="empty-hint">선택한 식사 없음</div>'; return; }
+  el.innerHTML = meals.map((m, i) => {
+    const x = JT.meals[m.kind];
+    const kindSel = Object.entries(JT.meals).map(([k, y]) =>
+      `<option value="${k}" ${k===m.kind?'selected':''}>${y.label}</option>`).join('');
+    const ppl = parseInt(m.people) || 0;
+    const warn = (!x.lump && x.min && ppl && ppl < x.min) ? `<div class="warn-sm">⚠ 최소 ${x.min}인부터 예약 가능</div>` : '';
+    return `<div class="line-card${m.pending ? ' pending' : ''}">
+      <div class="line-top">
+        <select onchange="setMeal(${i},'kind',this.value)">${kindSel}</select>
+        <label class="pend-chk"><input type="checkbox" ${m.pending ? 'checked' : ''} onchange="setMeal(${i},'pending',this.checked)">확정전</label>
+        <button class="x-btn" onclick="delMeal(${i})">×</button>
+      </div>
+      <div class="ex-txt">${esc(x.ex)}${x.min ? ` · ${x.min}인~` : ''}${x.price ? ` · 1인 ${comma(x.price)}원~` : ''}</div>
+      <div class="line-grid">
+        ${x.lump ? '<span></span>' : `<div class="qty-wrap"><input type="number" min="0" value="${m.people||''}" placeholder="인원" oninput="setMeal(${i},'people',this.value)" onchange="renderMeals()"><span>명</span></div>`}
+        <div class="qty-wrap"><input type="number" min="0" step="500" value="${m.unit||''}" placeholder="${x.lump?'금액':'1인 단가'}" oninput="setMeal(${i},'unit',this.value)"><span>${x.lump?'원':'원/인'}</span></div>
+      </div>
+      <input class="note-in" placeholder="메뉴 구성·식단 메모 (견적서 비고란)" value="${esc(m.note||'')}" oninput="setMeal(${i},'note',this.value,true)">
+      ${warn}
+      <div class="line-foot"><span></span><b>${comma(mealAmt(m))}원</b></div>
+    </div>`;
+  }).join('');
+}
+window.addMeal = () => {
+  meals.push({ kind: 'snack', people: num('f-people') || '', unit: JT.meals.snack.price, note: '' });
+  renderMeals(); updateCalc();
+};
+window.setMeal = (i, f, v, noRender) => {
+  const m = meals[i]; if (!m) return;
+  m[f] = v;
+  if (f === 'kind') m.unit = JT.meals[v].price || '';
+  if (!noRender && (f === 'kind' || f === 'pending')) renderMeals();
+  else if (!noRender) refreshLineTotals();
+  updateCalc();
+};
+window.delMeal = i => { meals.splice(i, 1); renderMeals(); updateCalc(); };
+
+// 입력 중 포커스 유지를 위해 금액만 갱신
+function refreshLineTotals() {
+  document.querySelectorAll('#drink-rows .line-card').forEach((c, i) => {
+    const b = c.querySelector('.line-foot b'); if (b && drinks[i]) b.textContent = comma(drinkAmt(drinks[i])) + '원';
+  });
+  document.querySelectorAll('#meal-rows .line-card').forEach((c, i) => {
+    const b = c.querySelector('.line-foot b'); if (b && meals[i]) b.textContent = comma(mealAmt(meals[i])) + '원';
+  });
+}
+
+// ── 장비 행 ────────────────────────────────────────────────
+window.toggleEquip = () => {
+  $('equip-wrap').style.display = $('f-equip-on').checked ? '' : 'none';
+  updateCalc();
+};
+
+// 업체 견적서 첨부: 이미지(JPG/PNG)는 그대로, PDF는 페이지별 이미지로 변환해 견적서 뒤에 붙임 (저장되지 않음)
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+async function pdfToImages(file) {
+  if (!window.pdfjsLib) {
+    await loadScript(PDFJS + 'pdf.min.js');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+  }
+  const doc = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const vp = page.getViewport({ scale: 2 });
+    const cv = document.createElement('canvas');
+    cv.width = vp.width; cv.height = vp.height;
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push({ url: cv.toDataURL('image/jpeg', 0.92), land: vp.width > vp.height });
+  }
+  return out;
+}
+const ATT = {
+  equip: { arr: () => equipImgs, input: 'f-equip-img', list: 'img-list' },
+  app:   { arr: () => appImgs,   input: 'f-app-img',   list: 'app-list' },
+};
+window.addEquipFiles = files => addAttFiles('equip', files);
+window.addAppFiles   = files => addAttFiles('app', files);
+async function addAttFiles(kind, files) {
+  const A = ATT[kind], arr = A.arr();
+  const list = [...files];
+  $(A.input).value = '';
+  for (const f of list) {
+    try {
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        $(A.list).insertAdjacentHTML('beforeend', `<div class="img-chip">⏳ ${esc(f.name)} 변환 중…</div>`);
+        arr.push({ name: f.name, pages: await pdfToImages(f) });
+      } else if (f.type.startsWith('image/')) {
+        const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+        const land = await new Promise(r => { const im = new Image(); im.onload = () => r(im.naturalWidth > im.naturalHeight); im.onerror = () => r(false); im.src = url; });
+        arr.push({ name: f.name, pages: [{ url, land }] });
+      } else {
+        alert(`${f.name}: PDF 또는 이미지(JPG/PNG) 파일만 첨부할 수 있습니다.`);
+      }
+    } catch (e) {
+      console.error('attach error', e);
+      alert(`${f.name}: 파일을 읽지 못했습니다. JPG/PNG로 저장해 다시 첨부해 주세요.`);
+    }
+    renderImgs();
+  }
+}
+window.delImg = (kind, i) => { ATT[kind].arr().splice(i, 1); renderImgs(); };
+function renderImgs() {
+  for (const kind of Object.keys(ATT)) {
+    const A = ATT[kind];
+    $(A.list).innerHTML = A.arr().map((im, i) =>
+      `<div class="img-chip">📎 ${esc(im.name)}${im.pages.length > 1 ? ` (${im.pages.length}쪽)` : ''} <button onclick="delImg('${kind}',${i})">×</button></div>`).join('');
+  }
+  updateCalc();
+}
+
+// ── 계산 ───────────────────────────────────────────────────
+function compute() {
+  const exSpace = num('f-extra-space'), exStaff = num('f-extra-staff');
+  const facility = [
+    { item: '장소 사용료', detail: `홀 전체 대관 · 냉난방/전력 · 기본 집기·가구 (기본 2시간)`, amt: JT.space.base },
+  ];
+  if (exSpace) facility.push({ item: '장소 사용료 — 시간 초과', detail: `30분 × ${exSpace} (30분당 ${comma(JT.space.unitPrice)}원)`, amt: exSpace * JT.space.unitPrice });
+  facility.push({ item: '운영 지원 인력', detail: '행사 전/후 서비스 및 매장 마감 관리 (기본 2시간)', amt: JT.staff.base });
+  if (exStaff) facility.push({ item: '운영 지원 인력 — 시간 초과', detail: `1시간 × ${exStaff} (시간당 ${comma(JT.staff.unitPrice)}원)`, amt: exStaff * JT.staff.unitPrice });
+  if ($('f-cleaning').checked) facility.push({ item: '클리닝 차지', detail: '외부 음식 잔반·분리수거·폐기 실비 (건당)', amt: JT.cleaning });
+  // 음향·영상 장비 — 대관 및 운영 지원 항목으로 합산 (세부내역은 업체 견적서 별첨)
+  const equipOn    = $('f-equip-on').checked;
+  const equipTotal = equipOn ? (parseInt($('f-equip-total').value) || 0) : 0;
+  const equipRows = [];
+  if (equipTotal) {
+    const hasAtt = equipImgs.length > 0 && $('pr-equip').checked;
+    equipRows.push({ item: '음향·영상 장비 대여', detail: [val('f-vendor'), hasAtt ? '세부내역 별첨 1' : ''].filter(Boolean).join(' · ') || '협력업체', amt: equipTotal });
+  }
+
+  const drinkRows = drinks.filter(d => (parseInt(d.sets)||0) > 0).map(d => {
+    const m = JT.drinks[d.kind];
+    const nm = d.kind === 'etc' ? (d.name || '기타 음료') : `${m.label} — ${d.option}`;
+    return { item: nm, detail: `5L(15인 기준) ${comma(drinkUnit(d))}원 × ${d.sets}세트`, amt: drinkAmt(d), pending: !!d.pending };
+  });
+  const mealRows = meals.filter(m => mealAmt(m) > 0).map(m => {
+    const x = JT.meals[m.kind];
+    const detail = x.lump ? (m.note || '협의 금액') : `${comma(parseInt(m.unit)||0)}원 × ${m.people}명${m.note ? ' · ' + m.note : ''}`;
+    return { item: x.label, detail, amt: mealAmt(m), pending: !!m.pending };
+  });
+  const adjAmt = parseInt($('f-adj-amt').value) || 0;
+  const adjRows = adjAmt ? [{ item: val('f-adj-label') || '조정 금액', detail: '', amt: adjAmt }] : [];
+
+  const sum = a => a.reduce((s, r) => s + r.amt, 0);
+  const sFac = sum(facility), sEquip = sum(equipRows), sDrink = sum(drinkRows), sMeal = sum(mealRows), sAdj = sum(adjRows);
+  const gross = sFac + sEquip + sDrink + sMeal + sAdj;
+
+  // 요금표 금액은 부가세 포함 가격 (조스테이블 확인) — 부가세를 따로 더하지 않음
+  const vatIncl = true;
+  const total  = gross;
+  const supply = Math.round(total / 1.1), vat = total - supply;   // 이력 저장용 참고값
+
+
+  return { facility, drinkRows, mealRows, adjRows, sFac, sDrink, sMeal, sAdj, supply, vat, total, vatIncl,
+           equipOn, equipTotal, equipRows, sEquip, exSpace, exStaff };
+}
+
+function warnings() {
+  const w = [];
+  const date = val('f-date'), s = val('f-start'), e = val('f-end');
+  const dd = daysUntil(date);
+  if (date) {
+    const day = new Date(date + 'T00:00').getDay();
+    const weekend = day === 0 || day === 6;
+    if (weekend) w.push('주말 이용 — 운영 시간은 조스테이블과 별도 협의가 필요합니다.');
+    else if (s && e && (toMin(s) < 18*60 || toMin(e) > 21*60)) w.push('평일 단체 대관 가능 시간(18:00~21:00)을 벗어났습니다.');
+  }
+  if (s && e && toMin(e) <= toMin(s)) w.push('종료 시간이 시작 시간보다 빠릅니다.');
+  if (dd != null && dd >= 0) {
+    if (drinks.length && dd < JT.leadDays.drinks) w.push(`음료 주문 확정 기한(행사 ${JT.leadDays.drinks}일 전)이 지났습니다. (D-${dd})`);
+    const totalMealPpl = Math.max(num('f-people'), ...meals.map(m => parseInt(m.people) || 0));
+    const need = totalMealPpl >= JT.leadDays.largePeople ? JT.leadDays.mealsLarge : JT.leadDays.meals;
+    if (meals.length && dd < need) w.push(`케이터링 확정 기한(행사 ${need}일 전)이 지났습니다. (D-${dd}) 접수가 제한될 수 있습니다.`);
+  }
+  if (!drinks.length) w.push('음료 주문은 필수입니다 (15인 기준 세트 단위).');
+  const ppl = num('f-people');
+  const sets = drinks.reduce((s, d) => s + (parseInt(d.sets)||0), 0);
+  if (ppl && sets && sets * 15 < ppl) w.push(`예상 인원 ${ppl}명 대비 음료 ${sets}세트(약 ${sets*15}인분)로 부족할 수 있습니다.`);
+  if ($('f-ext-food').checked && !$('f-cleaning').checked) w.push('외부 음식 반입 시 클리닝 차지가 부과됩니다.');
+  if (meals.some(m => JT.meals[m.kind].price === 0 && !JT.meals[m.kind].lump && !(parseInt(m.unit) > 0))) w.push('프리미엄 맞춤 뷔페는 협의된 1인 단가를 입력해야 금액에 반영됩니다.');
+  return w;
+}
+
+window.updateCalc = () => {
+  const c = compute();
+  $('c-fac').textContent   = comma(c.sFac);
+  $('row-equip').style.display = c.sEquip ? '' : 'none';
+  $('c-equip').textContent = comma(c.sEquip);
+  $('c-drink').textContent = c.sDrink ? comma(c.sDrink) : '–';
+  $('c-meal').textContent  = c.sMeal ? comma(c.sMeal) : '–';
+  $('row-adj').style.display = c.sAdj ? '' : 'none';
+  $('c-adj').textContent   = (c.sAdj > 0 ? '+' : '') + comma(c.sAdj);
+  $('c-total').textContent  = comma(c.total);
+  const hasEq = c.equipRows.length > 0;
+  $('row-jt').style.display = hasEq ? '' : 'none';
+  $('c-jt').textContent = comma(c.total - c.sEquip);
+  $('c-total-lbl').textContent = hasEq ? '총 견적 금액 A+B (VAT 포함)' : '조스테이블 결제 금액 (VAT 포함)';
+  $('c-fac-detail').textContent = [c.exSpace ? `장소 초과 ${c.exSpace}×30분` : '', c.exStaff ? `인력 초과 ${c.exStaff}시간` : '', $('f-cleaning').checked ? '클리닝' : ''].filter(Boolean).join(' · ');
+  const w = warnings();
+  $('warn-box').style.display = w.length ? '' : 'none';
+  $('warn-box').innerHTML = w.map(x => `<div>⚠ ${esc(x)}</div>`).join('');
+  $('pr-equip-wrap').style.display = (c.equipOn && equipImgs.length) ? '' : 'none';
+  $('pr-equip-cnt').textContent = equipImgs.reduce((a, x) => a + x.pages.length, 0);
+  $('pr-app-wrap').style.display = appImgs.length ? '' : 'none';
+  $('pr-app-cnt').textContent = appImgs.reduce((a, x) => a + x.pages.length, 0);
+};
+
+// ── 상태 저장/복원 ─────────────────────────────────────────
+const FIELDS = ['f-name','f-org','f-tel',
+  'f-purpose','f-date','f-start','f-end','f-people',
+  'f-extra-space','f-extra-staff','f-adj-label','f-adj-amt','f-vendor','f-vendor-tel','f-equip-total','f-memo','f-client-biz'];
+const CHECKS = ['f-ext-food','f-cleaning','f-equip-on'];
+function readState() {
+  const s = {};
+  FIELDS.forEach(id => s[id] = $(id).value);
+  CHECKS.forEach(id => s[id] = $(id).checked);
+  s.drinks = drinks.map(d => ({...d}));
+  s.meals  = meals.map(m => ({...m}));
+  return s;
+}
+function applyState(s) {
+  FIELDS.forEach(id => { if (s[id] !== undefined) $(id).value = s[id]; });
+  CHECKS.forEach(id => { if (s[id] !== undefined) $(id).checked = !!s[id]; });
+  drinks = (s.drinks || []).map(d => ({...d}));
+  meals  = (s.meals  || []).map(m => ({...m}));
+  equipImgs = []; appImgs = [];
+  renderDrinks(); renderMeals(); renderImgs();
+  toggleEquip(); updateCalc();
+}
+
+// ── 인쇄 ───────────────────────────────────────────────────
+window.printPackage = async (mode = 'print') => {
+  const c = compute();
+  const s = readState();
+  const incQuote = $('pr-quote').checked;
+  const incEquip = c.equipOn && equipImgs.length > 0 && $('pr-equip').checked;
+  const incApp   = appImgs.length > 0 && $('pr-app').checked;
+  // 별첨 번호: 장비 세부내역 → 1, 예약 신청서 → 2 (장비 별첨이 없으면 1)
+  const attEquipNo = incEquip ? 1 : 0;
+  const attAppNo   = incApp ? attEquipNo + 1 : 0;
+  if (!incQuote && !incEquip && !incApp) { alert('출력할 문서를 하나 이상 선택해 주세요.'); return; }
+
+  const category  = document.querySelector('.cat-btn.active')?.dataset.val || '신청';
+  const issueDate = val('f-issue-date') || todayStr();
+  const issueFmt  = issueDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1년 $2월 $3일');
+  const client    = s['f-org'] || s['f-name'] || '(수신처)';
+  const timeStr   = s['f-start'] && s['f-end'] ? `${s['f-start']} ~ ${s['f-end']}` : '';
+  const pages = [];
+
+  const issuerLines = [
+    JT_ISSUER.company ? `${esc(JT_ISSUER.name)} · ${esc(JT_ISSUER.company)}` : esc(JT_ISSUER.name),
+    JT_ISSUER.bizNo   ? `사업자등록번호 ${esc(JT_ISSUER.bizNo)}` : '',
+    JT_ISSUER.ceo     ? `대표 ${esc(JT_ISSUER.ceo)}` : '',
+    JT_ISSUER.address ? esc(JT_ISSUER.address) : '',
+    JT_ISSUER.phone   ? esc(JT_ISSUER.phone) : '',
+  ].filter(Boolean);
+  const header = (title, en) => `
+    <header class="hd">
+      <div class="logo">${JT_LOGO_SVG || '<span class="logo-txt">Joe\'s Table</span>'}</div>
+      <div class="ttl">
+        <div class="en">${en}</div>
+        <h1>${title}</h1>
+        ${category !== '신청' ? `<div class="tag">${esc(category)}</div>` : ''}
+      </div>
+    </header>`;
+  const meta = items => `<div class="meta">${items.map(([k, v, sub]) => `
+      <div class="m"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`).join('')}</div>`;
+
+  // 1) 종합 견적서 — 장비가 있으면 A. 조스테이블 / B. 협력업체(장비)로 나눠 표기
+  const hasEquip = c.equipRows.length > 0;
+  const jtTotal  = c.total - c.sEquip;
+  if (incQuote) {
+    const sec = (title, rows, subtotal) => rows.length ? `
+      <tr class="sec"><td colspan="3">${title}</td></tr>
+      ${rows.map(r => `<tr${r.pending ? ' class="pend"' : ''}><td class="it">${esc(r.item)}${r.pending ? '<span class="pend-tag">확정전</span>' : ''}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
+      <tr class="sub"><td colspan="2">소계</td><td class="n">${comma(subtotal)}</td></tr>` : '';
+    pages.push(`<section class="page">
+      ${header('견적서', 'QUOTATION')}
+      ${meta([
+        ['수신', `${esc(client)} 귀하`, [s['f-org'] && s['f-name'] ? `담당 ${esc(s['f-name'])}` : '', s['f-client-biz'] ? `사업자등록번호 ${esc(s['f-client-biz'])}` : ''].filter(Boolean).join(' · ')],
+        ['발행일', issueFmt, ''],
+        ['행사', esc(s['f-purpose'] || '–'), `${s['f-date'] ? fmtDate(s['f-date']) : '일자 미정'} ${esc(timeStr)}${s['f-people'] ? ` · ${esc(s['f-people'])}명` : ''}`],
+        ['공급자', issuerLines[0], issuerLines.slice(1).join(' · ')],
+      ])}
+      <div class="total">
+        <div><div class="k">${hasEquip ? '총 견적 금액' : '견적 금액'}</div><div class="kor">일금 ${numToKor(c.total)}원정 · VAT 포함</div>
+          ${hasEquip ? `<div class="split">조스테이블 ${comma(jtTotal)} + 음향·영상 장비(협력업체) ${comma(c.sEquip)}</div>` : ''}</div>
+        <div class="amt">₩ ${comma(c.total)}</div>
+      </div>
+      <table class="tb">
+        <colgroup><col style="width:30%"><col><col style="width:16%"></colgroup>
+        <thead><tr><th>항목</th><th>내용</th><th class="n">금액 (VAT 포함)</th></tr></thead>
+        <tbody>
+          ${hasEquip ? `<tr class="grp"><td colspan="3">A. 조스테이블 <span>대관·운영 및 음료·케이터링</span></td></tr>` : ''}
+          ${sec('대관 및 운영 지원', c.facility, c.sFac)}
+          ${sec('음료', c.drinkRows, c.sDrink)}
+          ${sec('케이터링', c.mealRows, c.sMeal)}
+          ${sec('기타 조정', c.adjRows, c.sAdj)}
+          ${hasEquip ? `<tr class="gsub"><td colspan="2">조스테이블 합계</td><td class="n">${comma(jtTotal)}</td></tr>
+          <tr class="grp"><td colspan="3">B. 음향·영상 장비 <span>협력업체${s['f-vendor'] ? ` ${esc(s['f-vendor'])}` : ''} 제공 · 조스테이블과 별도 업체</span></td></tr>
+          ${c.equipRows.map(r => `<tr><td class="it">${esc(r.item)}</td><td class="dt">${esc(r.detail)}</td><td class="n">${comma(r.amt)}</td></tr>`).join('')}
+          <tr class="gsub"><td colspan="2">협력업체 합계</td><td class="n">${comma(c.sEquip)}</td></tr>` : ''}
+        </tbody>
+        <tfoot>
+          <tr class="grand"><td colspan="2">${hasEquip ? '총 합계' : '합계'} <span>VAT 포함${hasEquip ? ' · A + B' : ' · 100% 선결제'}</span></td><td class="n">₩ ${comma(c.total)}</td></tr>
+        </tfoot>
+      </table>
+      <div class="info">
+        <dl>
+          <dt>결제</dt><dd>예약 승인 시 100% 전액 선결제 (계좌이체 또는 법인카드) · 신청자 성명 또는 단체명으로 입금</dd>
+          <dt>입금 계좌</dt><dd>${esc(JT_ISSUER.bank)}</dd>
+          ${hasEquip ? `<dt>장비</dt><dd>B. 음향·영상 장비는 협력업체${s['f-vendor'] ? `(${esc(s['f-vendor'])})` : ''} 견적 기준 금액입니다${attEquipNo ? ` · 세부내역 별첨 ${attEquipNo}` : ''}</dd>` : ''}
+          <dt>증빙</dt><dd>전자세금계산서 · 현금영수증(지출증빙) · 신용카드 매출전표 (세금계산서 발행 시 사업자등록증 사본 제출)</dd>
+          <dt>확정 기한</dt><dd>음료 행사 ${JT.leadDays.drinks}일 전 · 케이터링/도시락 행사 ${JT.leadDays.meals}일 전 (${JT.leadDays.largePeople}인 이상 ${JT.leadDays.mealsLarge}일 전)</dd>
+          ${(attEquipNo || attAppNo) ? `<dt>별첨</dt><dd>${[attEquipNo ? `${attEquipNo}. 음향·영상 장비 세부내역` : '', attAppNo ? `${attAppNo}. 예약 신청서` : ''].filter(Boolean).join(' · ')}</dd>` : ''}
+          <dt>취소·환불</dt><dd>15일 전 100% · 7~14일 전 50% · 2~6일 전 20% · 1일 전~당일 환불 불가</dd>
+          ${s['f-memo'] ? `<dt>비고</dt><dd>${esc(s['f-memo'])}</dd>` : ''}
+          ${JT_ISSUER.phone ? `<dt>문의</dt><dd>${esc(JT_ISSUER.phone)}</dd>` : ''}
+        </dl>
+        ${[...c.drinkRows, ...c.mealRows].some(r => r.pending) ? '<p class="note"><span class="pend-mark">확정전</span> 표시 항목은 메뉴·수량·단가가 아직 확정되지 않았으며, 확정 시 금액이 변경될 수 있습니다.</p>' : ''}
+        <p class="note">케이터링 단가는 최종 메뉴 확정 시 조정될 수 있습니다.</p>
+      </div>
+    </section>`);
+  }
+
+  // 2) 장비 세부내역 — 첨부한 업체 견적서를 견적서 뒤에 페이지로 붙임
+  if (incEquip) {
+    const all = equipImgs.flatMap(f => f.pages.map((pg, k) => ({ url: pg.url, land: pg.land, name: f.name, k: k + 1, n: f.pages.length })));
+    all.forEach((im, idx) => pages.push(`<section class="page img-page${im.land ? ' land' : ''}">
+      <div class="img-cap"><span><b>별첨 ${attEquipNo}</b> · 음향·영상 장비 세부내역${s['f-vendor'] ? ` (${esc(s['f-vendor'])})` : ''}</span><span>${esc(im.name)}${all.length > 1 ? ` ${idx + 1}/${all.length}` : ''}</span></div>
+      <img src="${im.url}"></section>`));
+  }
+
+  // 3) 예약 신청서 — 작성된 신청서 파일을 별첨으로 붙임
+  if (incApp) {
+    const all = appImgs.flatMap(f => f.pages.map(pg => ({ url: pg.url, land: pg.land, name: f.name })));
+    all.forEach((im, idx) => pages.push(`<section class="page img-page${im.land ? ' land' : ''}">
+      <div class="img-cap"><span><b>별첨 ${attAppNo}</b> · 예약 신청서</span><span>${esc(im.name)}${all.length > 1 ? ` ${idx + 1}/${all.length}` : ''}</span></div>
+      <img src="${im.url}"></section>`));
+  }
+
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<title>Joe's Table 견적서 — ${esc(client)}</title>
+<link rel="stylesheet" href="${PRETENDARD_CSS}">
+<style>
+@page { size:A4; margin:16mm 15mm 14mm; }
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Pretendard','Pretendard Variable',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  font-size:10px;color:#111;letter-spacing:-0.01em;-webkit-font-smoothing:antialiased;}
+.page{page-break-after:always;}
+.page:last-child{page-break-after:auto;}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.mute{color:#888;}
+/* 헤더 */
+.hd{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;margin-bottom:12px;border-bottom:1.5px solid #111;}
+.logo{width:150px;color:#111;line-height:0;}
+.logo svg{width:100%;height:auto;display:block;}
+.logo-txt{font-size:22px;font-weight:600;line-height:1;}
+.ttl{text-align:right;}
+.ttl .en{font-size:8.5px;font-weight:500;letter-spacing:.32em;color:#888;margin-bottom:4px;}
+.ttl h1{font-size:24px;font-weight:700;letter-spacing:.06em;line-height:1;}
+.ttl .tag{display:inline-block;margin-top:6px;font-size:9px;font-weight:600;border:1px solid #111;padding:2px 8px;letter-spacing:.1em;}
+/* 기본 정보 */
+.meta{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;margin-bottom:14px;}
+.meta .m{padding:7px 0;border-bottom:.5px solid #ddd;}
+.meta .k{font-size:8.5px;color:#888;font-weight:500;margin-bottom:3px;}
+.meta .v{font-size:11.5px;font-weight:600;}
+.meta .s{font-size:9px;color:#666;margin-top:2px;line-height:1.5;}
+/* 합계 박스 */
+.total{display:flex;justify-content:space-between;align-items:center;background:#f4f4f4;padding:12px 16px;margin-bottom:14px;}
+.total .k{font-size:10px;font-weight:600;}
+.total .kor{font-size:9px;color:#777;margin-top:3px;}
+.total .amt{font-size:22px;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;}
+/* 표 */
+.tb{width:100%;border-collapse:collapse;}
+.tb th{font-size:9.5px;font-weight:600;color:#888;text-align:left;padding:0 6px 7px;border-bottom:1px solid #111;}
+.tb th.n{text-align:right;}
+.tb td{padding:7px 6px;border-bottom:.5px solid #e2e2e2;vertical-align:top;font-size:11.5px;}
+.tb td.it{font-weight:500;}
+.tb td.dt{color:#555;font-size:10.5px;line-height:1.5;}
+.tb tr.pend td{background:#fff7c2;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pend-tag,.pend-mark{display:inline-block;font-size:8.5px;font-weight:600;color:#7a5c00;border:.5px solid #d9b400;border-radius:3px;padding:0 4px;line-height:1.5;margin-left:6px;vertical-align:1px;background:#fff7c2;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pend-mark{margin:0 2px 0 0;}
+.tb tr.sec td{padding-top:11px;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#111;border-bottom:.5px solid #bbb;}
+.tb tr.sub td{color:#888;font-size:10px;border-bottom:none;padding-top:4px;padding-bottom:4px;}
+.tb tr.sub td:first-child{text-align:right;}
+.tb tr.grp td{padding:12px 6px 6px;font-size:12px;font-weight:700;color:#111;border-bottom:1.5px solid #111;}
+.tb tr.grp:first-child td{padding-top:6px;}
+.tb tr.grp td span{font-size:9px;font-weight:500;color:#888;margin-left:8px;}
+.tb tr.gsub td{font-size:11px;font-weight:600;color:#111;border-top:.5px solid #111;border-bottom:none;padding-top:6px;padding-bottom:4px;}
+.tb tr.gsub td:first-child{text-align:right;}
+.total .split{font-size:9px;color:#555;margin-top:3px;}
+.tb tfoot td{border-bottom:none;padding:5px 6px;color:#555;}
+.tb tfoot td:first-child{text-align:right;}
+.tb tfoot tr:first-child td{border-top:1px solid #111;padding-top:10px;}
+.tb tfoot tr.grand td{color:#111;font-size:14px;font-weight:700;padding-top:9px;}
+.tb tfoot tr.grand td span{font-size:8.5px;font-weight:500;color:#888;margin-left:6px;}
+/* 장비 별도 */
+.extra{margin-top:12px;border-top:.5px solid #ccc;}
+.extra .row{display:flex;justify-content:space-between;gap:16px;padding:9px 6px;border-bottom:.5px solid #ccc;font-size:10px;}
+.extra .row.strong{font-weight:700;font-size:11px;}
+.extra .att{display:inline-block;margin-left:6px;font-size:8.5px;font-weight:600;border:.8px solid #111;padding:0 5px;}
+.extra .s{font-size:8.5px;color:#888;font-weight:400;margin-top:2px;}
+/* 안내 */
+.info{margin-top:16px;padding-top:10px;border-top:.5px solid #ccc;font-size:8.8px;color:#555;line-height:1.75;}
+.info dl{display:grid;grid-template-columns:64px 1fr;row-gap:2px;}
+.info dt{font-weight:600;color:#111;}
+.info p{margin-bottom:2px;}
+.info .note{margin-top:6px;color:#999;}
+.img-page{text-align:center;}
+.img-cap{display:flex;justify-content:space-between;font-size:9px;color:#666;margin-bottom:8px;padding-bottom:6px;border-bottom:.5px solid #ccc;text-align:left;}
+.img-cap b{color:#111;}
+.img-page img{max-width:100%;max-height:250mm;object-fit:contain;}
+@page land { size:A4 landscape; margin:12mm 14mm; }
+.page.land{page:land;}
+.page.land img{max-height:172mm;}
+@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+${mode === 'pdf' ? `/* PDF 변환용: 화면에서 A4 한 장 크기로 배치 */
+html,body{background:#fff;}
+.page{width:210mm;min-height:297mm;padding:16mm 15mm 14mm;overflow:hidden;}
+.page.land{width:297mm;min-height:210mm;height:210mm;padding:12mm 14mm;}` : ''}
+</style></head><body>${pages.join('')}</body></html>`;
+
+  if (mode === 'pdf') {
+    // 파일명은 영문만 사용 (일부 브라우저에서 한글 파일명이 'download'로 바뀌는 문제 방지)
+    const fname = `JoesTable_Quote_${(s['f-date'] || issueDate).replace(/-/g, '')}${category !== '신청' ? '_' + ({ '변경': 'revised', '취소': 'cancel' }[category] || '') : ''}.pdf`;
+    const ok = await makePdf(html, fname);
+    if (!ok) return;
+  } else {
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (!win) { alert('팝업이 차단되었습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
+    win.document.write(html);
+    win.document.close();
+    // Pretendard 웹폰트 로드 후 인쇄 (최대 3초 대기)
+    win.onload = () => Promise.race([win.document.fonts.ready, new Promise(r => setTimeout(r, 3000))]).then(() => win.print());
+  }
+
+  if (!$('pr-save').checked) return;
+  try {
+    await addDoc(collection(db, 'quotations'), {
+      venue: '조스테이블', agency: true,
+      client, clientBiz: s['f-client-biz'], purpose: s['f-purpose'],
+      date: s['f-date'], dates: [{ date: s['f-date'], timeStart: s['f-start'], timeEnd: s['f-end'] }],
+      total: c.total, supply: c.supply, vat: c.vat, equipTotal: c.equipOn ? c.equipTotal : 0,
+      quoteCategory: category, memo: s['f-memo'],
+      jt: s,
+      issuedBy: curUser?.email || '', issuedAt: serverTimestamp(),
+    });
+    await loadHistory();
+  } catch (e) { console.error('Quote save error:', e); alert('발행 이력 저장 중 오류가 발생했습니다. (인쇄물은 정상 출력)'); }
+};
+
+// ── PDF 파일 저장 (html2canvas + jsPDF, 필요할 때만 CDN에서 로드) ──
+const PDF_LIBS = [
+  ['html2canvas', 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'],
+  ['jspdf',       'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'],
+];
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('load fail: ' + src));
+    document.head.appendChild(el);
+  });
+}
+async function makePdf(html, fname) {
+  const btn = $('pdf-btn'); const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'PDF 만드는 중…';
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;';
+  document.body.appendChild(frame);
+  try {
+    for (const [g, src] of PDF_LIBS) if (!window[g]) await loadScript(src);
+    const fd = frame.contentDocument;
+    fd.open(); fd.write(html); fd.close();
+    if (fd.readyState !== 'complete') await new Promise(r => { frame.contentWindow.addEventListener('load', r, { once: true }); setTimeout(r, 3000); });
+    await Promise.race([fd.fonts.ready, new Promise(r => setTimeout(r, 4000))]);
+    await Promise.all([...fd.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const pagesEl = [...fd.querySelectorAll('.page')];
+    for (let i = 0; i < pagesEl.length; i++) {
+      const canvas = await window.html2canvas(pagesEl[i], { scale: 3.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      // 가로 첨부 페이지는 A4 가로(297×210), 나머지는 A4 세로(210×297). 넘치면 비율 유지 축소
+      const land = pagesEl[i].classList.contains('land');
+      const PW = land ? 297 : 210, PH = land ? 210 : 297;
+      let w = PW, h = canvas.height * PW / canvas.width;
+      if (h > PH) { w = w * PH / h; h = PH; }
+      if (i > 0) pdf.addPage('a4', land ? 'landscape' : 'portrait');
+      // 글자 페이지는 PNG(무손실)로 넣어 글씨 번짐을 없앰. 첨부(사진·스캔) 페이지만 JPEG
+      const isImg = pagesEl[i].classList.contains('img-page');
+      pdf.addImage(isImg ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png'), isImg ? 'JPEG' : 'PNG', (PW - w) / 2, 0, w, h, undefined, 'FAST');
+    }
+    pdf.save(fname);
+    return true;
+  } catch (e) {
+    console.error('PDF error:', e);
+    alert('PDF를 만들지 못했습니다. 「인쇄」 버튼에서 대상(프린터)을 「PDF로 저장」으로 선택해 저장해 주세요.');
+    return false;
+  } finally {
+    frame.remove();
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+// ── 발행 이력 ──────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const snap = await getDocs(query(collection(db, 'quotations'), orderBy('issuedAt', 'desc')));
+    history = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(h => h.venue === '조스테이블').slice(0, 100);
+    renderHistory();
+  } catch (e) { console.error('History error:', e); }
+}
+window.searchHistory = () => renderHistory(val('hist-search').toLowerCase());
+function renderHistory(q = '') {
+  const list = q ? history.filter(h => (h.client||'').toLowerCase().includes(q) || (h.purpose||'').toLowerCase().includes(q)) : history;
+  const el = $('history-list');
+  if (!list.length) { el.innerHTML = `<div class="empty-hint" style="padding:20px">${q ? '검색 결과 없음' : '발행 이력 없음'}</div>`; return; }
+  el.innerHTML = list.map(h => {
+    const d  = h.issuedAt?.toDate ? h.issuedAt.toDate() : new Date();
+    const ds = `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+    const cat = h.quoteCategory || '신청';
+    return `<div class="hist-row">
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:7px;margin-bottom:4px">
+          <span class="cat-badge cat-${cat}">${esc(cat)}</span>
+          <span style="font-size:15px;font-weight:700">${esc(h.client||'–')}</span>
+        </div>
+        <div style="font-size:13px;color:var(--text3)">${esc(h.date||'')} ${h.purpose ? '· ' + esc(h.purpose) : ''}${h.equipTotal ? ` · 장비 ₩${comma(h.equipTotal)} 별도` : ''}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0">
+        <div style="font-size:15px;font-weight:700;color:var(--brown)">₩${comma(h.total||0)}</div>
+        <div style="font-size:12px;color:var(--text3)">${ds}</div>
+        <button class="hist-reissue-btn" onclick="reissue('${h.id}')">불러오기</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function loadFromHistory(h) {
+  if (!h?.jt) { alert('불러올 수 있는 상세 내용이 없는 이력입니다.'); return; }
+  applyState(h.jt);
+  $('f-issue-date').value = todayStr();
+  setCategory(h.quoteCategory || '신청');
+  document.querySelector('.form-panel')?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.reissue = id => loadFromHistory(history.find(x => x.id === id));
+async function reissueById(id) {
+  let h = history.find(x => x.id === id);
+  if (!h) {
+    try { const snap = await getDoc(doc(db, 'quotations', id)); if (snap.exists()) h = { id, ...snap.data() }; }
+    catch (e) { console.error(e); }
+  }
+  if (h) loadFromHistory(h);
+}
+
+// ── 약관 원문 (신청서 5항) ─────────────────────────────────
+
+
+
+</script>
+
+<style>
+:root {
+  --blue:#185FA5;--blue-lt:#E6F1FB;
+  --brown:#111111;--brown-lt:#F2F2F2;
+  --green:#3B6D11;
+  --amber:#854F0B;--amber-lt:#FAEEDA;
+  --red:#A32D2D;--red-lt:#FCEBEB;
+  --bg:#fff;--bg2:#F8FAFD;
+  --border:#D4E4F4;--border2:#E8EFF7;
+  --text:#1A2533;--text2:#4A6078;--text3:#8AA3BC;
+  --font:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--bg2);color:var(--text);min-height:100vh;}
+#login-wrap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(135deg,#0d2e5e,#185FA5 55%,#378ADD);}
+.login-card{background:#fff;border-radius:20px;padding:48px 40px;width:360px;text-align:center;box-shadow:0 24px 64px rgba(0,0,0,.28);}
+.login-title{font-size:22px;font-weight:800;margin-bottom:4px;}
+.login-sub{font-size:13px;color:var(--text3);margin-bottom:32px;}
+.login-btn{width:100%;padding:14px;border-radius:10px;border:none;cursor:pointer;background:var(--blue);color:#fff;font-size:15px;font-weight:700;font-family:var(--font);}
+.login-error{margin-top:12px;font-size:13px;color:var(--red);display:none;padding:8px;background:var(--red-lt);border-radius:7px;}
+#app-wrap{display:none;flex-direction:column;min-height:100vh;}
+.q-tabs{display:flex;gap:4px;background:#f0f0f2;border-radius:10px;padding:4px;margin-bottom:18px;}
+.q-tabs a{flex:1;text-align:center;padding:9px 0;border-radius:7px;font-size:14px;font-weight:600;color:#666;text-decoration:none;}
+.q-tabs a.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.q-tabs a:not(.on):hover{color:#111;}
+.topbar{background:#fff;border-bottom:1px solid var(--border2);height:56px;padding:0 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;box-shadow:0 1px 6px rgba(24,95,165,.07);}
+.tb-logo{display:flex;align-items:center;gap:10px;text-decoration:none;}
+.tb-mark{width:30px;height:30px;background:var(--blue);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:800;}
+.tb-name{font-size:15px;font-weight:800;color:var(--blue);}
+.tb-sep{color:var(--border);font-size:20px;}
+.tb-cur{font-size:14px;font-weight:600;color:var(--text2);text-decoration:none;}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.user-chip{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border:1px solid var(--border);border-radius:20px;}
+.u-avatar{width:26px;height:26px;background:var(--blue);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;}
+.u-name{font-size:13px;font-weight:600;}
+.logout-btn{font-size:12px;color:var(--text3);background:none;border:none;cursor:pointer;font-family:var(--font);padding:5px 9px;border-radius:6px;}
+.layout{display:flex;height:calc(100vh - 56px);}
+.form-panel{width:420px;flex-shrink:0;border-right:1px solid var(--border2);background:#fff;overflow-y:auto;padding:22px 20px;}
+.right-panel{flex:1;overflow-y:auto;padding:22px 20px;display:flex;flex-direction:column;gap:20px;}
+.agency-note{background:var(--brown-lt);border:1px solid #ccc;color:var(--brown);border-radius:9px;padding:10px 12px;font-size:13px;line-height:1.55;margin-bottom:16px;}
+.sec-title{font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.1em;margin:22px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border2);display:flex;justify-content:space-between;align-items:center;}
+.fg{margin-bottom:12px;}
+.lbl{font-size:14px;color:var(--text2);margin-bottom:6px;font-weight:600;}
+.hint{font-size:12px;color:var(--text3);margin-top:4px;line-height:1.5;}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:var(--font);background:var(--bg);color:var(--text);outline:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(24,95,165,.1);}
+.fl{display:flex;gap:10px;} .fl>.fg{flex:1;min-width:0;}
+.chk-opt{display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid var(--border);border-radius:9px;cursor:pointer;user-select:none;margin-bottom:8px;font-size:14px;}
+.chk-opt:has(input:checked){border-color:var(--brown);background:var(--brown-lt);}
+.chk-opt input{width:16px;height:16px;accent-color:var(--brown);flex-shrink:0;}
+.chk-opt .badge{margin-left:auto;font-size:13px;font-weight:700;color:var(--brown);}
+.add-btn{padding:4px 11px;border-radius:7px;border:1px dashed var(--border);background:#fff;font-size:12px;font-family:var(--font);cursor:pointer;color:var(--text2);letter-spacing:0;}
+.add-btn:hover{border-color:var(--brown);color:var(--brown);}
+.line-card{border:1px solid var(--border2);border-radius:10px;padding:10px;margin-bottom:8px;background:#fcfcfd;}
+.line-card.pending{background:#fff9d6;border-color:#e8d36a;}
+.pend-chk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text2,#555);white-space:nowrap;cursor:pointer;margin:0 4px 0 auto;}
+.pend-chk input{width:14px;height:14px;accent-color:#c9a400;}
+.line-top{display:flex;gap:6px;margin-bottom:6px;}
+.line-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;}
+.qty-wrap{display:flex;align-items:center;gap:5px;}
+.qty-wrap span{font-size:13px;color:var(--text3);white-space:nowrap;}
+.line-foot{display:flex;justify-content:space-between;align-items:center;font-size:14px;}
+.line-foot b{color:var(--brown);}
+.unit-txt{font-size:13px;color:var(--text3);}
+.line-foot input{max-width:150px;}
+.note-in{margin-bottom:6px;font-size:13px;}
+.ex-txt{font-size:12px;color:var(--text3);margin-bottom:6px;line-height:1.45;}
+.warn-sm{font-size:12px;color:var(--red);margin-bottom:4px;}
+.x-btn{flex-shrink:0;width:30px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;color:var(--text2);font-size:15px;}
+.empty-hint{text-align:center;font-size:13px;color:var(--text3);padding:8px;}
+.img-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;background:var(--brown-lt);border-radius:6px;padding:3px 8px;margin:4px 4px 0 0;}
+.img-chip button{border:none;background:none;cursor:pointer;color:var(--red);font-size:13px;}
+.cat-group{display:flex;gap:7px;}
+.cat-btn{flex:1;padding:9px;border-radius:9px;border:1px solid var(--border);background:#fff;font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer;color:var(--text2);}
+.cat-btn[data-val="신청"].active{background:var(--blue-lt);border-color:var(--blue);color:var(--blue);}
+.cat-btn[data-val="변경"].active{background:var(--amber-lt);border-color:var(--amber);color:var(--amber);}
+.cat-btn[data-val="취소"].active{background:var(--red-lt);border-color:var(--red);color:var(--red);}
+.calc-card,.hist-card{background:#fff;border:1px solid var(--border2);border-radius:12px;padding:20px;}
+.calc-title{font-size:16px;font-weight:700;margin-bottom:14px;}
+.calc-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border2);font-size:15px;}
+.calc-label{color:var(--text2);}
+.calc-label small{display:block;font-size:12px;color:var(--text3);font-weight:400;}
+.calc-val{font-weight:700;font-variant-numeric:tabular-nums;}
+.calc-total{background:var(--brown);border-radius:10px;padding:14px 18px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;color:#fff;}
+.calc-total span:first-child{font-size:14px;font-weight:600;opacity:.9;}
+.calc-total span:last-child{font-size:22px;font-weight:800;}
+.calc-grand{display:flex;justify-content:space-between;padding:10px 4px 0;font-size:14px;color:var(--text2);}
+.calc-grand b{color:var(--text);font-size:16px;}
+#warn-box{background:var(--amber-lt);border:1px solid #e9cf9f;color:var(--amber);border-radius:9px;padding:10px 12px;font-size:13px;line-height:1.7;margin-top:14px;}
+.print-opts{margin-top:14px;border-top:1px solid var(--border2);padding-top:12px;}
+.print-opts label{display:flex;align-items:center;gap:8px;font-size:14px;padding:4px 0;cursor:pointer;}
+.print-opts input{width:16px;height:16px;accent-color:var(--brown);}
+.print-btn{width:100%;padding:14px;border-radius:10px;border:none;cursor:pointer;background:var(--green);color:#fff;font-size:16px;font-weight:700;font-family:var(--font);margin-top:12px;}
+.print-btn:hover{filter:brightness(.92);}
+.print-btn.pdf{background:#111;}
+.print-btn:disabled{opacity:.6;cursor:wait;}
+.hist-title{font-size:16px;font-weight:700;margin-bottom:12px;}
+.hist-row{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border2);}
+.hist-row:last-child{border-bottom:none;}
+.cat-badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;border:1px solid;}
+.cat-신청{background:var(--blue-lt);color:var(--blue);} .cat-변경{background:var(--amber-lt);color:var(--amber);} .cat-취소{background:var(--red-lt);color:var(--red);}
+.hist-reissue-btn{font-size:13px;font-weight:700;color:var(--brown);background:var(--brown-lt);border:1px solid #ccc;border-radius:7px;padding:4px 10px;cursor:pointer;font-family:var(--font);}
+@media(max-width:760px){ .layout{flex-direction:column;height:auto;} .form-panel{width:100%;border-right:none;} }
+</style>
+</head>
+<body>
+
+<div id="login-wrap">
+  <div class="login-card">
+    <div class="login-title">IAM 인트라넷</div>
+    <div class="login-sub">아이엠센터 구성원 전용</div>
+    <button class="login-btn" onclick="doLogin()">Google 계정으로 로그인</button>
+    <div id="login-error" class="login-error"></div>
+  </div>
+</div>
+
+<div id="app-wrap">
+  <div class="topbar">
+    <a class="tb-logo" href="portal.html"><div class="tb-mark">IM</div><div class="tb-name">IAM 인트라넷</div></a>
+    <span class="tb-sep">›</span><a class="tb-cur" href="quotation.html">견적서</a>
+    <span class="tb-sep">›</span><span class="tb-cur" style="color:var(--brown)">조스테이블 (Joe's Table)</span>
+    <div class="tb-right">
+      <div class="user-chip"><div class="u-avatar" id="user-avatar">?</div><span class="u-name" id="user-name"></span></div>
+      <button class="logout-btn" onclick="doLogout()">로그아웃</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="form-panel">
+      <div class="q-tabs">
+        <a href="quotation.html">아이엠센터 견적</a>
+        <a href="jostable-quote.html" class="on">☕ 조스테이블 견적</a>
+      </div>
+      <div class="agency-note">☕ <b>조스테이블 대관 (매니징 지원)</b><br>
+        아이엠센터 견적과 별개인 조스테이블((주)아이에이엠) 문서입니다. 출력물에는 아이엠센터 정보 없이 조스테이블 명의·계좌만 표시됩니다.</div>
+
+      <div class="sec-title" style="margin-top:0">견적 분류</div>
+      <div class="cat-group">
+        <button class="cat-btn active" data-val="신청" onclick="setCategory('신청')">신청</button>
+        <button class="cat-btn" data-val="변경" onclick="setCategory('변경')">변경</button>
+        <button class="cat-btn" data-val="취소" onclick="setCategory('취소')">취소</button>
+      </div>
+
+      <div class="sec-title">1. 신청자 정보</div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">신청자 성명</div><input id="f-name" oninput="updateCalc()"></div>
+        <div class="fg"><div class="lbl">소속 / 단체명</div><input id="f-org" oninput="updateCalc()"></div>
+      </div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">연락처</div><input id="f-tel"></div>
+        <div class="fg"><div class="lbl">사업자등록번호</div><input id="f-client-biz" placeholder="000-00-00000"></div>
+      </div>
+
+      <div class="sec-title">2. 이용 정보</div>
+      <div class="fg"><div class="lbl">이용 목적 / 행사명</div><input id="f-purpose"></div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">이용 희망일</div><input type="date" id="f-date" onchange="updateCalc()"></div>
+        <div class="fg"><div class="lbl">예상 인원</div><input type="number" id="f-people" min="1" oninput="updateCalc()"></div>
+      </div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">시작 (준비 포함)</div><input type="time" id="f-start" value="18:00" onchange="onTimeChange()"></div>
+        <div class="fg"><div class="lbl">종료 (철수 포함)</div><input type="time" id="f-end" value="20:00" onchange="onTimeChange()"></div>
+      </div>
+      <div class="hint" style="margin:-6px 0 10px">평일 18:00~21:00 단독 대관 / 주말 별도 협의</div>
+      <label class="chk-opt"><input type="checkbox" id="f-ext-food" onchange="onFoodChange()">외부 음식 반입 (사전 협의)<span class="badge">클리닝 차지</span></label>
+
+      <div class="sec-title">3-1. 시설 비용</div>
+      <div class="chk-opt" style="cursor:default"><input type="checkbox" checked disabled>장소 사용료 (기본 2시간)<span class="badge">100,000</span></div>
+      <div class="chk-opt" style="cursor:default"><input type="checkbox" checked disabled>운영 지원 인력 (기본 2시간)<span class="badge">50,000</span></div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">장소 초과 (30분 단위)</div><input type="number" id="f-extra-space" min="0" value="0" oninput="updateCalc()"><div class="hint">30분당 30,000원 · 30분 미만 미산정</div></div>
+        <div class="fg"><div class="lbl">인력 초과 (1시간 단위)</div><input type="number" id="f-extra-staff" min="0" value="0" oninput="updateCalc()"><div class="hint">시간당 25,000원 · 1시간 미만 미산정</div></div>
+      </div>
+      <div class="hint" style="margin:-6px 0 10px">이용 시간을 입력하면 자동 계산됩니다 (장소: 만 30분부터 / 인력: 만 1시간부터, 미만은 미산정). 필요 시 직접 조정하세요.</div>
+      <label class="chk-opt"><input type="checkbox" id="f-cleaning" onchange="updateCalc()">클리닝 차지 (외부 음식 반입 시)<span class="badge">50,000</span></label>
+
+      <div class="sec-title">3-2. 음료 (필수 · 15인 세트) <button class="add-btn" onclick="addDrink()">+ 음료 추가</button></div>
+      <div id="drink-rows"></div>
+
+      <div class="sec-title">3-3. 식사 / 케이터링 <button class="add-btn" onclick="addMeal()">+ 식사 추가</button></div>
+      <div id="meal-rows"></div>
+      <div class="hint">단가는 시작 단가가 기본 입력됩니다. 상담으로 확정된 단가로 수정하세요.</div>
+
+      <div class="sec-title">4. 음향·영상 장비 (협력업체)</div>
+      <label class="chk-opt"><input type="checkbox" id="f-equip-on" onchange="toggleEquip()">외부 장비 반입·대여 있음<span class="badge">세부내역 별첨</span></label>
+      <div id="equip-wrap" style="display:none">
+        <div class="fl">
+          <div class="fg"><div class="lbl">업체명</div><input id="f-vendor" oninput="updateCalc()"></div>
+          <div class="fg"><div class="lbl">업체 연락처</div><input id="f-vendor-tel"></div>
+        </div>
+        <div class="fg"><div class="lbl">장비 금액 (원)</div>
+          <input type="number" id="f-equip-total" min="0" step="1000" placeholder="업체 견적서의 총액" oninput="updateCalc()">
+          <div class="hint">견적서에서 조스테이블 항목(A)과 분리된 「B. 음향·영상 장비(협력업체)」로 표기되고, 아래 첨부한 업체 견적서가 「세부내역 별첨 1」로 뒤에 붙습니다.</div></div>
+        <div class="fg"><div class="lbl">업체 견적서 첨부 (PDF · JPG · PNG)</div>
+          <input type="file" id="f-equip-img" accept="application/pdf,image/*" multiple onchange="addEquipFiles(this.files)">
+          <div class="hint">PDF는 페이지마다 견적서 뒤에 한 장씩 붙습니다. 첨부 파일은 발행 이력에 저장되지 않으니 재발행 시 다시 첨부해 주세요.</div>
+          <div id="img-list"></div>
+        </div>
+      </div>
+
+      <div class="sec-title">5. 작성된 예약 신청서 첨부 (선택)</div>
+      <div class="fg">
+        <input type="file" id="f-app-img" accept="application/pdf,image/*" multiple onchange="addAppFiles(this.files)">
+        <div class="hint">신청자가 작성한 신청서(PDF · JPG · PNG)를 첨부하면 견적서 뒤 「별첨 2 · 예약 신청서」로 붙습니다 (장비 별첨이 없으면 별첨 1). 발행 이력에는 저장되지 않습니다.</div>
+        <div id="app-list"></div>
+      </div>
+
+      <div class="sec-title">조정 · 기타</div>
+      <div class="fl">
+        <div class="fg" style="flex:1.4"><div class="lbl">조정 항목명</div><input id="f-adj-label" placeholder="예: 유관기관 협의 할인" oninput="updateCalc()"></div>
+        <div class="fg"><div class="lbl">금액 (할인은 −)</div><input type="number" id="f-adj-amt" step="1000" oninput="updateCalc()"></div>
+      </div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">발행일</div><input type="date" id="f-issue-date"></div>
+      </div>
+      <div class="fg"><div class="lbl">견적서 비고</div><textarea id="f-memo" style="min-height:50px"></textarea></div>
+    </div>
+
+    <div class="right-panel">
+      <div class="calc-card">
+        <div class="calc-title">금액 계산</div>
+        <div class="calc-row"><span class="calc-label">3-1. 대관·운영 지원비<small id="c-fac-detail"></small></span><span class="calc-val" id="c-fac">–</span></div>
+        <div class="calc-row"><span class="calc-label">3-2. 음료</span><span class="calc-val" id="c-drink">–</span></div>
+        <div class="calc-row"><span class="calc-label">3-3. 케이터링</span><span class="calc-val" id="c-meal">–</span></div>
+        <div class="calc-row" id="row-adj" style="display:none"><span class="calc-label">조정</span><span class="calc-val" id="c-adj" style="color:var(--red)">–</span></div>
+        <div class="calc-row" id="row-jt" style="display:none;font-weight:700"><span class="calc-label">A. 조스테이블 합계</span><span class="calc-val" id="c-jt">–</span></div>
+        <div class="calc-row" id="row-equip" style="display:none;font-weight:700"><span class="calc-label">B. 음향·영상 장비 (협력업체)</span><span class="calc-val" id="c-equip">–</span></div>
+        <div class="calc-total"><span id="c-total-lbl">조스테이블 결제 금액 (VAT 포함)</span><span id="c-total">–</span></div>
+        <div id="warn-box" style="display:none"></div>
+
+        <div class="print-opts">
+          <div class="lbl">출력 문서</div>
+          <label><input type="checkbox" id="pr-quote" checked> 종합 견적서 (선택 항목·금액)</label>
+          <label id="pr-equip-wrap" style="display:none"><input type="checkbox" id="pr-equip" checked onchange="updateCalc()"> 장비 세부내역 첨부 (<span id="pr-equip-cnt">0</span>쪽)</label>
+          <label id="pr-app-wrap" style="display:none"><input type="checkbox" id="pr-app" checked onchange="updateCalc()"> 예약 신청서 첨부 (<span id="pr-app-cnt">0</span>쪽)</label>
+          <label style="color:var(--text3)"><input type="checkbox" id="pr-save" checked> 발행 이력에 저장</label>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="print-btn" onclick="printPackage('print')">🖨️ 인쇄</button>
+          <button class="print-btn pdf" id="pdf-btn" onclick="printPackage('pdf')">📄 PDF 다운로드</button>
+        </div>
+      </div>
+
+      <div class="hist-card">
+        <div class="hist-title">조스테이블 발행 이력</div>
+        <input id="hist-search" placeholder="단체명·행사명 검색" oninput="searchHistory()" style="margin-bottom:12px;font-size:13px;padding:8px 11px;">
+        <div id="history-list"><div class="empty-hint" style="padding:20px">불러오는 중...</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
