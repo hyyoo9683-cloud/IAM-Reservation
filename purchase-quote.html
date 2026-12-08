@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>물품 구매 견적서 — IAM 인트라넷</title>
+<style>
+:root{--g:#4C7660;--gl:#E8F0EA;--text:#2B2E2C;--t2:#6b706d;--line:#e3e6e4;--red:#A32D2D;
+  --font:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);color:var(--text);background:#f4f5f4;font-size:15px}
+button,input,select,textarea{font-family:inherit;font-size:inherit}
+#login{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#fff;text-align:center;padding:24px;z-index:20}
+#login h1{font-size:22px} #login p{color:var(--t2)} #login .err{color:var(--red);display:none}
+.btn{border:none;border-radius:999px;padding:9px 18px;font-weight:700;cursor:pointer;background:var(--g);color:#fff}
+.btn.ghost{background:var(--gl);color:var(--g)} .btn.red{background:#FCEBEB;color:var(--red)} .btn.sm{padding:5px 12px;font-size:13px}
+#app{display:none;max-width:1280px;margin:0 auto;padding:18px 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--text);padding-bottom:12px;margin-bottom:14px;background:#fff;padding:14px 16px;border-radius:12px 12px 0 0}
+.top h1{font-size:23px} .top .sub{font-size:13px;color:var(--t2);margin-top:3px}
+.top a{color:var(--g);font-size:13px;text-decoration:none;font-weight:600}
+.q-tabs{display:flex;gap:4px;background:#f0f0f2;border-radius:10px;padding:4px;margin-bottom:16px}
+.q-tabs a{flex:1;text-align:center;padding:9px 0;border-radius:7px;font-size:14px;font-weight:600;color:#666;text-decoration:none}
+.q-tabs a.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.layout{display:grid;grid-template-columns:minmax(380px,520px) 1fr;gap:18px;align-items:start}
+@media(max-width:980px){.layout{grid-template-columns:1fr}}
+.panel{background:#fff;border-radius:12px;padding:16px}
+.sec{font-weight:800;font-size:14px;margin:18px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--text)}
+.sec:first-of-type{margin-top:0}
+.f{margin-bottom:9px} .f label{display:block;font-size:12.5px;font-weight:700;color:var(--t2);margin-bottom:3px}
+.f input,.f select,.f textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.items{display:flex;flex-direction:column;gap:8px}
+.it{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fafbfa}
+.it .r1{display:flex;gap:6px;margin-bottom:6px}
+.it .r1 input{flex:1}
+.it .r2{display:grid;grid-template-columns:70px 1fr 1fr;gap:6px}
+.it input{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 8px;background:#fff}
+.it .r3{display:flex;gap:6px;margin-top:6px;align-items:center}
+.it .r3 input{flex:1}
+.it .amt{font-weight:800;white-space:nowrap;min-width:92px;text-align:right}
+.it .x{border:none;background:#FCEBEB;color:var(--red);border-radius:7px;width:30px;cursor:pointer;font-weight:800}
+.it .mv{border:none;background:var(--gl);color:var(--g);border-radius:7px;width:26px;cursor:pointer;font-weight:800}
+.sumbox{background:var(--gl);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+.sumbox div{display:flex;justify-content:space-between;padding:2px 0}
+.sumbox .tot{font-weight:800;font-size:16px;border-top:1px solid #c9d9ce;margin-top:4px;padding-top:6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.hist{margin-top:22px}
+.hrow{display:flex;gap:8px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hrow .m{flex:1;min-width:150px} .hrow .m b{display:block} .hrow .m span{font-size:12.5px;color:var(--t2)}
+.hrow .b{display:flex;gap:6px;flex-wrap:wrap}
+.empty{color:var(--t2);text-align:center;padding:18px 0;font-size:14px}
+/* ── 인쇄용 종이(미리보기 겸용) ── */
+.paper-wrap{overflow:auto}
+#sheet{background:#fff;width:210mm;min-height:297mm;margin:0 auto;padding:16mm 15mm;color:#000;font-size:14px;line-height:1.5;box-shadow:0 1px 6px rgba(0,0,0,.15)}
+#sheet h1{text-align:center;font-size:30px;letter-spacing:.5em;margin-bottom:14px;font-weight:800}
+#sheet .head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
+#sheet table{border-collapse:collapse;width:100%}
+#sheet .info td,#sheet .info th{border:1px solid #000;padding:5px 8px;font-size:13.5px;text-align:left;vertical-align:top}
+#sheet .info th{background:#f2f2f2;width:96px;white-space:nowrap;font-weight:700}
+#sheet .appr{border-collapse:collapse;width:auto;flex:none}
+#sheet .head .info{flex:1;min-width:0;width:auto}
+#sheet .appr th,#sheet .appr td{border:1px solid #000;text-align:center;font-size:12.5px;padding:2px 0}
+#sheet .appr th{background:#f2f2f2;width:62px;font-weight:700}
+#sheet .appr td{height:52px}
+#sheet .appr .lb{width:26px;background:#f2f2f2;font-weight:700;writing-mode:vertical-rl;letter-spacing:.3em}
+#sheet .tbl{margin-top:12px}
+#sheet .tbl th,#sheet .tbl td{border:1px solid #000;padding:5px 6px;font-size:13.5px}
+#sheet .tbl th{background:#f2f2f2;font-weight:700;text-align:center}
+#sheet .tbl td.c{text-align:center} #sheet .tbl td.n{text-align:right;white-space:nowrap}
+#sheet .tbl tr.blank td{height:26px}
+#sheet .tbl tr.sum td{font-weight:700;background:#fafafa}
+#sheet .tbl tr.tot td{font-weight:800;font-size:15px;background:#f2f2f2}
+#sheet .bigamt{margin:12px 0 0;border:2px solid #000;padding:8px 12px;display:flex;justify-content:space-between;font-size:16px;font-weight:800}
+#sheet .note{margin-top:12px;border:1px solid #000}
+#sheet .note .t{background:#f2f2f2;border-bottom:1px solid #000;padding:4px 8px;font-weight:700;font-size:13px}
+#sheet .note .b{padding:7px 9px;white-space:pre-wrap;min-height:46px;font-size:13.5px}
+#sheet .foot{margin-top:22px;text-align:center;font-size:14px}
+@media screen{#sheet{zoom:.78}}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  #app>*:not(.layout),.q-tabs,.panel.form,.hist{display:none !important}
+  .layout{display:block}
+  .panel.view{padding:0;background:none}
+  #sheet{box-shadow:none;margin:0;width:210mm;min-height:0;height:296mm;overflow:hidden}
+  html,body{height:auto;margin:0}
+  #app{padding:0;max-width:none}
+}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>물품 구매 견적서</h1>
+  <p>관리자로 등록된 계정만 이용할 수 있습니다.</p>
+  <button class="btn" onclick="doLogin()">Google 로그인</button>
+  <p class="err" id="login-error"></p>
+</div>
+
+<div id="app">
+  <div class="top">
+    <div><h1>물품 구매 견적서</h1><div class="sub">비품·소모품·행사 물품 등 구매 지출용 견적서를 양식에 맞춰 작성하고 출력합니다.</div></div>
+    <a href="portal.html">← 인트라넷</a>
+  </div>
+  <div class="layout">
+    <div class="panel form">
+      <div class="q-tabs">
+        <a href="quotation.html">아이엠센터 견적</a>
+        <a href="jostable-quote.html">☕ 조스테이블 견적</a>
+        <a href="purchase-quote.html" class="on">🛒 물품 구매 견적</a>
+      </div>
+
+      <div class="sec">기본 정보</div>
+      <div class="f2">
+        <div class="f"><label>작성일</label><input type="date" id="f-date"></div>
+        <div class="f"><label>지출 구분</label>
+          <select id="f-cat"><option>소모품 구입</option><option>비품 구입</option><option>행사 물품</option><option>시설·수선 자재</option><option>기타</option></select></div>
+      </div>
+      <div class="f"><label>건명 (무엇을 사는지) *</label><input id="f-title" placeholder="예: 5층 소그룹실 비품 구입"></div>
+      <div class="f2">
+        <div class="f"><label>요청 부서</label><input id="f-dept" placeholder="예: 아이엠센터"></div>
+        <div class="f"><label>요청자</label><input id="f-req"></div>
+      </div>
+      <div class="f"><label>구매 목적·사유</label><textarea id="f-purpose" rows="2"></textarea></div>
+
+      <div class="sec">견적 업체 (구매처)</div>
+      <div class="f"><label>상호 *</label><input id="f-vendor"></div>
+      <div class="f2">
+        <div class="f"><label>대표자</label><input id="f-rep"></div>
+        <div class="f"><label>사업자등록번호</label><input id="f-bizno" inputmode="numeric" placeholder="000-00-00000"></div>
+      </div>
+      <div class="f2">
+        <div class="f"><label>연락처</label><input id="f-tel" inputmode="tel"></div>
+        <div class="f"><label>견적 유효기간</label><input id="f-valid" placeholder="예: 견적일로부터 7일"></div>
+      </div>
+
+      <div class="sec">품목</div>
+      <div class="items" id="items"></div>
+      <div class="acts" style="margin-top:8px"><button class="btn ghost sm" onclick="addRow()">+ 품목 추가</button></div>
+
+      <div class="sec">금액 계산</div>
+      <div class="f2">
+        <div class="f"><label>부가세</label>
+          <select id="f-vat"><option value="sep">별도 (공급가액에 10% 더함)</option><option value="inc">포함 (합계에 포함된 금액)</option><option value="none">면세·해당 없음</option></select></div>
+        <div class="f"><label>배송비(원)</label><input type="number" min="0" id="f-ship" placeholder="0"></div>
+      </div>
+      <div class="f"><label>할인(원)</label><input type="number" min="0" id="f-disc" placeholder="0"></div>
+      <div class="sumbox" id="sumbox"></div>
+
+      <div class="sec">조건·기타</div>
+      <div class="f2">
+        <div class="f"><label>납기</label><input id="f-due" placeholder="예: 발주 후 3일 이내"></div>
+        <div class="f"><label>결제 방법</label><input id="f-pay" placeholder="예: 계좌이체, 카드"></div>
+      </div>
+      <div class="f"><label>지급 계좌 (은행·계좌번호·예금주)</label><input id="f-acct"></div>
+      <div class="f"><label>비고</label><textarea id="f-memo" rows="3"></textarea></div>
+
+      <div class="acts">
+        <button class="btn" onclick="saveQuote()">💾 저장</button>
+        <button class="btn" onclick="window.print()">🖨 인쇄·PDF</button>
+        <button class="btn ghost" onclick="newQuote()">새로 작성</button>
+      </div>
+
+      <div class="hist">
+        <div class="sec">저장된 견적서</div>
+        <div id="hist"><div class="empty">불러오는 중…</div></div>
+      </div>
+    </div>
+
+    <div class="panel view paper-wrap"><div id="sheet"></div></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+import { getFirestore, getDoc, collection, addDoc, doc, updateDoc, deleteDoc, getDocs, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey:"AIzaSyCSHQFknw_hsxNMCvrBDer3z0cB4mG347w", authDomain:"iamreservation.firebaseapp.com", projectId:"iamreservation",
+  storageBucket:"iamreservation.firebasestorage.app", messagingSenderId:"634977833386", appId:"1:634977833386:web:043a9acab5b2b229f75bd3"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const ADMIN_EMAILS = ["hyyoo9683@gmail.com"];
+const COL = 'purchaseQuotes';
+const MIN_ROWS = 8;   // 인쇄본 표의 최소 줄 수(빈 줄로 채움)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const won = n => '₩' + Math.round(n || 0).toLocaleString();
+const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const FIELDS = ['date','cat','title','dept','req','purpose','vendor','rep','bizno','tel','valid','vat','ship','disc','due','pay','acct','memo'];
+let rows = [], editId = null, curUser = null, list = [];
+
+async function isAdminAccount(email) {
+  if (!email) return false;
+  if (ADMIN_EMAILS.includes(email)) return true;
+  try { return (await getDoc(doc(db, 'admins', email))).exists(); } catch (_) { return false; }
+}
+setPersistence(auth, browserLocalPersistence).catch(()=>{});
+onAuthStateChanged(auth, async user => {
+  if (!user) { $('login').style.display = 'flex'; $('app').style.display = 'none'; return; }
+  if (!(await isAdminAccount(user.email))) {
+    await signOut(auth);
+    $('login-error').textContent = '관리자로 등록된 계정만 이용할 수 있습니다.'; $('login-error').style.display = 'block';
+    $('login').style.display = 'flex'; return;
+  }
+  curUser = user; $('login').style.display = 'none'; $('app').style.display = 'block';
+  newQuote(); await loadList();
+});
+window.doLogin = async () => {
+  $('login-error').style.display = 'none';
+  try { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt:'select_account' }); await signInWithPopup(auth, p); }
+  catch (e) { $('login-error').textContent = '로그인에 실패했습니다. (' + (e.code || e.message) + ')'; $('login-error').style.display = 'block'; }
+};
+
+/* ── 품목 입력 ── */
+const blankRow = () => ({ name:'', spec:'', qty:1, price:'', note:'' });
+function drawRows() {
+  $('items').innerHTML = rows.map((r, i) => `
+    <div class="it">
+      <div class="r1"><input data-i="${i}" data-k="name" value="${esc(r.name)}" placeholder="품명">
+        <button class="mv" onclick="moveRow(${i},-1)" title="위로">↑</button><button class="mv" onclick="moveRow(${i},1)" title="아래로">↓</button>
+        <button class="x" onclick="delRow(${i})" title="삭제">✕</button></div>
+      <div class="r2"><input data-i="${i}" data-k="qty" type="number" min="0" step="any" value="${esc(r.qty)}" placeholder="수량">
+        <input data-i="${i}" data-k="price" type="number" min="0" value="${esc(r.price)}" placeholder="단가(원)">
+        <input data-i="${i}" data-k="spec" value="${esc(r.spec)}" placeholder="규격·단위"></div>
+      <div class="r3"><input data-i="${i}" data-k="note" value="${esc(r.note)}" placeholder="비고 (선택)"><span class="amt" id="amt-${i}">${won(num(r.qty) * num(r.price))}</span></div>
+    </div>`).join('');
+}
+window.addRow = () => { rows.push(blankRow()); drawRows(); refresh(); };
+window.delRow = i => { rows.splice(i, 1); if (!rows.length) rows.push(blankRow()); drawRows(); refresh(); };
+window.moveRow = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; drawRows(); refresh(); };
+$('items').addEventListener('input', e => {
+  const t = e.target; if (!t.dataset.k) return;
+  rows[+t.dataset.i][t.dataset.k] = t.value;
+  const a = $('amt-' + t.dataset.i); if (a) a.textContent = won(num(rows[+t.dataset.i].qty) * num(rows[+t.dataset.i].price));
+  refresh();
+});
+FIELDS.forEach(k => { const el = $('f-' + k); el.addEventListener('input', refresh); el.addEventListener('change', refresh); });
+
+/* ── 계산 ── */
+function calc() {
+  const sub = rows.reduce((s, r) => s + num(r.qty) * num(r.price), 0);
+  const ship = num($('f-ship').value), disc = num($('f-disc').value), mode = $('f-vat').value;
+  const base = Math.max(0, sub + ship - disc);
+  let supply, vat, total;
+  if (mode === 'sep') { supply = base; vat = Math.floor(base * 0.1); total = supply + vat; }
+  else if (mode === 'inc') { total = base; vat = Math.round(base / 11); supply = total - vat; }
+  else { supply = base; vat = 0; total = base; }
+  return { sub, ship, disc, mode, supply, vat, total };
+}
+function refresh() {
+  const c = calc();
+  $('sumbox').innerHTML =
+    `<div><span>품목 합계</span><b>${won(c.sub)}</b></div>` +
+    (c.ship ? `<div><span>배송비</span><b>${won(c.ship)}</b></div>` : '') +
+    (c.disc ? `<div><span>할인</span><b>- ${won(c.disc)}</b></div>` : '') +
+    (c.mode !== 'none' ? `<div><span>공급가액</span><b>${won(c.supply)}</b></div><div><span>부가세</span><b>${won(c.vat)}</b></div>` : '') +
+    `<div class="tot"><span>합계</span><b>${won(c.total)}</b></div>`;
+  renderSheet(c);
+}
+
+/* ── 인쇄 양식 ── */
+const dateKo = d => d ? d.replace(/^(\d{4})-(\d{2})-(\d{2})$/, (m, y, mo, da) => `${y}년 ${+mo}월 ${+da}일`) : '';
+function renderSheet(c) {
+  const v = k => $('f-' + k).value.trim();
+  const used = rows.filter(r => r.name.trim() || num(r.price) || r.spec.trim());
+  let body = '';
+  used.forEach((r, i) => {
+    body += `<tr><td class="c">${i + 1}</td><td>${esc(r.name)}</td><td class="c">${esc(r.spec)}</td><td class="n">${r.qty === '' ? '' : num(r.qty).toLocaleString()}</td><td class="n">${r.price === '' ? '' : num(r.price).toLocaleString()}</td><td class="n">${(num(r.qty) * num(r.price)).toLocaleString()}</td><td>${esc(r.note)}</td></tr>`;
+  });
+  for (let i = used.length; i < MIN_ROWS; i++) body += `<tr class="blank"><td class="c">${i + 1}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+  const tail = (label, val, cls = 'sum') => `<tr class="${cls}"><td colspan="5" style="text-align:right">${label}</td><td class="n">${val}</td><td></td></tr>`;
+  let foot = tail('품목 합계', c.sub.toLocaleString());
+  if (c.ship) foot += tail('배송비', c.ship.toLocaleString());
+  if (c.disc) foot += tail('할인', '-' + c.disc.toLocaleString());
+  if (c.mode !== 'none') foot += tail('공급가액', c.supply.toLocaleString()) + tail(c.mode === 'inc' ? '부가세 (포함)' : '부가세 (10%)', c.vat.toLocaleString());
+  else foot += tail('부가세', '면세·해당 없음');
+  foot += tail('합 계', c.total.toLocaleString(), 'tot');
+  const info = (th, td) => `<tr><th>${th}</th><td>${td}</td></tr>`;
+  const cond = [v('due') && `납기: ${v('due')}`, v('pay') && `결제 방법: ${v('pay')}`, v('acct') && `지급 계좌: ${v('acct')}`, v('valid') && `견적 유효기간: ${v('valid')}`].filter(Boolean).join('\n');
+  $('sheet').innerHTML = `
+    <h1>견 적 서</h1>
+    <div class="head">
+      <table class="info">
+        ${info('건 명', esc(v('title')))}
+        ${info('지출 구분', esc(v('cat')))}
+        ${info('작성일', esc(dateKo(v('date'))))}
+        ${info('요청 부서', esc([v('dept'), v('req')].filter(Boolean).join(' / ')))}
+        ${info('구매 목적', esc(v('purpose')).replace(/\n/g, '<br>'))}
+      </table>
+      <table class="appr"><tr><td class="lb" rowspan="2">결재</td><th>담당</th><th>팀장</th><th>대표</th></tr><tr><td></td><td></td><td></td></tr></table>
+    </div>
+    <table class="info">
+      <tr><th>견적 업체</th><td colspan="3"><b>${esc(v('vendor'))}</b></td></tr>
+      <tr><th>대표자</th><td>${esc(v('rep'))}</td><th>사업자번호</th><td>${esc(v('bizno'))}</td></tr>
+      <tr><th>연락처</th><td colspan="3">${esc(v('tel'))}</td></tr>
+    </table>
+    <div class="bigamt"><span>합계 금액 (${c.mode === 'sep' ? '부가세 포함' : c.mode === 'inc' ? '부가세 포함' : '면세'})</span><span>${won(c.total)}</span></div>
+    <table class="tbl">
+      <thead><tr><th style="width:36px">No</th><th>품명</th><th style="width:15%">규격·단위</th><th style="width:48px">수량</th><th style="width:15%">단가</th><th style="width:16%">금액</th><th style="width:15%">비고</th></tr></thead>
+      <tbody>${body}${foot}</tbody>
+    </table>
+    ${cond ? `<div class="note"><div class="t">거래 조건</div><div class="b">${esc(cond)}</div></div>` : ''}
+    ${v('memo') ? `<div class="note"><div class="t">비고</div><div class="b">${esc(v('memo'))}</div></div>` : ''}
+    <div class="foot">위와 같이 견적합니다.</div>`;
+}
+
+/* ── 저장·불러오기 ── */
+function collect() {
+  const d = {}; FIELDS.forEach(k => d[k] = $('f-' + k).value.trim());
+  d.rows = rows.map(r => ({ name: r.name.trim(), spec: r.spec.trim(), qty: num(r.qty), price: num(r.price), note: r.note.trim() }));
+  const c = calc(); d.total = c.total; d.supply = c.supply; d.vat = c.vat;
+  return d;
+}
+function fill(d) {
+  FIELDS.forEach(k => $('f-' + k).value = d?.[k] ?? '');
+  if (!$('f-date').value) $('f-date').value = today();
+  if (!$('f-vat').value) $('f-vat').value = 'sep';
+  if (!$('f-cat').value) $('f-cat').selectedIndex = 0;
+  rows = (d?.rows?.length ? d.rows : [blankRow()]).map(r => ({ name: r.name || '', spec: r.spec || '', qty: r.qty ?? 1, price: r.price ?? '', note: r.note || '' }));
+  drawRows(); refresh();
+}
+window.newQuote = () => { editId = null; fill({ date: today(), vat: 'sep', rows: [blankRow(), blankRow(), blankRow()] }); window.scrollTo(0, 0); };
+window.saveQuote = async () => {
+  const d = collect();
+  if (!d.title || !d.vendor) { alert('건명과 견적 업체 상호를 입력해 주시기 바랍니다.'); return; }
+  if (!d.rows.some(r => r.name)) { alert('품목을 한 줄 이상 입력해 주시기 바랍니다.'); return; }
+  d.rows = d.rows.filter(r => r.name || r.price);
+  try {
+    if (editId) await updateDoc(doc(db, COL, editId), { ...d, updatedAt: serverTimestamp(), updatedBy: curUser.email });
+    else { const ref = await addDoc(collection(db, COL), { ...d, createdAt: serverTimestamp(), createdBy: curUser.email }); editId = ref.id; }
+    alert('저장했습니다.'); await loadList();
+  } catch (e) { alert('저장하지 못했습니다. (' + (e.code || e.message) + ')'); }
+};
+async function loadList() {
+  try {
+    const snap = await getDocs(collection(db, COL));
+    list = snap.docs.map(x => ({ id: x.id, ...x.data() }));
+    list.sort((a, b) => ((b.date || '') + (b.createdAt?.seconds || 0)).localeCompare((a.date || '') + (a.createdAt?.seconds || 0)));
+  } catch (e) { $('hist').innerHTML = `<div class="empty">불러오지 못했습니다. (${esc(e.code || e.message)})</div>`; return; }
+  $('hist').innerHTML = list.length ? list.map(q => `
+    <div class="hrow"><div class="m"><b>${esc(q.title)}${q.id === editId ? ' (작성 중)' : ''}</b><span>${esc(q.date)} · ${esc(q.vendor)} · ${won(q.total)}</span></div>
+      <div class="b"><button class="btn ghost sm" onclick="openQuote('${esc(q.id)}')">불러오기</button>
+      <button class="btn ghost sm" onclick="copyQuote('${esc(q.id)}')">복제</button>
+      <button class="btn red sm" onclick="delQuote('${esc(q.id)}')">삭제</button></div></div>`).join('')
+    : '<div class="empty">저장된 견적서가 없습니다.</div>';
+}
+window.openQuote = id => { const q = list.find(x => x.id === id); if (!q) return; editId = id; fill(q); window.scrollTo(0, 0); loadList(); };
+window.copyQuote = id => { const q = list.find(x => x.id === id); if (!q) return; editId = null; fill({ ...q, date: today() }); window.scrollTo(0, 0); loadList(); };
+window.delQuote = async id => {
+  if (!confirm('이 견적서를 삭제하시겠습니까? 되돌릴 수 없습니다.')) return;
+  try { await deleteDoc(doc(db, COL, id)); if (editId === id) editId = null; await loadList(); }
+  catch (e) { alert('삭제하지 못했습니다. (' + (e.code || e.message) + ')'); }
+};
+</script>
+</body>
+</html>

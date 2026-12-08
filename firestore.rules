@@ -152,6 +152,10 @@ service cloud.firestore {
     match /jostableReservations/{doc} {
       allow read, write: if isAdmin();
     }
+    // 물품 구매 지출 견적서 — 관리자만
+    match /purchaseQuotes/{doc} {
+      allow read, write: if isAdmin();
+    }
     match /eventChecklists/{doc} {
       allow read, write: if isAdmin();
     }
