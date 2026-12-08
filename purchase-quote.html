@@ -129,11 +129,9 @@ button,input,select,textarea{font-family:inherit;font-size:inherit}
 
       <div class="sec">금액 계산</div>
       <div class="f2">
-        <div class="f"><label>부가세</label>
-          <select id="f-vat"><option value="sep">별도 (공급가액에 10% 더함)</option><option value="inc">포함 (합계에 포함된 금액)</option><option value="none">면세·해당 없음</option></select></div>
         <div class="f"><label>배송비(원)</label><input type="number" min="0" id="f-ship" placeholder="0"></div>
+        <div class="f"><label>할인(원)</label><input type="number" min="0" id="f-disc" placeholder="0"></div>
       </div>
-      <div class="f"><label>할인(원)</label><input type="number" min="0" id="f-disc" placeholder="0"></div>
       <div class="sumbox" id="sumbox"></div>
 
       <div class="sec">조건·기타</div>
@@ -179,7 +177,7 @@ const $ = id => document.getElementById(id);
 const won = n => '₩' + Math.round(n || 0).toLocaleString();
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-const FIELDS = ['date','cat','title','dept','req','purpose','vat','ship','disc','due','pay','memo'];
+const FIELDS = ['date','cat','title','dept','req','purpose','ship','disc','due','pay','memo'];
 let rows = [], editId = null, curUser = null, list = [];
 
 async function isAdminAccount(email) {
@@ -232,13 +230,8 @@ FIELDS.forEach(k => { const el = $('f-' + k); el.addEventListener('input', refre
 /* ── 계산 ── */
 function calc() {
   const sub = rows.reduce((s, r) => s + num(r.qty) * num(r.price), 0);
-  const ship = num($('f-ship').value), disc = num($('f-disc').value), mode = $('f-vat').value;
-  const base = Math.max(0, sub + ship - disc);
-  let supply, vat, total;
-  if (mode === 'sep') { supply = base; vat = Math.floor(base * 0.1); total = supply + vat; }
-  else if (mode === 'inc') { total = base; vat = Math.round(base / 11); supply = total - vat; }
-  else { supply = base; vat = 0; total = base; }
-  return { sub, ship, disc, mode, supply, vat, total };
+  const ship = num($('f-ship').value), disc = num($('f-disc').value);
+  return { sub, ship, disc, total: Math.max(0, sub + ship - disc) };
 }
 function refresh() {
   const c = calc();
@@ -246,7 +239,6 @@ function refresh() {
     `<div><span>품목 합계</span><b>${won(c.sub)}</b></div>` +
     (c.ship ? `<div><span>배송비</span><b>${won(c.ship)}</b></div>` : '') +
     (c.disc ? `<div><span>할인</span><b>- ${won(c.disc)}</b></div>` : '') +
-    (c.mode !== 'none' ? `<div><span>공급가액</span><b>${won(c.supply)}</b></div><div><span>부가세</span><b>${won(c.vat)}</b></div>` : '') +
     `<div class="tot"><span>합계</span><b>${won(c.total)}</b></div>`;
   renderSheet(c);
 }
@@ -265,8 +257,6 @@ function renderSheet(c) {
   let foot = tail('품목 합계', c.sub.toLocaleString());
   if (c.ship) foot += tail('배송비', c.ship.toLocaleString());
   if (c.disc) foot += tail('할인', '-' + c.disc.toLocaleString());
-  if (c.mode !== 'none') foot += tail('공급가액', c.supply.toLocaleString()) + tail(c.mode === 'inc' ? '부가세 (포함)' : '부가세 (10%)', c.vat.toLocaleString());
-  else foot += tail('부가세', '면세·해당 없음');
   foot += tail('합 계', c.total.toLocaleString(), 'tot');
   const info = (th, td) => `<tr><th>${th}</th><td>${td}</td></tr>`;
   const cond = [v('due') && `납기: ${v('due')}`, v('pay') && `결제 방법: ${v('pay')}`].filter(Boolean).join('\n');
@@ -282,7 +272,7 @@ function renderSheet(c) {
       </table>
       <table class="appr"><tr><td class="lb" rowspan="2">결재</td><th>담당</th><th>팀장</th><th>대표</th></tr><tr><td></td><td></td><td></td></tr></table>
     </div>
-    <div class="bigamt"><span>합계 금액 (${c.mode === 'sep' ? '부가세 포함' : c.mode === 'inc' ? '부가세 포함' : '면세'})</span><span>${won(c.total)}</span></div>
+    <div class="bigamt"><span>합계 금액</span><span>${won(c.total)}</span></div>
     <table class="tbl">
       <thead><tr><th style="width:36px">No</th><th>품명</th><th style="width:15%">규격·단위</th><th style="width:48px">수량</th><th style="width:15%">단가</th><th style="width:16%">금액</th><th style="width:15%">비고</th></tr></thead>
       <tbody>${body}${foot}</tbody>
@@ -296,18 +286,17 @@ function renderSheet(c) {
 function collect() {
   const d = {}; FIELDS.forEach(k => d[k] = $('f-' + k).value.trim());
   d.rows = rows.map(r => ({ name: r.name.trim(), spec: r.spec.trim(), qty: num(r.qty), price: num(r.price), note: r.note.trim() }));
-  const c = calc(); d.total = c.total; d.supply = c.supply; d.vat = c.vat;
+  const c = calc(); d.total = c.total;
   return d;
 }
 function fill(d) {
   FIELDS.forEach(k => $('f-' + k).value = d?.[k] ?? '');
   if (!$('f-date').value) $('f-date').value = today();
-  if (!$('f-vat').value) $('f-vat').value = 'sep';
   if (!$('f-cat').value) $('f-cat').selectedIndex = 0;
   rows = (d?.rows?.length ? d.rows : [blankRow()]).map(r => ({ name: r.name || '', spec: r.spec || '', qty: r.qty ?? 1, price: r.price ?? '', note: r.note || '' }));
   drawRows(); refresh();
 }
-window.newQuote = () => { editId = null; fill({ date: today(), vat: 'sep', rows: [blankRow(), blankRow(), blankRow()] }); window.scrollTo(0, 0); };
+window.newQuote = () => { editId = null; fill({ date: today(), rows: [blankRow(), blankRow(), blankRow()] }); window.scrollTo(0, 0); };
 window.saveQuote = async () => {
   const d = collect();
   if (!d.title) { alert('건명을 입력해 주시기 바랍니다.'); return; }
