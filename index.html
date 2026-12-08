@@ -5944,7 +5944,6 @@ function makeRangeCal(calId, startId, endId, wrapId, opts) {
     if (pat) {
       const total = pat.size, ex = [...pat].filter(isEx).length;
       t += ` · 총 ${total - ex}회` + (ex ? ` (제외 ${ex}일)` : '');
-      t += '<br>빼려는 날짜를 누르면 제외되고(빨간 취소선), 다시 누르면 되돌아갑니다. 기간을 늘리려면 범위 밖 날짜를 누르면 됩니다.';
     }
     return t;
   }
