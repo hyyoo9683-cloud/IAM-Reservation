@@ -1552,41 +1552,54 @@ html.show-splash{overflow:hidden}
           <section class="ap-step" data-step="1">
           <div class="card">
             <div class="card-title">공간 <span class="req">*</span></div>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;margin-bottom:10px">
-              <input type="checkbox" id="m-multi-room" onchange="toggleApplyMultiRoom()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
-              <span style="font-size:13px;font-weight:600;color:var(--green)">복수 실 예약</span>
-            </label>
-            <div id="apply-room-chips"></div>
-            <input type="hidden" id="m-room">
+            <div class="ap-sec">
+              <div class="ap-sec-t">공간 선택</div>
+              <div id="apply-room-chips"></div>
+              <input type="hidden" id="m-room">
+            </div>
+            <div class="ap-sec">
+              <div class="ap-sec-t">여러 실 예약</div>
+              <label class="ap-opt">
+                <input type="checkbox" id="m-multi-room" onchange="toggleApplyMultiRoom()">
+                <span>복수 실 예약 <em>(같은 날짜·시간에 여러 실을 함께 예약할 때 선택)</em></span>
+              </label>
+            </div>
           </div>
 
           <div class="card">
+            <div class="card-title">날짜 · 시간 <span class="req">*</span></div>
+            <div class="ap-sec">
+            <div class="ap-sec-t">예약 방식</div>
             <div id="m-recur-hint" style="font-size:11px;color:var(--text3);margin:-4px 0 12px;background:var(--bg2);border-radius:7px;padding:8px 10px">
               📅 복수 예약(정기·비정기)은 첫 날짜부터 마지막 날짜까지 최대 4개월(20주)까지만 가능합니다.
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
-              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none">
-                <input type="checkbox" id="m-is-recur" onchange="toggleRecur();checkAvail();updateApplySummary()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
-                <span style="font-size:13px;font-weight:600;color:var(--green)">복수 예약(정기)</span>
+              <label class="ap-opt">
+                <input type="checkbox" id="m-is-recur" onchange="toggleRecur();checkAvail();updateApplySummary()">
+                <span>복수 예약(정기) <em>(매주·격주 등 규칙적으로 반복)</em></span>
               </label>
-              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none">
-                <input type="checkbox" id="m-is-multi" onchange="toggleMulti()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
-                <span style="font-size:13px;font-weight:600;color:var(--green)">복수 예약(비정기)</span>
+              <label class="ap-opt">
+                <input type="checkbox" id="m-is-multi" onchange="toggleMulti()">
+                <span>복수 예약(비정기) <em>(날짜마다 시간이 달라도 됨)</em></span>
               </label>
+              <div class="ap-note">선택하지 않으면 1회 예약입니다.</div>
             </div>
+            </div>
+            <div class="ap-sec">
+            <div class="ap-sec-t">날짜</div>
             <!-- 비정기 날짜 추가 UI -->
             <div id="m-multi-wrap" style="display:none;margin-bottom:10px">
               <div class="lbl">날짜·시간 선택 <span class="req">*</span></div>
+              <div class="mdc-wrap">
+                <div id="m-multi-cal" class="mdc"></div>
+                <div id="m-multi-date-list" class="mdc-list"></div>
+              </div>
               <div class="mdc-time">
-                <span>이용 시간</span>
+                <span>새로 고르는 날짜의 이용 시간</span>
                 <select id="m-multi-start-input" onchange="onMultiStartChange()"></select>
                 <span>~</span>
                 <select id="m-multi-end-input"></select>
                 <button type="button" class="mdc-btn" onclick="applyTimeToAll('m')">선택한 날짜 전체에 적용</button>
-              </div>
-              <div class="mdc-wrap">
-                <div id="m-multi-cal" class="mdc"></div>
-                <div id="m-multi-date-list" class="mdc-list"></div>
               </div>
               <div style="margin-top:10px;font-size:11px;color:var(--text2);background:var(--bg2);border-radius:7px;padding:8px 10px;line-height:1.6">
                 💡 예약 상황에 따라 다른 실로 배정되실 수 있습니다.<br>
@@ -1605,6 +1618,7 @@ html.show-splash{overflow:hidden}
                 <input type="date" id="m-end-date" onchange="checkAvail();updateApplySummary();renderRecurExcludeList()">
               </div>
             </div>
+            <div id="m-range-cal" class="mdc mdc-range" style="display:none"></div>
             <div class="fg" id="m-recur-wrap" style="display:none">
               <div class="lbl">반복 유형</div>
               <select id="m-recur" onchange="checkAvail();updateApplySummary();renderRecurWeekdayList();renderRecurExcludeList()">
@@ -1621,11 +1635,15 @@ html.show-splash{overflow:hidden}
               <div class="lbl">제외할 날짜 <span style="font-weight:400;color:var(--text3);font-size:11px">(선택 — 필요 없는 날짜는 체크 해제)</span></div>
               <div id="m-recur-exclude-list" style="display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)"></div>
             </div>
+            </div>
+            <div class="ap-sec ap-sec-time">
+            <div class="ap-sec-t">시간</div>
             <div class="fl" id="m-time-row">
               <div class="fg"><div class="lbl">시작 시간 <span class="req">*</span></div><select id="m-start" onchange="onStartChange()"></select></div>
               <div class="fg"><div class="lbl">종료 시간 <span class="req">*</span></div><select id="m-end"   onchange="checkAvail();updateApplySummary()"></select></div>
             </div>
             <div id="m-avail"></div>
+            </div>
           </div>
 
           </section>
@@ -2495,16 +2513,16 @@ html.show-splash{overflow:hidden}
       </div>
       <div id="e-multi-wrap" style="display:none">
         <div class="lbl">날짜·시간 선택 <span class="req">*</span></div>
+        <div class="mdc-wrap">
+          <div id="e-multi-cal" class="mdc"></div>
+          <div id="e-multi-date-list" class="mdc-list"></div>
+        </div>
         <div class="mdc-time">
-          <span>이용 시간</span>
+          <span>새로 고르는 날짜의 이용 시간</span>
           <select id="e-multi-start-input" onchange="onEditMultiStartChange()"></select>
           <span>~</span>
           <select id="e-multi-end-input"></select>
           <button type="button" class="mdc-btn" onclick="applyTimeToAll('e')">선택한 날짜 전체에 적용</button>
-        </div>
-        <div class="mdc-wrap">
-          <div id="e-multi-cal" class="mdc"></div>
-          <div id="e-multi-date-list" class="mdc-list"></div>
         </div>
       </div>
     </div>
@@ -2512,6 +2530,7 @@ html.show-splash{overflow:hidden}
       <div class="fg"><div class="lbl" id="e-date-lbl">날짜 <span class="req">*</span></div><input type="date" id="e-date" onchange="checkEditAvail();onJihyeNightsInput()"></div>
       <div class="fg" id="e-end-date-wrap" style="display:none"><div class="lbl">종료 날짜 <span class="req">*</span></div><input type="date" id="e-end-date" onchange="checkEditAvail()"></div>
     </div>
+    <div id="e-range-cal" class="mdc mdc-range" style="display:none"></div>
     <div id="e-jihye-details" style="display:none">
       <div style="font-size:12px;font-weight:700;color:var(--blue);margin-bottom:8px">🛏 지혜홀 세부사항</div>
       <div class="fg" id="e-jihye-nights-wrap">
@@ -5701,12 +5720,15 @@ window.removeMultiDate = (idx) => {
 (() => {
   const st = document.createElement('style');
   st.textContent = `
-  .mdc-time{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:13px;color:var(--text2)}
+  .mdc-time{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:var(--text2)}
   .mdc-time select{padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff}
   .mdc-btn{font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:var(--bg2);color:var(--blue);cursor:pointer;font-weight:600}
   .mdc-wrap{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
-  .mdc{flex:0 0 290px;max-width:100%;border:1px solid var(--border);border-radius:12px;padding:10px;background:#fff;user-select:none;-webkit-user-select:none}
-  .mdc-list{flex:1 1 250px;min-width:0;max-height:392px;overflow-y:auto}
+  .mdc{flex:1 1 320px;max-width:100%;border:1px solid var(--border);border-radius:12px;padding:10px;background:#fff;user-select:none;-webkit-user-select:none}
+  .mdc-list{flex:0 1 215px;min-width:190px;max-height:430px;overflow-y:auto}
+  .mdc-wrap .mdc-d{height:46px;font-size:16px}
+  .mdc-wrap .mdc-hd{font-size:15px}
+  .mdc-wrap .mdc-hd button{width:34px;height:34px}
   .mdc-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;font-size:14px}
   .mdc-hd button{border:none;background:var(--bg2);border-radius:999px;width:30px;height:30px;cursor:pointer;color:var(--text);font-size:14px}
   .mdc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;touch-action:none}
@@ -5718,11 +5740,24 @@ window.removeMultiDate = (idx) => {
   .mdc-d.today{box-shadow:inset 0 0 0 1px var(--blue)}
   .mdc-d.sel{background:var(--blue);color:#fff;font-weight:700}
   .mdc-d.blk:not(.dis){color:#A32D2D}
+  .mdc-range{max-width:310px;margin:0 0 10px}
+  .mdc-d.rs{background:var(--blue);color:#fff;font-weight:700}
+  .mdc-d.rm{background:#E8F0EA;border-radius:0}
+  .mdc-d.rs.rfirst{border-radius:9px 0 0 9px}.mdc-d.rs.rlast{border-radius:0 9px 9px 0}.mdc-d.rs.rfirst.rlast{border-radius:9px}
+  .ap-sec{padding:14px 0;border-top:1px solid var(--border)}
+  .ap-sec:first-of-type{border-top:none;padding-top:2px}
+  .card-title + .ap-sec{border-top:none;padding-top:4px}
+  .ap-sec-t{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--blue);margin-bottom:9px}
+  .ap-opt{display:flex;align-items:flex-start;gap:8px;cursor:pointer;user-select:none;font-size:13.5px;font-weight:600;color:var(--text);padding:3px 0}
+  .ap-opt input{width:16px;height:16px;flex-shrink:0;cursor:pointer;margin-top:2px}
+  .ap-opt em{font-style:normal;font-weight:400;font-size:12px;color:var(--text3)}
+  .ap-note{font-size:11.5px;color:var(--text3);margin-top:2px}
+  #p-apply:has(#m-is-multi:checked) .ap-sec-time{display:none}
   .mdc-hint{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.5}
-  .mdc-row{display:flex;align-items:center;gap:5px;background:var(--bg2);border-radius:8px;padding:5px 8px;margin-bottom:3px;font-size:12.5px;flex-wrap:nowrap;white-space:nowrap}
-  .mdc-row b{min-width:62px}
+  .mdc-row{display:flex;align-items:center;gap:4px;background:var(--bg2);border-radius:7px;padding:3px 6px;margin-bottom:3px;font-size:11.5px;flex-wrap:nowrap;white-space:nowrap}
+  .mdc-row b{min-width:52px}
   .mdc-row .mw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
-  .mdc-row select{padding:3px 2px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;background:#fff}
+  .mdc-row select{padding:2px 1px;border:1px solid var(--border);border-radius:6px;font-size:11px;background:#fff}
   `;
   document.head.appendChild(st);
 })();
@@ -5847,6 +5882,104 @@ const mdcM = makeMultiCal('m', 'm-multi-cal', {
   disabled: d => d < tsToday() || isLastMinuteDate(d) || !!getBlockedInfo(d)
 });
 const mdcE = makeMultiCal('e', 'e-multi-cal', {});
+
+// ── 정기 예약: 달력에서 시작 날짜 → 종료 날짜 선택(눌러서 시작·종료를 차례로 고르거나, 시작에서 종료까지 끌기). 값은 기존 날짜 입력칸에 넣고 change 이벤트를 보내 기존 로직을 그대로 씀 ──
+function makeRangeCal(calId, startId, endId, wrapId, opts) {
+  let ym = null, drag = null;
+  const root = () => document.getElementById(calId);
+  const S = () => document.getElementById(startId), E = () => document.getElementById(endId);
+  const val = el => (el && el.value) || '';
+  const maxEnd = st => { if (!opts.maxSpan || !st) return null; const d = new Date(st + 'T00:00:00'); d.setDate(d.getDate() + opts.maxSpan); return toDateStr(d); };
+  const disabled = (d, anchor) => {
+    if (opts.disabled && opts.disabled(d)) return true;
+    const a = anchor !== undefined ? anchor : (val(S()) && !val(E()) ? val(S()) : '');
+    const mx = maxEnd(a);
+    return !!(mx && d > mx);
+  };
+  const cls = d => {
+    const st = val(S()), en = val(E());
+    let c = 'mdc-d';
+    if (d === tsToday()) c += ' today';
+    if (new Date(d + 'T00:00:00').getDay() === 0) c += ' sun';
+    if (st && d === st) c += ' rs rfirst' + (!en || en === st ? ' rlast' : '');
+    else if (en && d === en) c += ' rs rlast';
+    else if (st && en && d > st && d < en) c += ' rm';
+    if (disabled(d)) c += ' dis';
+    return c;
+  };
+  const setVals = (st, en) => {
+    S().value = st; E().value = en || '';
+    S().dispatchEvent(new Event('change', { bubbles: true }));
+    if (en || E().value === '') E().dispatchEvent(new Event('change', { bubbles: true }));
+    refresh();
+  };
+  const fmt = d => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth()+1}/${x.getDate()}(${DOWS_KR_MULTI[x.getDay()]})`; };
+  function hint() {
+    const st = val(S()), en = val(E());
+    return !st ? '시작 날짜를 눌러 주시기 바랍니다.' : !en ? `시작 ${fmt(st)} — 이어서 종료 날짜를 눌러 주시기 바랍니다.` : `${fmt(st)} ~ ${fmt(en)}`;
+  }
+  function visible() { const w = document.getElementById(wrapId); return !!w && w.style.display !== 'none'; }
+  function render() {
+    const el = root(); if (!el) return;
+    el.style.display = visible() ? '' : 'none';
+    if (!visible()) return;
+    if (!ym) { const f = val(S()); const b = f ? new Date(f + 'T00:00:00') : new Date(); ym = { y: b.getFullYear(), m: b.getMonth() }; }
+    const first = new Date(ym.y, ym.m, 1).getDay(), days = new Date(ym.y, ym.m + 1, 0).getDate();
+    let cells = DOWS_KR_MULTI.map((w, i) => `<div class="mdc-dow"${i === 0 ? ' style="color:#A32D2D"' : ''}>${w}</div>`).join('');
+    for (let i = 0; i < first; i++) cells += '<div class="mdc-d out"></div>';
+    for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cls(ds)}" data-d="${ds}">${d}</div>`; }
+    el.innerHTML = `<div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
+      <div class="mdc-grid">${cells}</div><div class="mdc-hint" data-hint>${hint()}</div>`;
+  }
+  function refresh() {
+    const el = root(); if (!el) return;
+    if (el.style.display === 'none' !== !visible() || !el.querySelector('.mdc-grid')) { render(); return; }
+    el.querySelectorAll('[data-d]').forEach(c => { c.className = cls(c.dataset.d); });
+    const h = el.querySelector('[data-hint]'); if (h) h.textContent = hint();
+  }
+  const cellAt = (x, y) => { const t = document.elementFromPoint(x, y); const c = t && t.closest && t.closest('#' + calId + ' [data-d]'); return c ? c.dataset.d : null; };
+  document.addEventListener('pointerdown', e => {
+    const el = root(); if (!el || !el.contains(e.target)) return;
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { ym.m += +nav.dataset.nav; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } render(); return; }
+    const c = e.target.closest('[data-d]'); if (!c) return;
+    const d = c.dataset.d;
+    e.preventDefault();
+    const st = val(S()), en = val(E());
+    // 시작만 정해진 상태에서 시작 이후 날짜를 누르면 종료 날짜로 확정 (끌기 시작도 겸함)
+    const finishing = st && !en && d >= st && d !== st;
+    if (!finishing && disabled(d, '')) return;
+    if (finishing) { if (disabled(d)) return; setVals(st, d); drag = null; return; }
+    drag = { anchor: d, moved: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const d = cellAt(e.clientX, e.clientY);
+    if (!d || d === drag.cur) return;
+    if (d === drag.anchor && !drag.moved) return;
+    drag.moved = true; drag.cur = d;
+    const a = drag.anchor < d ? drag.anchor : d, b = drag.anchor < d ? d : drag.anchor;
+    if (disabled(b, a) || (opts.disabled && opts.disabled(a))) return;
+    S().value = a; E().value = b; refresh();
+  });
+  const up = () => {
+    if (!drag) return;
+    const dr = drag; drag = null;
+    if (dr.moved && val(S()) && val(E())) setVals(val(S()), val(E()));
+    else if (!dr.moved) setVals(dr.anchor, ''); // 한 번 누름 = 시작 날짜 지정(종료는 비움)
+  };
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', () => { drag = null; refresh(); });
+  [S, E].forEach(f => { const el = f(); if (el) el.addEventListener('change', () => refresh()); });
+  const w = document.getElementById(wrapId);
+  if (w) new MutationObserver(() => { ym = null; render(); }).observe(w, { attributes: true, attributeFilter: ['style'] });
+  return { render, refresh, reset() { ym = null; } };
+}
+const rngM = makeRangeCal('m-range-cal', 'm-date', 'm-end-date', 'm-end-date-wrap', {
+  maxSpan: (typeof RECUR_MAX_SPAN_DAYS !== 'undefined' ? RECUR_MAX_SPAN_DAYS : 0),
+  disabled: d => d < tsToday() || isLastMinuteDate(d)
+});
+const rngE = makeRangeCal('e-range-cal', 'e-date', 'e-end-date', 'e-end-date-wrap', {});
 window.checkAvail = () => {
   const multiRoomMode = document.getElementById('m-multi-room')?.checked;
   const date  = document.getElementById('m-date').value;
