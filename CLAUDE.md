@@ -82,6 +82,10 @@ CDN ES Module 방식 (v11). `index.html` 첫 번째 `<script type="module">` 에
   roomsUsed: '대기실, 분장실',
   parking: '차량 3대',
   etcNote: '기타 특이사항',
+
+  // 샤론홀·아론홀만 사용하는 이용 구분 (선택, 관리자 입력)
+  usageType: '내부',        // '' | '내부'(무료) | '외부'(유료)
+  fee: 300000,              // 사용료(원), 외부 이용 시
 }
 ```
 
@@ -117,6 +121,12 @@ CDN ES Module 방식 (v11). `index.html` 첫 번째 `<script type="module">` 에
 - 지혜홀(숙박): `jihye-apply.html`에서 신청서 접수 → `venue_requests` 컬렉션에 저장 (venue.html 숙박 항목과 동일한 필드 구조: `dateIn`, `nights`, `rooms`, `eventDate`, `eventName`)
 - 두 공간 모두 `spaces` 컬렉션에 문서로 등록되어 있어야 예약 등록이 가능 — **공간 관리(관리자) 페이지에서 관리자가 직접 추가해야 함**
 - 예약 목록 페이지의 **"📥 CSV 가져오기"**로 구글 시트 붙여넣기 일괄 등록 가능 (`detectCols()`가 헤더 텍스트로 컬럼 자동 인식). 아이엠홀 세부사항(공연명/행사명, 리허설 시작·종료, 관객 수, 사용하는 실, 주차, 기타) 컬럼도 헤더에 해당 단어가 포함되면 자동 인식되어 함께 저장됨
+
+## 샤론홀·아론홀 이용 구분 (내부·무료 / 외부·유료)
+- `isUsageRoom(room)` — 공간명에 '샤론'·'아론'이 들어가면 대상. 관리자 수정 모달의 `e-usage-details`(구분·사용료), 상세 팝업 `usageDetailHtml()`
+- CSV 가져오기: 헤더에 '이용 구분'·'내부'·'외부'·'유료'·'무료' → `usageType`, '사용료'·'대관료'·'요금'·'금액' → `fee` 자동 인식 (`parseUsageType`, `parseFee`)
+- 가져오기 모달의 **"이용 구분만 반영"** 체크 시 `runUsageUpdate()`: 새 예약을 만들지 않고 `reservations`·`reportArchive`에서 같은 공간·날짜·시작 시간(없으면 시간 겹침 1건)을 찾아 `usageType`/`fee`만 업데이트, 못 찾은 행은 목록 표시
+- 리포트 `renderReportUsage()` — 선택 연도 월별 내부/외부/미지정 건수, 비율, 외부 사용료 합계
 
 ## 공개 페이지 개인정보 정책
 - 비로그인 상태의 공개 캘린더: 담당자/청지기 이름·연락처 숨김

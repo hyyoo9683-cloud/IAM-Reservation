@@ -1682,6 +1682,11 @@ textarea { resize: vertical; min-height: 60px; }
         <div class="card-title">연도별 이용 추이 (2022년~, 이전 통계 포함)</div>
         <div id="report-history"></div>
       </div>
+      <!-- 샤론홀·아론홀 내부/외부 이용 -->
+      <div class="card">
+        <div class="card-title">샤론홀·아론홀 이용 구분 (내부·무료 / 외부·유료)</div>
+        <div id="report-usage"></div>
+      </div>
       <!-- 공간 그룹별 현황 -->
       <div class="card"><div class="card-title">공간별 현황</div><div id="report-rooms"></div></div>
       <!-- 월별 단체 현황 (전체 월 선택 시) -->
@@ -1837,6 +1842,12 @@ textarea { resize: vertical; min-height: 60px; }
       <input type="checkbox" id="import-archive-only" onchange="onArchiveToggle()" style="margin-top:3px">
       <span><strong>📊 분석용으로만 가져오기</strong> — 예약 목록·캘린더에 넣지 않고 <strong>리포트 통계에만</strong> 반영합니다 (예: 2025년 과거 이력).<br>
       <span style="color:var(--text3)">상태 컬럼이 없거나 비어 있으면 '확정'으로 저장됩니다. '기관'·'세부기관' 컬럼이 있으면 기관별 통계에도 반영됩니다.</span></span>
+    </label>
+
+    <label id="import-usage-box" style="display:flex;gap:8px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;margin-bottom:12px;cursor:pointer;font-size:12px;line-height:1.6">
+      <input type="checkbox" id="import-usage-update" style="margin-top:3px">
+      <span><strong>🏷 이용 구분만 반영 (샤론홀·아론홀)</strong> — 새 예약을 만들지 않고, 이미 있는 예약(예약 목록·분석용 데이터)에 <strong>내부/외부·사용료만</strong> 채워 넣습니다.<br>
+      <span style="color:var(--text3)">공간·날짜·시작 시간으로 기존 예약을 찾습니다. 시트에 '이용 구분'(내부/외부, 무료/유료) 컬럼이 있어야 하고, '사용료' 컬럼은 선택입니다. 못 찾은 행은 목록으로 알려드립니다.</span></span>
     </label>
 
     <div id="import-paste-ui">
@@ -2034,6 +2045,15 @@ textarea { resize: vertical; min-height: 60px; }
       </div>
       <div class="fg"><div class="lbl">주차</div><input id="e-iam-parking" placeholder="예: 차량 3대"></div>
       <div class="fg"><div class="lbl">기타</div><textarea id="e-iam-etc"></textarea></div>
+    </div>
+    <div id="e-usage-details" style="display:none">
+      <div class="divider"></div>
+      <div style="font-size:12px;font-weight:700;color:var(--blue);margin-bottom:8px">🏷 이용 구분 (샤론홀·아론홀)</div>
+      <div class="fl">
+        <div class="fg"><div class="lbl">구분</div>
+          <select id="e-usage-type"><option value="">미지정</option><option value="내부">내부 이용 (무료)</option><option value="외부">외부 이용 (유료)</option></select></div>
+        <div class="fg"><div class="lbl">사용료 (원)</div><input type="number" id="e-usage-fee" min="0" step="1000" placeholder="외부 이용 시"></div>
+      </div>
     </div>
     <div id="e-admin-opts" style="display:none">
       <div class="divider"></div>
@@ -4648,6 +4668,9 @@ function detectCols(headers) {
     if (s.includes('사용하는 실') || s.includes('사용실') || (s.includes('사용') && s.includes('실') && !s.includes('사용자'))) m.roomsUsed = i;
     if (s.includes('주차'))                                m.parking         = i;
     if (s.includes('기타'))                                m.etcNote         = i;
+    // 샤론홀·아론홀 이용 구분 (내부=무료 / 외부=유료), 사용료
+    if ((s.includes('이용') && s.includes('구분')) || s.includes('내부') || s.includes('외부') || s.includes('유료') || s.includes('무료')) m.usageType = i;
+    if (s.includes('사용료') || s.includes('대관료') || s.includes('요금') || s.includes('금액')) m.fee = i;
   });
   return m;
 }
@@ -4768,6 +4791,8 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
     if (cols.roomsUsed       !== undefined) iamFields.roomsUsed      = r[cols.roomsUsed] || '';
     if (cols.parking         !== undefined) iamFields.parking        = r[cols.parking] || '';
     if (cols.etcNote         !== undefined) iamFields.etcNote        = r[cols.etcNote] || '';
+    if (cols.usageType       !== undefined) iamFields.usageType      = parseUsageType(r[cols.usageType]);
+    if (cols.fee             !== undefined) iamFields.fee            = parseFee(r[cols.fee]);
 
     // 필수값(공간·날짜·시작·종료) 인식 실패 → 관리자 검토 목록으로
     if (!room || !date || !start || !end) {
@@ -4819,6 +4844,10 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
   if (total > 10) html += `<div style="font-size:11px;color:var(--text3);margin-top:6px">... 외 ${total - 10}건</div>`;
   previewEl.innerHTML = html;
   if (cols.type !== undefined) html += `<div style="font-size:11px;color:var(--green);margin-top:6px">🏷 기관 컬럼 인식됨</div>`;
+  if (cols.usageType !== undefined) {
+    const uc = { 내부: 0, 외부: 0, '': 0 }; _importRows.forEach(r => uc[r.usageType || '']++);
+    html += `<div style="font-size:11px;color:var(--green);margin-top:6px">🏷 이용 구분 컬럼 인식됨 — 내부(무료) ${uc['내부']}건 · 외부(유료) ${uc['외부']}건${uc[''] ? ` · 인식 안 됨 ${uc['']}건` : ''}${cols.fee !== undefined ? ' · 사용료 컬럼 포함' : ''}</div>`;
+  }
   _importParsed = _importRows.slice();
   html += importReviewHtml(cols.type !== undefined);
   previewEl.innerHTML = html;
@@ -4948,6 +4977,7 @@ window.runImport = async () => {
   // 붙여넣기 모드: 검토 화면(실패 행 수정·이름 매핑) 반영
   if (document.getElementById('import-review')) _importRows = collectImportRows();
   if (!_importRows.length) { T('저장할 행이 없습니다', '#A32D2D'); return; }
+  if (document.getElementById('import-usage-update')?.checked) return runUsageUpdate();
   const cu = curUser;
   if (!cu) { T('로그인이 필요합니다', '#A32D2D'); return; }
   const btn = document.getElementById('import-submit-btn');
@@ -5003,6 +5033,8 @@ window.runImport = async () => {
         ...(r.roomsUsed       !== undefined ? { roomsUsed: r.roomsUsed } : {}),
         ...(r.parking         !== undefined ? { parking: r.parking } : {}),
         ...(r.etcNote         !== undefined ? { etcNote: r.etcNote } : {}),
+        ...(r.usageType       !== undefined ? { usageType: r.usageType } : {}),
+        ...(r.fee             !== undefined ? { fee: r.fee } : {}),
         history: [{ time: nowStr(), msg: (archiveOnly ? '[분석용] ' : '') + (r.recurGroup ? `${r._source || 'CSV 가져오기'} (정기 예약 ${r.recurType})` : (r._source || 'CSV 가져오기')) }],
         createdAt: serverTimestamp()
       })));
@@ -5031,6 +5063,57 @@ window.runImport = async () => {
     if (!_importAborted) { btn.disabled = false; }
   }
 };
+
+// ── 이용 구분만 반영: 기존 예약(reservations·reportArchive)에 usageType/fee 업데이트 ──
+async function runUsageUpdate() {
+  const cu = curUser; if (!cu) { T('로그인이 필요합니다', '#A32D2D'); return; }
+  const rows = _importRows.filter(r => r.usageType !== undefined || r.fee !== undefined);
+  if (!rows.length) { T("'이용 구분' 또는 '사용료' 컬럼을 찾지 못했습니다", '#A32D2D'); return; }
+  const hall = (room) => /샤론/.test(room || '') ? '샤론홀' : /아론/.test(room || '') ? '아론홀' : (room || '');
+  const toMin = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+  const pool = [
+    ...reservations.map(x => ({ ...x, _col: 'reservations' })),
+    ...reportArchive.map(x => ({ ...x, _col: 'reportArchive' })),
+  ].filter(x => isUsageRoom(x.room));
+  const plan = [], miss = [];
+  rows.forEach(r => {
+    const cand = pool.filter(x => x.date === r.date && hall(x.room) === hall(r.room) && x.status !== '취소');
+    // 1순위: 시작 시간 일치, 2순위: 시간이 겹치는 예약 1건
+    let hit = cand.filter(x => (x.start || '').slice(0, 5) === r.start);
+    if (!hit.length) hit = cand.filter(x => toMin(x.start) < toMin(r.end) && toMin(r.start) < toMin(x.end));
+    if (hit.length === 1) plan.push({ x: hit[0], r }); else miss.push({ r, n: hit.length });
+  });
+  if (!confirm(`기존 예약 ${plan.length}건에 이용 구분을 반영합니다.${miss.length ? `\n(못 찾았거나 후보가 여러 건인 행 ${miss.length}건은 건너뜁니다)` : ''}\n진행할까요?`)) return;
+  const prog = document.getElementById('import-progress');
+  let done = 0;
+  try {
+    for (let i = 0; i < plan.length; i += 10) {
+      await Promise.all(plan.slice(i, i + 10).map(({ x, r }) => {
+        const upd = {};
+        if (r.usageType !== undefined && r.usageType) upd.usageType = r.usageType;
+        if (r.fee !== undefined && r.fee) upd.fee = r.fee;
+        if (!Object.keys(upd).length) return null;
+        upd.history = [...(x.history || []), { time: nowStr(), msg: `이용 구분 반영: ${upd.usageType || ''}${upd.fee ? ` / 사용료 ${upd.fee.toLocaleString()}원` : ''}` }];
+        return updateDoc(doc(db, x._col, x.id), upd);
+      }));
+      done += Math.min(10, plan.length - i);
+      prog.textContent = `${done} / ${plan.length}건 반영 중...`;
+    }
+    prog.textContent = '';
+    T(`이용 구분 ${done}건 반영 완료`, '#3B6D11');
+    const previewEl = document.getElementById('import-preview');
+    previewEl.innerHTML = `<div style="font-size:12px;color:var(--green);font-weight:700;margin-bottom:6px">✅ ${done}건 반영 완료</div>` +
+      (miss.length ? `<div style="font-size:12px;color:var(--red);font-weight:700;margin:8px 0 4px">⚠️ 반영하지 못한 행 ${miss.length}건 (기존 예약을 못 찾았거나 후보가 여러 건)</div>
+        <div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table class="tbl" style="font-size:11px"><thead><tr><th>날짜</th><th>공간</th><th>시간</th><th>책임자</th><th>구분</th><th>사유</th></tr></thead><tbody>
+        ${miss.map(({ r, n }) => `<tr><td>${r.date}</td><td>${_escI(r.room)}</td><td>${r.start}–${r.end}</td><td>${_escI(r.managerName)}</td><td>${r.usageType || '-'}</td><td>${n ? `후보 ${n}건` : '예약 없음'}</td></tr>`).join('')}
+        </tbody></table></div>` : '');
+    document.getElementById('import-submit-btn').style.display = 'none';
+    _importRows = []; _importIssues = []; _importParsed = [];
+  } catch (e) {
+    prog.textContent = '';
+    T('반영 실패: ' + e.message, '#A32D2D');
+  }
+}
 
 // ── 직접 입력(표) 모드 ──────────────────────────────────────────────
 window.setImportMode = (mode) => {
@@ -5109,6 +5192,25 @@ window.runManualImport = () => {
   runImport();
 };
 
+// ── 이용 구분 (샤론홀·아론홀: 내부=무료 / 외부=유료) ─────────────────
+// 예약 문서 필드: usageType('' | '내부' | '외부'), fee(사용료, 원)
+const isUsageRoom = (room) => /샤론|아론/.test(room || '');
+function parseUsageType(v) {
+  const s = String(v || '').replace(/\s/g, '');
+  if (!s) return '';
+  if (/외부|유료|대관/.test(s)) return '외부';
+  if (/내부|무료/.test(s)) return '내부';
+  return '';
+}
+const parseFee = (v) => { const n = parseInt(String(v || '').replace(/[^0-9]/g, '')); return isNaN(n) ? 0 : n; };
+function usageDetailHtml(r) {
+  if (!isUsageRoom(r.room) || !curUser) return '';
+  const label = r.usageType === '외부' ? '외부 이용 (유료)' : r.usageType === '내부' ? '내부 이용 (무료)' : '미지정';
+  const color = r.usageType === '외부' ? 'var(--amber,#b26b00)' : r.usageType === '내부' ? 'var(--green)' : 'var(--text3)';
+  return `<div style="grid-column:1/3"><div style="font-size:10px;color:var(--text3)">이용 구분</div>
+    <div style="font-size:13px;margin-top:3px;color:${color};font-weight:700">${label}${r.fee ? ` · 사용료 ${Number(r.fee).toLocaleString()}원` : ''}</div></div>`;
+}
+
 // ── 상세 모달 ────────────────────────────────────────────────────
 // 아이엠홀(공연장) 전용 세부사항 표시 — 상세 팝업에서 공통 사용
 function iamDetailHtml(r) {
@@ -5167,6 +5269,7 @@ window.openDetail = (id) => {
       <div style="grid-column:1/3"><div style="font-size:10px;color:var(--text3)">사용 목적</div><div style="font-size:13px;margin-top:3px">${r.purpose}</div></div>
       ${reqTags.length ? `<div style="grid-column:1/3"><div style="font-size:10px;color:var(--text3)">추가 시설 요청</div><div class="space-amenity" style="margin-top:4px">${reqTags.map(t => `<span class="amenity-tag">${t}</span>`).join('')}</div></div>` : ''}
       ${r.room === '아이엠홀' ? iamDetailHtml(r) : ''}
+      ${usageDetailHtml(r)}
       ${r.memo ? `<div style="grid-column:1/3"><div style="font-size:10px;color:var(--text3)">추가 요청사항</div><div style="font-size:12px;margin-top:3px;padding:8px;background:var(--bg2);border-radius:7px">${r.memo}</div></div>` : ''}
       ${r.rejectReason ? `<div style="grid-column:1/3"><div style="font-size:10px;color:var(--red)">취소 사유</div><div style="font-size:12px;margin-top:3px;padding:8px;background:var(--red-lt);border-radius:7px;color:var(--red)">${r.rejectReason}</div></div>` : ''}
       ${isAdmin ? `<div style="grid-column:1/3">${dateContextHtml(r.date, r.id)}</div>` : ''}
@@ -5402,6 +5505,8 @@ window.selEditRoom = (name) => {
   const el = document.getElementById('erc-' + name); if (el) el.classList.add('sel');
   const iamDetails = document.getElementById('e-iam-details');
   if (iamDetails) iamDetails.style.display = (name === '아이엠홀') ? '' : 'none';
+  const usageDetails = document.getElementById('e-usage-details');
+  if (usageDetails) usageDetails.style.display = (isAdmin && isUsageRoom(name)) ? '' : 'none';
   checkEditAvail();
 };
 // 특정 날짜의 다른 예약 목록 (관리자가 등록/승인 전 그날 현황을 파악하기 위함)
@@ -5740,6 +5845,9 @@ window.openEditModal = (id) => {
     document.getElementById('e-iam-parking').value         = r.parking || '';
     document.getElementById('e-iam-etc').value             = r.etcNote || '';
     document.getElementById('e-iam-details').style.display = (r.room === '아이엠홀') ? '' : 'none';
+    document.getElementById('e-usage-type').value = r.usageType || '';
+    document.getElementById('e-usage-fee').value  = r.fee || '';
+    document.getElementById('e-usage-details').style.display = (isAdmin && isUsageRoom(r.room)) ? '' : 'none';
     editRoom = r.room;
     document.getElementById('e-room').value = r.room;
     setTimeout(() => { const rc = document.getElementById('erc-' + r.room); if (rc) rc.classList.add('sel'); checkEditAvail(); }, 40);
@@ -5747,9 +5855,11 @@ window.openEditModal = (id) => {
     document.getElementById('edit-modal-title').textContent = '예약 추가 (관리자)';
     document.getElementById('edit-submit-btn').textContent  = '추가';
     ['e-type', 'e-manager', 'e-steward-name', 'e-steward-tel', 'e-date', 'e-end-date', 'e-people', 'e-purpose', 'e-memo',
-     'e-iam-showname', 'e-iam-rehearsal-start', 'e-iam-rehearsal-end', 'e-iam-audience', 'e-iam-rooms-used', 'e-iam-parking', 'e-iam-etc']
+     'e-iam-showname', 'e-iam-rehearsal-start', 'e-iam-rehearsal-end', 'e-iam-audience', 'e-iam-rooms-used', 'e-iam-parking', 'e-iam-etc',
+     'e-usage-type', 'e-usage-fee']
       .forEach(fid => { const el = document.getElementById(fid); if (el) el.value = ''; });
     document.getElementById('e-iam-details').style.display = 'none';
+    document.getElementById('e-usage-details').style.display = 'none';
     document.getElementById('e-room').value = '';
     document.getElementById('e-is-recur').checked = false;
     document.getElementById('e-recur-wrap').style.display    = '';
@@ -5798,6 +5908,10 @@ window.submitEdit = async () => {
     data.roomsUsed       = document.getElementById('e-iam-rooms-used').value.trim();
     data.parking         = document.getElementById('e-iam-parking').value.trim();
     data.etcNote         = document.getElementById('e-iam-etc').value.trim();
+  }
+  if (isAdmin && isUsageRoom(room)) {
+    data.usageType = document.getElementById('e-usage-type').value;               // '' | '내부' | '외부'
+    data.fee       = parseInt(document.getElementById('e-usage-fee').value) || 0;  // 사용료(원)
   }
   const cu = curUser;
   if (!cu) { T('로그인이 필요합니다. 새로고침 후 다시 로그인해주세요.', '#A32D2D'); return; }
@@ -6880,6 +6994,41 @@ function renderReportHistory(allData, stf) {
 
 
 
+// 리포트: 샤론홀·아론홀 월별 내부/외부/미지정 건수 + 외부 사용료 합계 (선택 연도·상태 기준)
+function renderReportUsage(base, yr) {
+  const el = document.getElementById('report-usage'); if (!el) return;
+  const halls = ['샤론홀', '아론홀'];
+  const kinds = [['내부', '내부 (무료)', 'var(--green)'], ['외부', '외부 (유료)', 'var(--amber,#b26b00)'], ['', '미지정', 'var(--text3)']];
+  const cnt = {}, fee = {};
+  halls.forEach(h => { cnt[h] = {}; fee[h] = Array(12).fill(0); kinds.forEach(([k]) => cnt[h][k] = Array(12).fill(0)); });
+  base.forEach(r => {
+    const h = /샤론/.test(r.room || '') ? '샤론홀' : /아론/.test(r.room || '') ? '아론홀' : null; if (!h) return;
+    const m = parseInt((r.date || '').slice(5, 7)) - 1; if (!(m >= 0 && m < 12)) return;
+    const k = r.usageType === '내부' || r.usageType === '외부' ? r.usageType : '';
+    cnt[h][k][m]++;
+    if (r.fee) fee[h][m] += Number(r.fee) || 0;
+  });
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const anyTagged = halls.some(h => sum(cnt[h]['내부']) + sum(cnt[h]['외부']) > 0);
+  el.innerHTML = `
+    ${anyTagged ? '' : `<div style="font-size:12px;color:var(--text3);margin-bottom:8px">아직 이용 구분이 입력된 예약이 없습니다. 예약 수정 화면의 '이용 구분'에서 입력하거나, 예약 목록의 CSV 가져오기에서 <strong>'이용 구분만 반영'</strong>으로 파일을 올리면 채워집니다.</div>`}
+    <div style="overflow-x:auto"><table class="tbl" style="font-size:11px;min-width:640px">
+      <thead><tr><th>공간</th><th>구분</th>${Array.from({ length: 12 }, (_, i) => `<th style="text-align:center">${i + 1}월</th>`).join('')}<th style="text-align:center">합계</th><th style="text-align:center">비율</th></tr></thead>
+      <tbody>${halls.map(h => {
+        const tot = kinds.reduce((s, [k]) => s + sum(cnt[h][k]), 0);
+        return kinds.map(([k, label, color], ki) => `<tr${ki === 0 ? ' style="border-top:2px solid var(--border)"' : ''}>
+          ${ki === 0 ? `<td rowspan="${kinds.length + 1}" style="font-weight:700;vertical-align:top">${h}</td>` : ''}
+          <td style="color:${color};font-weight:600;white-space:nowrap">${label}</td>
+          ${cnt[h][k].map(n => `<td style="text-align:center;color:${n ? color : 'var(--text3)'}">${n || '–'}</td>`).join('')}
+          <td style="text-align:center;font-weight:700;color:${color}">${sum(cnt[h][k])}</td>
+          <td style="text-align:center;color:var(--text2)">${tot ? Math.round(sum(cnt[h][k]) / tot * 100) + '%' : '–'}</td></tr>`).join('') +
+          `<tr style="background:var(--bg2)"><td style="font-size:10px;color:var(--text2);white-space:nowrap">외부 사용료(원)</td>
+            ${fee[h].map(v => `<td style="text-align:center;font-size:10px;color:${v ? 'var(--text)' : 'var(--text3)'}">${v ? v.toLocaleString() : '–'}</td>`).join('')}
+            <td style="text-align:center;font-size:10px;font-weight:700">${sum(fee[h]).toLocaleString()}</td><td></td></tr>`;
+      }).join('')}</tbody></table></div>
+    <div style="font-size:11px;color:var(--text3);margin-top:6px">${yr || '전체'}년 · 상단 '확정 기준/전체 포함' 필터 적용. 이전 연도 통계 파일에는 이용 구분이 없어 포함되지 않습니다.</div>`;
+}
+
 function renderReport() {
   const yr  = document.getElementById('report-year')?.value  || '';
   const mo  = document.getElementById('report-month')?.value || '';
@@ -6959,6 +7108,9 @@ function renderReport() {
   renderReportYoY(allData, yr, stf);
   loadReportHistory();
   renderReportHistory(allData, stf);
+
+  // ── 샤론홀·아론홀 이용 구분 ─────────────────────────────────────
+  renderReportUsage(base, yr);
 
   // ── 월별 × 단체 트렌드 테이블 ──────────────────────────────────
   const trendCard = document.getElementById('report-trend-card');
