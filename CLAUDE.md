@@ -103,6 +103,7 @@ CDN ES Module 방식 (v11). `index.html` 첫 번째 `<script type="module">` 에
 | `eventChecklists` | 행사 체크리스트 (아론홀·샤론홀·아이엠홀 확정 예약은 `event-checklist.html` 접속 시 자동 생성, 문서 id `auto_<예약id>`, `reservationId`·`autoCreated` 필드로 구분) |
 | `reservationRevisions` | 예약 변경·삭제 이력(복구용, 2026-11-13). 서버(Cloud Function `recordReservationRevision`)가 `reservations` 수정·삭제 때마다 자동 기록 — 클라이언트는 관리자만 읽기, 쓰기 불가. 아래 "예약 변경·삭제 이력" 참고 |
 | `loginUsers` | 로그인 이력(예약 책임자 관리). 문서 id=이메일, `name`(실제 로그인 계정 이름)·`firstLoginAt`·`lastLoginAt`·`loginCount` 등 — `trackLoginUser()`가 로그인마다 기록, 예약 목록·상세의 신청자 이메일/실명 표시에도 사용됨(아래 참고) |
+| `reportArchive` | 리포트 분석 전용 과거 예약(예: 2025년). `reservations`와 같은 필드 구조. 예약 목록·캘린더·충돌 체크에는 쓰이지 않고 `renderReport()`에서만 `reservations`와 합산. CSV 가져오기 모달의 "📊 분석용으로만 가져오기" 체크 또는 리포트의 "과거 데이터 가져오기"로 등록 |
 
 ## 예약 데이터 구조 (`reservations`)
 ```

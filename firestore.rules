@@ -162,6 +162,10 @@ service cloud.firestore {
     match /expenseResolutions/{doc} {
       allow read, write: if isAdmin();
     }
+    // 리포트 분석 전용 과거 예약 데이터 (예약 목록에는 미표시) — 관리자만
+    match /reportArchive/{doc} {
+      allow read, write: if isAdmin();
+    }
     match /eventChecklists/{doc} {
       allow read, write: if isAdmin();
     }
