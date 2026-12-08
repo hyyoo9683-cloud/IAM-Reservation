@@ -265,7 +265,6 @@ function renderSheet() {
         ${info('부서 / 작성자', esc([v('dept'), v('req')].filter(Boolean).join(' / ')))}
         ${info('지출 사유', esc(v('purpose')).replace(/\n/g, '<br>'))}
       </table>
-      <table class="appr"><tr><td class="lb" rowspan="2">결재</td><th>담당</th><th>팀장</th><th>대표</th></tr><tr><td></td><td></td><td></td></tr></table>
     </div>
     <div class="bigamt"><span>지출 금액</span><span>${won(t)}</span></div>
     <table class="tbl">
