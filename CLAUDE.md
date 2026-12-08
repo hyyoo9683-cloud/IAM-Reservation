@@ -41,6 +41,7 @@ Cloud Functions 런타임은 Node.js 22(`functions/package.json`의 `engines.nod
 | `reservation-change.html` | 예약 변경·취소 신청 페이지 (누구나 제출 가능, `changeRequests` 컬렉션에 저장) — 공간은 5층 소그룹실(505~511호)·아론홀·샤론홀 중 select로만 선택 가능. 관리자 처리 화면은 `index.html`의 "예약 변경·취소 신청" 페이지(`renderChangeRequests()`) 참고 |
 | `venue-spaces.html` | 외부 대관 가능 공간 소개 페이지 (로그인 불필요, 공개) — `spaces` 컬렉션을 실시간으로 불러와 용도별(01 세미나실: 아론홀·샤론홀 / 02 소그룹실: 5층, 정원 기준 소형 10~16인·중형 20인 이상 소제목 분리 / 그 외는 "기타 공간")로 그룹핑해 사진·정원·비품 태그를 카드로 표시(카드에는 실별 설명 없음). 아이엠홀(별도 사이트 예정)·지혜홀(숙박 전용)·이름에 "로비"·"테라스"가 들어간 공간은 목록에서 제외. 카드는 900px 이상 화면에서 가로형(사진 왼쪽 42%, 이름·정원·비품 오른쪽)으로 한 줄에 2개, 그보다 좁으면 세로형. 각 섹션(세미나실/소그룹실/아이엠홀) 제목 아래에는 실별이 아니라 구분당 하나씩만 작성하는 소개 문구가 표시됨 — 관리자 "콘텐츠 편집 > 공간 안내" 탭에서 편집(Firestore `siteContent/venueSpaces`: `seminarDesc`/`groupRoomDesc`/`imhallDesc`). 공간 자체(사진·정원·비품)는 여전히 "공간 관리" 페이지에서 편집. 마지막 "아이엠홀" 섹션은 목록에는 없지만 "아이엠센터 소개 > 층별 안내 > B1/B2층"에 등록된 사진을 캐러셀로 가져와 보여줌. 모든 공간 사진(카드·캐러셀)은 클릭하면 라이트박스로 확대 |
 | `home/` | **센터 공개 홈페이지** (`/home/`) — 아래 "센터 홈페이지(home/)" 참고 |
+| `report-history.json` | 이전 연도(2022.4~2025.8) 월별·실별 이용 건수 통계 `[주중, 주말]` (예약현황_통계_IAM.xlsx에서 변환, 개인정보 없음). 리포트의 "연도별 이용 추이"·전년 대비 카드에서 `mergedMonthly()`가 같은 달·같은 공간 그룹은 통계 우선, 그 외는 예약·분석용 데이터로 합산. 6·7층 실(`LEGACY_SG_ROOMS`)은 소그룹실 그룹 |
 | `firestore.rules` | Firestore 보안 규칙 |
 | `functions/index.js`, `functions/lib/*.js` | Cloud Functions — 예약 승인 시 Resend로 이메일 발송 (아래 "예약 이메일 알림" 참고) |
 | `.github/workflows/deploy.yml` | 자동 배포 워크플로우 (hosting + firestore rules + functions) |
