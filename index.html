@@ -1560,7 +1560,7 @@ html.show-splash{overflow:hidden}
             <input type="checkbox" id="m-is-recur" onchange="toggleRecur();checkAvail();updateApplySummary()" style="display:none">
             <input type="checkbox" id="m-is-multi" onchange="toggleMulti()" style="display:none">
             <div id="m-recur-hint" style="font-size:11px;color:var(--text3);margin:10px 0 0;background:var(--bg2);border-radius:7px;padding:8px 10px">
-              📅 정기·비정기 예약은 첫 날짜부터 마지막 날짜까지 최대 4개월(20주)까지만 가능합니다.
+              📅 정기·비정기 예약은 최대 4개월(20주)까지 가능합니다.
             </div>
           </div>
 
@@ -1582,8 +1582,8 @@ html.show-splash{overflow:hidden}
                 <button type="button" class="mdc-btn" onclick="applyTimeToAll('m')">선택한 날짜 전체에 적용</button>
               </div>
               <div style="margin-top:10px;font-size:11px;color:var(--text2);background:var(--bg2);border-radius:7px;padding:8px 10px;line-height:1.6">
-                💡 예약 상황에 따라 다른 실로 배정되실 수 있습니다.<br>
-                희망하시는 날짜에 특정 실을 원하실 경우 요청 사항에 남겨 주시기 바랍니다.
+                💡 예약 상황에 따라 다른 실로 배정될 수 있습니다.<br>
+                원하는 실이 있으면 추가 요청사항에 적어 주시기 바랍니다.
               </div>
             </div>
             <div class="fl" id="m-date-row">
@@ -1635,7 +1635,7 @@ html.show-splash{overflow:hidden}
             </div>
             <input type="checkbox" id="m-multi-room" onchange="toggleApplyMultiRoom()" style="display:none">
             <div class="ap-sec" id="ap-room-chips-sec" style="margin-top:12px">
-              <div class="ap-sec-t">공간 선택 <span style="font-weight:400;letter-spacing:0;color:var(--text3)">— 위에서 고른 날짜·시간에 이미 예약된 공간은 흐리게 표시되어 선택할 수 없습니다</span></div>
+              <div class="ap-sec-t">공간 선택 <span style="font-weight:400;letter-spacing:0;color:var(--text3)">— 이미 예약된 공간은 흐리게 보입니다</span></div>
               <div id="apply-room-chips"></div>
               <input type="hidden" id="m-room">
             </div>
@@ -4539,7 +4539,7 @@ window.go = (page) => {
     }
   }
   if (page === 'public')        { pubWeekOffset = 0; renderPubCal(); }
-  if (page === 'apply')         { resetApply(); initTimeSelects('m-start', 'm-end'); buildRoomChips(); }
+  if (page === 'apply')         { resetApply(); initTimeSelects('m-start', 'm-end'); buildRoomChips(); ['m-date', 'm-end-date'].forEach(id => { const e = document.getElementById(id); if (e) e.min = tsToday(); }); }
   if (page === 'mylist') renderMyList();
   if (page === 'dashboard')      renderDashboard();
   if (page === 'list')           renderList();
@@ -5838,7 +5838,7 @@ function makeMultiCal(kind, calId, opts) {
     for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cellCls(ds)}" data-d="${ds}">${d}</div>`; }
     el.innerHTML = `<div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
       <div class="mdc-grid">${cells}</div>
-      <div class="mdc-hint">날짜를 누르면 선택·해제되고, 누른 채 끌면 기간이 한꺼번에 선택됩니다. 선택한 날짜의 시간은 옆 목록에서 날짜별로 바꿀 수 있습니다.</div>`;
+      <div class="mdc-hint">날짜를 누르면 선택, 끌면 기간 선택. 시간은 옆 목록에서 날짜별로 바꿉니다.</div>`;
   }
   function refresh() {
     const el = root(); if (!el) return;
@@ -6046,12 +6046,13 @@ window.setApRoomMode = v => {
   }
   syncApMode();
 };
-['toggleRecur', 'toggleMulti', 'toggleApplyMultiRoom', 'selApplyRoom', 'checkAvail', 'updateApplySummary'].forEach(n => {
+['toggleRecur', 'toggleMulti', 'toggleApplyMultiRoom', 'selApplyRoom'].forEach(n => {
   const f = window[n]; if (typeof f !== 'function') return;
   window[n] = function () { const r = f.apply(this, arguments); syncApMode(); return r; };
 });
 syncApMode();
 window.checkAvail = () => {
+  if (window.updateRoomDim) window.updateRoomDim();   // 날짜·시간이 바뀔 때마다 이미 예약된 공간을 흐리게
   const multiRoomMode = document.getElementById('m-multi-room')?.checked;
   const date  = document.getElementById('m-date').value;
   const start = document.getElementById('m-start').value;
@@ -6201,6 +6202,7 @@ window.checkAvail = () => {
   el.innerHTML = html;
 };
 window.updateApplySummary = () => {
+  if (window.updateRoomDim) window.updateRoomDim();
   const g = id => document.getElementById(id)?.value || '';
   const el = document.getElementById('apply-summary'); if (!el) return;
   const isRecur = document.getElementById('m-is-recur')?.checked;
@@ -6286,6 +6288,8 @@ window.submitApply = async () => {
   if (!type || !manager || !sName || !sTel || !rooms.length || (!isMulti && !date) || !people || !purpose) {
     T('필수 항목을 모두 입력해 주시기 바랍니다', '#A32D2D'); return;
   }
+  if (!isMultiRoom && !document.getElementById('m-room').value) { T('공간을 선택해 주시기 바랍니다 (정해지지 않았다면 “공실 희망”을 선택해 주십시오)', '#A32D2D'); return; }
+  if (!(parseInt(people) >= 1)) { T('예상 인원은 1명 이상으로 입력해 주시기 바랍니다', '#A32D2D'); return; }
   if (!isMulti && start >= end) { T('종료 시간이 시작보다 늦어야 합니다', '#A32D2D'); return; }
   if (isMulti && multiDates.length === 0) { T('날짜를 하나 이상 추가해 주시기 바랍니다', '#A32D2D'); return; }
   if (isMulti && multiDates.length > 0) {
@@ -6311,6 +6315,8 @@ window.submitApply = async () => {
 
   if (isRecur && items.length === 0) { T('제외 날짜를 확인해 주시기 바랍니다 (신청 가능한 날짜가 없습니다)', '#A32D2D'); return; }
 
+  if (items.some(it => it.date < tsToday())) { T('지난 날짜는 신청할 수 없습니다. 날짜를 다시 확인해 주시기 바랍니다', '#A32D2D'); return; }
+  if (items.some(it => !it.start || !it.end || it.start >= it.end)) { T('이용 시간을 확인해 주시기 바랍니다 (종료가 시작보다 늦어야 합니다)', '#A32D2D'); return; }
   const lastMinuteItems = items.filter(it => isLastMinuteDate(it.date));
   if (lastMinuteItems.length > 0) {
     showLastMinuteNotice();
@@ -6372,15 +6378,18 @@ window.submitApply = async () => {
       if (recurWeekdaysArr) baseData.recurWeekdays = recurWeekdaysArr;
     }
 
+    window.__applyMade = 0;   // 저장에 성공한 건수(중간에 실패했을 때 안내용 — 규칙의 접근 횟수 제한 때문에 일괄 쓰기는 쓰지 않음)
     for (const rm of rooms) {
       for (let i = 0; i < items.length; i++) {
-        await addDoc(collection(db, 'reservations'), {
+        const _data = {
           ...baseData,
           ...(recurGroup ? { recurGroup: groupFor(rm) } : {}),
           room: rm,
           date: items[i].date, start: items[i].start, end: items[i].end,
           history: [{ time: nowStr(), msg: isFlexRoom ? '공실 희망 신청 접수' : isMulti ? `비정기 예약 신청 (${i+1}/${items.length}건)` : isRecur ? `정기 예약 신청 (${i+1}/${items.length}회, ${recurLabel})` : isMultiRoom ? `복수 실 예약 신청 (${rm})` : '예약 신청 접수' }]
-        });
+        };
+        await addDoc(collection(db, 'reservations'), _data);
+        window.__applyMade++;
       }
     }
 
@@ -6402,7 +6411,9 @@ window.submitApply = async () => {
     }
   } catch(e) {
     console.error('submitApply error:', e);
-    T('신청 실패: ' + e.message, '#A32D2D');
+    const made = window.__applyMade || 0;
+    if (made > 0) T(`신청 중 오류가 발생했습니다. 이미 ${made}건은 접수되었으니 “내 예약”에서 확인하신 뒤 나머지를 다시 신청해 주시기 바랍니다. (${e.message})`, '#A32D2D');
+    else T('신청 실패: ' + e.message, '#A32D2D');
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '신청 제출'; }
   }
 };
@@ -12057,6 +12068,41 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
   #p-dashboard .dh-btn.sm{flex:none;padding:5px 12px}
   #p-dashboard .wk-grid{grid-template-columns:repeat(3,1fr)}
 }
+
+/* ── 예약 신청 글씨 키우기(2026-12-08): 작은 안내·라벨·칩을 모두 한 단계 이상 키움. 인라인 font-size는 속성 선택자로 덮어씀 ── */
+#p-apply{font-size:16px}
+#p-apply .ap-eb{font-size:13px}
+#p-apply .ap-steps button{font-size:14.5px}
+#p-apply .card-title{font-size:17px}
+#p-apply .lbl{font-size:15.5px}
+#p-apply .lbl .req{font-size:inherit}
+#p-apply label>span{font-size:15.5px !important}
+#p-apply [id^=cb-wrap-] label{font-size:15.5px !important}
+#p-apply .rc{font-size:15.5px;padding:9px 18px}
+#p-apply .rc-grp{font-size:14px;min-width:100px}
+#p-apply .avail-ok,#p-apply .avail-no{font-size:15px;padding:9px 14px;line-height:1.5}
+#p-apply .ap-sec-t{font-size:14px}
+#p-apply .ap-seg b{font-size:16.5px}
+#p-apply .ap-seg em{font-size:13.5px}
+#p-apply .ap-opt{font-size:15.5px}
+#p-apply .ap-note{font-size:13.5px}
+#p-apply .mdc-time{font-size:14.5px}
+#p-apply .mdc-time select{font-size:15px}
+#p-apply .mdc-btn{font-size:14px;padding:8px 13px}
+#p-apply .mdc-hd{font-size:17px}
+#p-apply .mdc-dow{font-size:13px}
+#p-apply .mdc-hint{font-size:13.5px}
+#p-apply .mdc-row{font-size:14px}
+#p-apply .mdc-row select{font-size:13.5px}
+#p-apply .mdc-row .mw{font-size:13px}
+#p-apply [style*="font-size:10px"],#p-apply [style*="font-size:11px"]{font-size:14px !important}
+#p-apply [style*="font-size:12px"]{font-size:15px !important}
+#p-apply [style*="font-size:13px"]{font-size:15.5px !important}
+#p-apply .ap-side .card-title{font-size:22px}
+#p-apply #apply-summary{font-size:15px !important;line-height:2}
+#p-apply #apply-summary span:last-child{font-size:15px !important}
+#p-apply input[type=checkbox]{width:18px !important;height:18px !important}
+#ap-cta .btn{font-size:16px}
 </style>
 <script id="redesign-nav">
 (function(){
@@ -12164,8 +12210,10 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
         if(!l||l.getAttribute('data-count')==='0'||!l.textContent.trim()){warn('날짜를 하나 이상 추가해 주시기 바랍니다');return 1;}
       } else {
         if(!val('m-date')){warn('날짜를 선택해 주시기 바랍니다');return 1;}
+        if(chk('m-is-recur')&&(!val('m-end-date')||val('m-end-date')<val('m-date'))){warn('정기 예약의 종료 날짜를 선택해 주시기 바랍니다');return 1;}
         if(val('m-start')>=val('m-end')){warn('종료 시간이 시작보다 늦어야 합니다');return 1;}
       }
+      if(!val('m-room')){warn('공간을 선택해 주시기 바랍니다 (정해지지 않았다면 “공실 희망”)');return 1;}
     }
     if(step>=2){
       if(!val('m-type')||!val('m-manager')||!val('m-steward-name')||!val('m-steward-tel')||!val('m-people')||!val('m-purpose')){warn('필수 항목(*)을 모두 입력해 주시기 바랍니다');return 2;}
