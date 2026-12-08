@@ -1677,6 +1677,11 @@ textarea { resize: vertical; min-height: 60px; }
         <div class="card-title">연도별 월간 추이 (전년 대비)</div>
         <div id="report-yoy"></div>
       </div>
+      <!-- 연도별 이용 추이 (이전 통계 포함) -->
+      <div class="card">
+        <div class="card-title">연도별 이용 추이 (2022년~, 이전 통계 포함)</div>
+        <div id="report-history"></div>
+      </div>
       <!-- 공간 그룹별 현황 -->
       <div class="card"><div class="card-title">공간별 현황</div><div id="report-rooms"></div></div>
       <!-- 월별 단체 현황 (전체 월 선택 시) -->
@@ -6735,12 +6740,8 @@ function renderReportYoY(allData, yr, stf) {
   if (!card || !el) return;
   const curY = parseInt(yr) || new Date().getFullYear();
   const prevY = curY - 1;
-  const src = stf ? allData.filter(r => r.status === stf) : allData;
-  const cnt = { [curY]: Array(12).fill(0), [prevY]: Array(12).fill(0) };
-  src.forEach(r => {
-    const y = parseInt((r.date || '').slice(0, 4)); const m = parseInt((r.date || '').slice(5, 7));
-    if (cnt[y] && m >= 1 && m <= 12) cnt[y][m - 1]++;
-  });
+  // 이전 연도 통계(report-history.json)가 있는 달·공간은 통계 값, 나머지는 예약·분석용 데이터로 집계
+  const cnt = { [curY]: mergedMonthly(curY, allData, stf, '').cnt, [prevY]: mergedMonthly(prevY, allData, stf, '').cnt };
   const sumC = cnt[curY].reduce((a, b) => a + b, 0), sumP = cnt[prevY].reduce((a, b) => a + b, 0);
   if (!sumC && !sumP) { card.style.display = 'none'; return; }
   card.style.display = '';
@@ -6784,7 +6785,94 @@ function renderReportYoY(allData, yr, stf) {
 }
 
 // 2025년 이전 공간 체계의 소그룹실 (6층·7층) — 현재 5층 소그룹실에 해당. 리포트 집계에서만 사용
-const LEGACY_SG_ROOMS = ['601호','602호','603호','604호','605호','606호','701호','702호','703호','704호'];
+const LEGACY_SG_ROOMS = ['601호','602호','603호','604호','605호','606호','701호','702호','703호','704호','705호'];
+
+// ── 이전 연도 월별 통계 (report-history.json, 실별 [주중, 주말] 건수) ──
+// 개별 예약 기록이 없는 기간(2022~2025 상반기)의 추이 비교용. 예약 데이터와 같은 달·같은 공간 그룹이 겹치면 통계 값을 우선 사용
+let reportHistory = null;
+let _reportHistoryLoading = false;
+function loadReportHistory() {
+  if (reportHistory || _reportHistoryLoading) return;
+  _reportHistoryLoading = true;
+  fetch('report-history.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { reportHistory = j?.data || {}; if (curPage === 'report') renderReport(); })
+    .catch(() => { reportHistory = {}; });
+}
+const REPORT_GROUPS = ['소그룹실', '샤론홀', '아론홀', '아이엠홀', '더가든', '지혜홀', '여호수아홀', '기타'];
+function roomGroupOf(room) {
+  if (/^5(0[5-9]|1[01])호$/.test(room) || LEGACY_SG_ROOMS.includes(room)) return '소그룹실';
+  return REPORT_GROUPS.includes(room) ? room : '기타';
+}
+// 연도별 월 건수: 통계(해당 월·그룹 값이 있으면) + 예약·분석용 데이터(그 외)
+// 반환: { cnt:[12], src:[12] }  src: 'stats' | 'data' | 'mixed' | ''
+function mergedMonthly(year, allData, stf, group) {
+  const y = String(year);
+  const cnt = Array(12).fill(0), src = Array(12).fill('');
+  const hist = (reportHistory && reportHistory[y]) || {};
+  const dataCnt = {}; // 'MM|그룹' → 건수
+  allData.forEach(r => {
+    if (!(r.date || '').startsWith(y)) return;
+    if (stf && r.status !== stf) return;
+    const g = roomGroupOf(r.room || '');
+    if (group && g !== group) return;
+    const k = r.date.slice(5, 7) + '|' + g; dataCnt[k] = (dataCnt[k] || 0) + 1;
+  });
+  for (let i = 0; i < 12; i++) {
+    const mm = String(i + 1).padStart(2, '0');
+    const hm = hist[mm] || {};
+    const histByGroup = {};
+    Object.entries(hm).forEach(([room, v]) => { const g = roomGroupOf(room); histByGroup[g] = (histByGroup[g] || 0) + (v[0] || 0) + (v[1] || 0); });
+    let usedS = false, usedD = false;
+    (group ? [group] : REPORT_GROUPS).forEach(g => {
+      if (histByGroup[g] !== undefined) { cnt[i] += histByGroup[g]; usedS = true; }
+      else if (dataCnt[mm + '|' + g]) { cnt[i] += dataCnt[mm + '|' + g]; usedD = true; }
+    });
+    src[i] = usedS && usedD ? 'mixed' : usedS ? 'stats' : usedD ? 'data' : '';
+  }
+  return { cnt, src };
+}
+
+// 리포트: 2022년~현재 연도별·월별 이용 추이 (통계 + 예약 데이터)
+let reportHistGroup = '';
+window.setReportHistGroup = (g) => { reportHistGroup = g; renderReport(); };
+function renderReportHistory(allData, stf) {
+  const el = document.getElementById('report-history'); if (!el) return;
+  if (!reportHistory) { el.innerHTML = '<div style="font-size:12px;color:var(--text3)">불러오는 중...</div>'; return; }
+  const nowY = new Date().getFullYear();
+  const years = new Set(Object.keys(reportHistory).map(Number));
+  allData.forEach(r => { const y = parseInt((r.date || '').slice(0, 4)); if (y > 2000 && y <= nowY) years.add(y); });
+  const ys = [...years].filter(y => y <= nowY).sort();
+  const rows = ys.map(y => ({ y, ...mergedMonthly(y, allData, stf, reportHistGroup) }));
+  const max = Math.max(1, ...rows.flatMap(r => r.cnt));
+  const cellBg = { stats: 'var(--bg2)', mixed: 'repeating-linear-gradient(135deg,var(--bg2) 0 4px,transparent 4px 8px)', data: '', '': '' };
+  el.innerHTML = `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      ${['', ...REPORT_GROUPS.filter(g => g !== '기타')].map(g => `<button class="btn btn-ghost${reportHistGroup === g ? ' active' : ''}" style="font-size:11px;padding:3px 10px${reportHistGroup === g ? ';background:var(--blue);color:#fff' : ''}" onclick="setReportHistGroup('${g}')">${g || '전체'}</button>`).join('')}
+    </div>
+    <div style="overflow-x:auto"><table class="tbl" style="font-size:11px;min-width:620px">
+      <thead><tr><th>연도</th>${Array.from({ length: 12 }, (_, i) => `<th style="text-align:center">${i + 1}월</th>`).join('')}<th style="text-align:center">합계</th><th style="text-align:center">전년 대비</th></tr></thead>
+      <tbody>${rows.map((r, ri) => {
+        const sum = r.cnt.reduce((a, b) => a + b, 0);
+        // 전년 대비: 두 해 모두 값이 있는 달끼리만 비교 (데이터가 일부만 있는 해의 왜곡 방지)
+        let cS = 0, pS = 0;
+        if (ri > 0) r.cnt.forEach((n, i) => { const pn = rows[ri - 1].cnt[i]; if (n && pn) { cS += n; pS += pn; } });
+        const pct = pS ? Math.round((cS - pS) / pS * 100) : null;
+        return `<tr><td style="font-weight:700">${r.y}년</td>${r.cnt.map((n, i) => {
+          const a = n ? (n / max) * 0.35 + 0.05 : 0;
+          return `<td title="${r.src[i] === 'stats' ? '이전 통계' : r.src[i] === 'data' ? '예약 데이터' : r.src[i] === 'mixed' ? '통계+예약 데이터' : ''}" style="text-align:center;background:${cellBg[r.src[i]] || ''};color:${n ? 'var(--text)' : 'var(--text3)'};${n ? `box-shadow:inset 0 -3px 0 rgba(37,99,196,${a})` : ''}">${n || '–'}</td>`;
+        }).join('')}<td style="text-align:center;font-weight:700;color:var(--blue)">${sum}</td>
+        <td style="text-align:center">${pct === null ? '–' : `<span style="color:${pct >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700">${pct >= 0 ? '▲' : '▼'}${Math.abs(pct)}%</span>`}</td></tr>`;
+      }).join('')}</tbody></table></div>
+    <div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.7">
+      <span style="display:inline-block;width:12px;height:10px;background:var(--bg2);border:1px solid var(--border2);vertical-align:middle"></span> 이전 통계 파일 기준 &nbsp;
+      <span style="display:inline-block;width:12px;height:10px;border:1px solid var(--border2);vertical-align:middle"></span> 예약·분석용 데이터 기준 &nbsp;
+      <span style="display:inline-block;width:12px;height:10px;background:${cellBg.mixed};border:1px solid var(--border2);vertical-align:middle"></span> 혼합<br>
+      전년 대비는 두 해 모두 값이 있는 달끼리만 비교합니다. 통계에는 상태 구분이 없어 '확정 기준' 필터와 관계없이 전체 건수입니다.
+    </div>`;
+}
+
+
 
 function renderReport() {
   const yr  = document.getElementById('report-year')?.value  || '';
@@ -6861,6 +6949,8 @@ function renderReport() {
 
   // ── 연도별 월간 추이 (선택 연도 vs 전년) ──────────────────────────
   renderReportYoY(allData, yr, stf);
+  loadReportHistory();
+  renderReportHistory(allData, stf);
 
   // ── 월별 × 단체 트렌드 테이블 ──────────────────────────────────
   const trendCard = document.getElementById('report-trend-card');
