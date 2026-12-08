@@ -5179,7 +5179,24 @@ window.renderRecurWeekdayList = () => {
 // 정기 예약(신청) 중 특정 회차 날짜만 제외하고 싶을 때 사용 — 신청 폼 전용 상태
 let recurExcludedDates = new Set();
 window.toggleRecurExcludeDate = (d, checked) => {
-  if (checked) recurExcludedDates.delete(d); else recurExcludedDates.add(d);
+  applyRecurExclude(d, !checked);
+};
+// 날짜 하나를 제외/복원. 종료 날짜를 제외하면 종료 날짜를 '남은 마지막 예약 날짜'로 자동으로 당김(제외한 날짜는 기간 밖이 됨)
+window.applyRecurExclude = (d, exclude) => {
+  if (exclude) recurExcludedDates.add(d); else recurExcludedDates.delete(d);
+  const endEl = document.getElementById('m-end-date');
+  const st = document.getElementById('m-date')?.value, en = endEl?.value;
+  if (exclude && st && en && d === en) {
+    const rc = document.getElementById('m-recur')?.value || 'weekly';
+    const left = generateAvailDates(st, en, rc, activeRecurWeekdays(rc)).filter(x => !recurExcludedDates.has(x));
+    if (left.length) {
+      const newEnd = left[left.length - 1];
+      recurExcludedDates.delete(d);
+      endEl.value = newEnd;
+      endEl.dispatchEvent(new Event('change', { bubbles: true }));   // 입력칸 onchange가 목록·요약·달력을 다시 그림
+      return;
+    }
+  }
   renderRecurExcludeList();
   updateApplySummary();
 };
@@ -6027,7 +6044,7 @@ const rngM = makeRangeCal('m-range-cal', 'm-date', 'm-end-date', 'm-end-date-wra
   disabled: d => d < tsToday() || isLastMinuteDate(d),
   pattern: (st, en) => { const rc = (document.getElementById('m-recur')?.value) || 'weekly'; return generateAvailDates(st, en, rc, activeRecurWeekdays(rc)); },
   excluded: d => recurExcludedDates.has(d),
-  toggleExclude: d => { if (recurExcludedDates.has(d)) recurExcludedDates.delete(d); else recurExcludedDates.add(d); renderRecurExcludeList(); updateApplySummary(); }
+  toggleExclude: d => { applyRecurExclude(d, !recurExcludedDates.has(d)); }
 });
 window.refreshRangeCal = () => rngM.refresh();
 const rngE = makeRangeCal('e-range-cal', 'e-date', 'e-end-date', 'e-end-date-wrap', {});
