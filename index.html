@@ -12134,7 +12134,10 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
 #p-apply .ap-side .card-title{font-size:22px}
 #p-apply #apply-summary{font-size:15px !important;line-height:2}
 #p-apply #apply-summary span:last-child{font-size:15px !important}
-#p-apply input[type=checkbox]{width:18px !important;height:18px !important}
+#p-apply [id^=cb-wrap-]{position:relative}
+#p-apply [id^=cb-wrap-] input[type=checkbox]{position:absolute;left:0;top:0;width:1px !important;height:1px !important;opacity:0;pointer-events:none}
+#p-apply label{position:relative}
+#p-apply #m-recur-exclude-list input[type=checkbox]{width:18px !important;height:18px !important}
 #ap-cta .btn{font-size:16px}
 </style>
 <script id="redesign-nav">
