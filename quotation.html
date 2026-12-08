@@ -316,7 +316,7 @@ onAuthStateChanged(auth, async user => {
   await loadHistory();
   // venue.html 등에서 "?id=견적서문서ID"로 들어온 경우, 그 견적서를 바로 불러와서 보여줌
   const openId = new URLSearchParams(location.search).get('id');
-  if (openId && history.some(h => h.id === openId)) editQuote(openId);
+  if (openId && history.some(h => h.id === openId)) editQuote(openId);  // 조스테이블 견적이면 editQuote가 jostable-quote.html로 보냄
 });
 
 function showLogin() {
@@ -986,6 +986,7 @@ function renderHistory(q = '') {
     return `<div class="hist-row">
       <div style="flex:1;min-width:0">
         <div style="display:flex;align-items:center;gap:7px;margin-bottom:4px">
+          ${h.venue === '조스테이블' ? '<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;background:#3a2a1e;color:#fff">☕ 조스테이블</span>' : ''}
           ${h.docType === 'invoice' ? '<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;background:var(--text);color:#fff">청구서</span>' : ''}
           <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;background:${catBg};color:${catColor};border:1px solid ${catColor}">${cat}</span>
           <span style="font-size:15px;font-weight:700;color:var(--text)">${h.client||'–'}</span>
@@ -1138,9 +1139,14 @@ function loadQuoteIntoForm(h) {
 }
 
 // 재발행 — 기존 내용을 불러와 새로운 견적서로 발행 (원본 이력은 그대로 남음)
+// 조스테이블 견적(jostable-quote.html에서 발행, venue:'조스테이블')은 그 페이지에서 불러옴
+const JT_VENUE = '조스테이블';
+function openJostable(id) { location.href = `jostable-quote.html?id=${encodeURIComponent(id)}`; }
+
 window.reissue = id => {
   const h = history.find(x => x.id === id);
   if (!h) return;
+  if (h.venue === JT_VENUE) { openJostable(id); return; }
   editingQuoteId = null;
   updateEditBanner();
   loadQuoteIntoForm(h);
@@ -1150,6 +1156,7 @@ window.reissue = id => {
 window.editQuote = id => {
   const h = history.find(x => x.id === id);
   if (!h) return;
+  if (h.venue === JT_VENUE) { openJostable(id); return; }
   editingQuoteId = id;
   updateEditBanner();
   loadQuoteIntoForm(h);
@@ -1240,6 +1247,10 @@ body{font-family:var(--font);background:var(--bg2);color:var(--text);min-height:
 
 #app-wrap{display:none;flex-direction:column;min-height:100vh;}
 
+.q-tabs{display:flex;gap:4px;background:#f0f0f2;border-radius:10px;padding:4px;margin-bottom:18px;}
+.q-tabs a{flex:1;text-align:center;padding:9px 0;border-radius:7px;font-size:14px;font-weight:600;color:#666;text-decoration:none;}
+.q-tabs a.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.q-tabs a:not(.on):hover{color:#111;}
 .topbar{background:#fff;border-bottom:1px solid var(--border2);height:56px;padding:0 24px;
   display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;
   box-shadow:0 1px 6px rgba(24,95,165,.07);}
@@ -1450,6 +1461,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
   <div class="layout">
     <!-- ── 입력 폼 ── -->
     <div class="form-panel">
+      <div class="q-tabs">
+        <a href="quotation.html" class="on">아이엠센터 견적</a>
+        <a href="jostable-quote.html">☕ 조스테이블 견적</a>
+      </div>
 
       <div class="sec-title" style="margin-top:0">문서 종류</div>
       <div class="fg" style="margin-bottom:16px">
