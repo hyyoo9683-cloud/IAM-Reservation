@@ -4828,7 +4828,8 @@ function importReviewHtml(hasTypeCol) {
   const parentOrgs = orgsList.filter(o => !o.parentId).map(o => o.name);
   const cntBy = (key) => { const m = {}; all.forEach(r => { const v = r[key]; if (v) m[v] = (m[v] || 0) + 1; }); return m; };
   const roomCnt = cntBy('room'), orgCnt = cntBy('type');
-  const unknownRooms = roomNames.length ? Object.keys(roomCnt).filter(n => !roomNames.includes(n)) : [];
+  // 2025년 6·7층 실은 리포트에서 소그룹실로 집계되므로 미등록 경고에서 제외
+  const unknownRooms = roomNames.length ? Object.keys(roomCnt).filter(n => !roomNames.includes(n) && !LEGACY_SG_ROOMS.includes(n)) : [];
   const unknownOrgs  = hasTypeCol ? Object.keys(orgCnt).filter(n => !parentOrgs.includes(n)) : [];
   const roomOpts = (sel) => roomNames.map(n => `<option value="${_escI(n)}"${n === sel ? ' selected' : ''}>${_escI(n)}</option>`).join('');
   const orgOpts  = (sel) => parentOrgs.map(n => `<option value="${_escI(n)}"${n === sel ? ' selected' : ''}>${_escI(n)}</option>`).join('');
@@ -6782,6 +6783,9 @@ function renderReportYoY(allData, yr, stf) {
       </tbody></table></div>`;
 }
 
+// 2025년 이전 공간 체계의 소그룹실 (6층·7층) — 현재 5층 소그룹실에 해당. 리포트 집계에서만 사용
+const LEGACY_SG_ROOMS = ['601호','602호','603호','604호','605호','606호','701호','702호','703호','704호'];
+
 function renderReport() {
   const yr  = document.getElementById('report-year')?.value  || '';
   const mo  = document.getElementById('report-month')?.value || '';
@@ -6792,7 +6796,8 @@ function renderReport() {
 
   // 공간 그룹 정의
   const ROOM_GROUPS = [
-    { id: 'sg', label: '5층 소그룹실', rooms: ['505호','506호','507호','508호','509호','510호','511호'], color: 'var(--blue)' },
+    // 2025년(이전 공간 체계)의 6층·7층 실은 현재의 소그룹실에 해당 → 같은 그룹으로 집계 (펼치면 실별로 구분 표시)
+    { id: 'sg', label: '소그룹실', rooms: ['505호','506호','507호','508호','509호','510호','511호', ...LEGACY_SG_ROOMS], color: 'var(--blue)' },
     { id: 'sharon', label: '샤론홀',   rooms: ['샤론홀'], color: 'var(--green)' },
     { id: 'aaron',  label: '아론홀',   rooms: ['아론홀'], color: '#7B4FD0' },
   ];
@@ -6931,7 +6936,7 @@ function renderReport() {
   }
 
   // ── 단체별 공간 이용 상세 ──────────────────────────────────────
-  const SG_ROOMS = ['505호','506호','507호','508호','509호','510호','511호'];
+  const SG_ROOMS = ['505호','506호','507호','508호','509호','510호','511호', ...LEGACY_SG_ROOMS];
 
   document.getElementById('report-org-detail').innerHTML = ORGS.map((org, oi) => {
     const orgData = data.filter(r => r.type === org);
@@ -6950,7 +6955,7 @@ function renderReport() {
     // 공간 집계 (5층 소그룹실 묶음)
     const byRoomGrouped = {};
     orgData.forEach(r => {
-      const key = SG_ROOMS.includes(r.room) ? '5층 소그룹실' : r.room;
+      const key = SG_ROOMS.includes(r.room) ? '소그룹실' : r.room;
       byRoomGrouped[key] = (byRoomGrouped[key] || 0) + 1;
     });
     const roomsSorted = Object.entries(byRoomGrouped).sort((a,b) => b[1]-a[1]);
