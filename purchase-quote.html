@@ -99,7 +99,7 @@ button,input,select,textarea{font-family:inherit;font-size:inherit}
 
 <div id="app">
   <div class="top">
-    <div><h1>물품 구매 견적서</h1><div class="sub">비품·소모품·행사 물품 등 구매 지출용 견적서를 양식에 맞춰 작성하고 출력합니다.</div></div>
+    <div><h1>물품 구매 견적서</h1><div class="sub">비품·소모품·행사 물품 등 구매 지출 내용을 내부 보고용 견적서 양식으로 작성하고 출력합니다. (구매처 정보는 입력하지 않습니다.)</div></div>
     <a href="portal.html">← 인트라넷</a>
   </div>
   <div class="layout">
@@ -123,17 +123,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit}
       </div>
       <div class="f"><label>구매 목적·사유</label><textarea id="f-purpose" rows="2"></textarea></div>
 
-      <div class="sec">견적 업체 (구매처)</div>
-      <div class="f"><label>상호 *</label><input id="f-vendor"></div>
-      <div class="f2">
-        <div class="f"><label>대표자</label><input id="f-rep"></div>
-        <div class="f"><label>사업자등록번호</label><input id="f-bizno" inputmode="numeric" placeholder="000-00-00000"></div>
-      </div>
-      <div class="f2">
-        <div class="f"><label>연락처</label><input id="f-tel" inputmode="tel"></div>
-        <div class="f"><label>견적 유효기간</label><input id="f-valid" placeholder="예: 견적일로부터 7일"></div>
-      </div>
-
       <div class="sec">품목</div>
       <div class="items" id="items"></div>
       <div class="acts" style="margin-top:8px"><button class="btn ghost sm" onclick="addRow()">+ 품목 추가</button></div>
@@ -152,7 +141,6 @@ button,input,select,textarea{font-family:inherit;font-size:inherit}
         <div class="f"><label>납기</label><input id="f-due" placeholder="예: 발주 후 3일 이내"></div>
         <div class="f"><label>결제 방법</label><input id="f-pay" placeholder="예: 계좌이체, 카드"></div>
       </div>
-      <div class="f"><label>지급 계좌 (은행·계좌번호·예금주)</label><input id="f-acct"></div>
       <div class="f"><label>비고</label><textarea id="f-memo" rows="3"></textarea></div>
 
       <div class="acts">
@@ -191,7 +179,7 @@ const $ = id => document.getElementById(id);
 const won = n => '₩' + Math.round(n || 0).toLocaleString();
 const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-const FIELDS = ['date','cat','title','dept','req','purpose','vendor','rep','bizno','tel','valid','vat','ship','disc','due','pay','acct','memo'];
+const FIELDS = ['date','cat','title','dept','req','purpose','vat','ship','disc','due','pay','memo'];
 let rows = [], editId = null, curUser = null, list = [];
 
 async function isAdminAccount(email) {
@@ -281,7 +269,7 @@ function renderSheet(c) {
   else foot += tail('부가세', '면세·해당 없음');
   foot += tail('합 계', c.total.toLocaleString(), 'tot');
   const info = (th, td) => `<tr><th>${th}</th><td>${td}</td></tr>`;
-  const cond = [v('due') && `납기: ${v('due')}`, v('pay') && `결제 방법: ${v('pay')}`, v('acct') && `지급 계좌: ${v('acct')}`, v('valid') && `견적 유효기간: ${v('valid')}`].filter(Boolean).join('\n');
+  const cond = [v('due') && `납기: ${v('due')}`, v('pay') && `결제 방법: ${v('pay')}`].filter(Boolean).join('\n');
   $('sheet').innerHTML = `
     <h1>견 적 서</h1>
     <div class="head">
@@ -294,11 +282,6 @@ function renderSheet(c) {
       </table>
       <table class="appr"><tr><td class="lb" rowspan="2">결재</td><th>담당</th><th>팀장</th><th>대표</th></tr><tr><td></td><td></td><td></td></tr></table>
     </div>
-    <table class="info">
-      <tr><th>견적 업체</th><td colspan="3"><b>${esc(v('vendor'))}</b></td></tr>
-      <tr><th>대표자</th><td>${esc(v('rep'))}</td><th>사업자번호</th><td>${esc(v('bizno'))}</td></tr>
-      <tr><th>연락처</th><td colspan="3">${esc(v('tel'))}</td></tr>
-    </table>
     <div class="bigamt"><span>합계 금액 (${c.mode === 'sep' ? '부가세 포함' : c.mode === 'inc' ? '부가세 포함' : '면세'})</span><span>${won(c.total)}</span></div>
     <table class="tbl">
       <thead><tr><th style="width:36px">No</th><th>품명</th><th style="width:15%">규격·단위</th><th style="width:48px">수량</th><th style="width:15%">단가</th><th style="width:16%">금액</th><th style="width:15%">비고</th></tr></thead>
@@ -327,7 +310,7 @@ function fill(d) {
 window.newQuote = () => { editId = null; fill({ date: today(), vat: 'sep', rows: [blankRow(), blankRow(), blankRow()] }); window.scrollTo(0, 0); };
 window.saveQuote = async () => {
   const d = collect();
-  if (!d.title || !d.vendor) { alert('건명과 견적 업체 상호를 입력해 주시기 바랍니다.'); return; }
+  if (!d.title) { alert('건명을 입력해 주시기 바랍니다.'); return; }
   if (!d.rows.some(r => r.name)) { alert('품목을 한 줄 이상 입력해 주시기 바랍니다.'); return; }
   d.rows = d.rows.filter(r => r.name || r.price);
   try {
@@ -343,7 +326,7 @@ async function loadList() {
     list.sort((a, b) => ((b.date || '') + (b.createdAt?.seconds || 0)).localeCompare((a.date || '') + (a.createdAt?.seconds || 0)));
   } catch (e) { $('hist').innerHTML = `<div class="empty">불러오지 못했습니다. (${esc(e.code || e.message)})</div>`; return; }
   $('hist').innerHTML = list.length ? list.map(q => `
-    <div class="hrow"><div class="m"><b>${esc(q.title)}${q.id === editId ? ' (작성 중)' : ''}</b><span>${esc(q.date)} · ${esc(q.vendor)} · ${won(q.total)}</span></div>
+    <div class="hrow"><div class="m"><b>${esc(q.title)}${q.id === editId ? ' (작성 중)' : ''}</b><span>${esc(q.date)} · ${esc([q.cat, q.req].filter(Boolean).join(' · '))} · ${won(q.total)}</span></div>
       <div class="b"><button class="btn ghost sm" onclick="openQuote('${esc(q.id)}')">불러오기</button>
       <button class="btn ghost sm" onclick="copyQuote('${esc(q.id)}')">복제</button>
       <button class="btn red sm" onclick="delQuote('${esc(q.id)}')">삭제</button></div></div>`).join('')
