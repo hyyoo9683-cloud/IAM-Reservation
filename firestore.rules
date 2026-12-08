@@ -67,6 +67,10 @@ service cloud.firestore {
     match /loginUsers/{email} {
       allow read, write: if request.auth != null;
     }
+    // 리포트 분석 전용 과거 예약 데이터 (예약 목록에는 미표시): 로그인한 사용자만
+    match /reportArchive/{doc} {
+      allow read, write: if request.auth != null;
+    }
     // 행사 체크리스트 (인트라넷 전용): 로그인한 구성원만 조회·작성
     match /eventChecklists/{doc} {
       allow read, write: if request.auth != null;

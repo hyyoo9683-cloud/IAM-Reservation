@@ -53,6 +53,7 @@ CDN ES Module 방식 (v11). `index.html` 첫 번째 `<script type="module">` 에
 | `venue_requests` | 대관 신청 |
 | `checkouts` | 퇴실 체크 기록 |
 | `allowedUsers` | 외부 허용 사용자 |
+| `reportArchive` | 리포트 분석 전용 과거 예약(예: 2025년). `reservations`와 같은 필드 구조. 예약 목록·캘린더·충돌 체크에는 쓰이지 않고 `renderReport()`에서만 `reservations`와 합산. CSV 가져오기 모달의 "📊 분석용으로만 가져오기" 체크 또는 리포트의 "과거 데이터 가져오기"로 등록 |
 
 ## 예약 데이터 구조 (`reservations`)
 ```

@@ -1663,6 +1663,20 @@ textarea { resize: vertical; min-height: 60px; }
         </select>
         <button class="btn btn-primary" onclick="renderReport()" style="padding:6px 16px;font-size:13px">검색</button>
       </div>
+      <!-- 분석용 과거 데이터 (예약 목록에는 없고 리포트에만 합산) -->
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+          <div class="card-title" style="margin:0">📊 분석용 과거 데이터</div>
+          <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="openArchiveImport()">📥 과거 데이터 가져오기</button>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px">예약 목록·캘린더·충돌 체크에는 나타나지 않고, 이 리포트의 통계에만 합산됩니다.</div>
+        <div id="report-archive-info"></div>
+      </div>
+      <!-- 연도별 월간 추이 -->
+      <div class="card" id="report-yoy-card">
+        <div class="card-title">연도별 월간 추이 (전년 대비)</div>
+        <div id="report-yoy"></div>
+      </div>
       <!-- 공간 그룹별 현황 -->
       <div class="card"><div class="card-title">공간별 현황</div><div id="report-rooms"></div></div>
       <!-- 월별 단체 현황 (전체 월 선택 시) -->
@@ -1813,6 +1827,12 @@ textarea { resize: vertical; min-height: 60px; }
       <button class="btn btn-ghost mi-mode-btn active" id="im-mode-paste" onclick="setImportMode('paste')" style="flex:1;justify-content:center">📋 시트 복사·붙여넣기</button>
       <button class="btn btn-ghost mi-mode-btn" id="im-mode-manual" onclick="setImportMode('manual')" style="flex:1;justify-content:center">✏️ 직접 입력 (표)</button>
     </div>
+
+    <label id="import-archive-box" style="display:flex;gap:8px;align-items:flex-start;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;margin-bottom:12px;cursor:pointer;font-size:12px;line-height:1.6">
+      <input type="checkbox" id="import-archive-only" onchange="onArchiveToggle()" style="margin-top:3px">
+      <span><strong>📊 분석용으로만 가져오기</strong> — 예약 목록·캘린더에 넣지 않고 <strong>리포트 통계에만</strong> 반영합니다 (예: 2025년 과거 이력).<br>
+      <span style="color:var(--text3)">상태 컬럼이 없거나 비어 있으면 '확정'으로 저장됩니다. '기관'·'세부기관' 컬럼이 있으면 기관별 통계에도 반영됩니다.</span></span>
+    </label>
 
     <div id="import-paste-ui">
       <div style="font-size:12px;color:var(--text2);line-height:1.8;margin-bottom:12px">
@@ -2203,6 +2223,7 @@ const {
 // ── 전역 상태 ──────────────────────────────────────────────────
 let curUser = null, isAdmin = false;
 let reservations = [], spaces = [];
+let reportArchive = []; // 분석 전용 과거 예약 (reportArchive 컬렉션 — 예약 목록·캘린더·충돌체크에는 쓰이지 않고 리포트에만 합산)
 window.spaces = spaces;
 let changeRequests = [];
 let eventChecklists = [];
@@ -2640,6 +2661,13 @@ async function loadData() {
     reservations = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     refresh();
   });
+
+  // 분석 전용 과거 데이터 (리포트에만 사용)
+  onSnapshot(collection(db, 'reportArchive'), snap => {
+    reportArchive = snap.docs.map(d => ({ id: d.id, ...d.data(), _archive: true }));
+    buildReportYearSelect();
+    if (curPage === 'report') renderReport();
+  }, () => {});
 
   onSnapshot(collection(db, 'changeRequests'), snap => {
     changeRequests = snap.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -3201,7 +3229,12 @@ function populateRoomFilter() {
 function buildReportYearSelect() {
   const sel = document.getElementById('report-year'); if (!sel) return;
   const yr = new Date().getFullYear();
-  sel.innerHTML = [yr - 1, yr, yr + 1].map(y => `<option value="${y}"${y === yr ? ' selected' : ''}>${y}년</option>`).join('');
+  const prev = sel.value;
+  // 기본(작년·올해·내년) + 실제 데이터(예약 + 분석용 과거 데이터)에 있는 연도
+  const years = new Set([yr - 1, yr, yr + 1]);
+  [...reservations, ...reportArchive].forEach(r => { const y = parseInt((r.date || '').slice(0, 4)); if (y > 2000 && y < 2100) years.add(y); });
+  const cur = prev || String(yr);
+  sel.innerHTML = [...years].sort((a, b) => a - b).map(y => `<option value="${y}"${String(y) === cur ? ' selected' : ''}>${y}년</option>`).join('');
 }
 
 // ── 모바일 사이드바 드로어 ─────────────────────────────────────────
@@ -4597,6 +4630,8 @@ function detectCols(headers) {
     if (s.includes('목적'))                                m.purpose   = i;
     if (s.includes('인원'))                                m.people    = i;
     if (s.includes('승인') || s.includes('취소') || s.includes('상태')) m.status = i;
+    if (s.includes('세부') && (s.includes('기관') || s.includes('부서') || s.includes('단체'))) m.subOrg = i;
+    else if ((s.includes('기관') || s.includes('단체') || s === '부서') && m.type === undefined) m.type = i;
     // 아이엠홀(공연장) 전용 세부사항 컬럼
     if (s.includes('공연') || s.includes('행사명'))         m.showName        = i;
     if (s.includes('리허설') && s.includes('시작'))         m.rehearsalStart  = i;
@@ -4699,7 +4734,13 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
     const start   = parseKorTime(startRaw) || parseKorTime(dateRaw);
     const end     = parseKorTime(endRaw);
     if (!room || !date || !start || !end) continue;
-    const status  = parseStatus(cols.status  !== undefined ? r[cols.status]  : '');
+    const statusRaw = cols.status !== undefined ? (r[cols.status] || '').trim() : '';
+    const status  = parseStatus(statusRaw);
+    // 기관 분류: 등록된 상위 기관명과 일치하면 그 이름으로 맞춤
+    const typeRaw = cols.type   !== undefined ? (r[cols.type]   || '').trim() : '';
+    const subOrg  = cols.subOrg !== undefined ? (r[cols.subOrg] || '').trim() : '';
+    const orgHit  = typeRaw && orgsList.find(o => !o.parentId && o.name.replace(/\s/g,'') === typeRaw.replace(/\s/g,''));
+    const type    = orgHit ? orgHit.name : typeRaw;
     const manager = cols.manager   !== undefined ? (r[cols.manager]   || '') : '';
     const steward = cols.steward   !== undefined ? (r[cols.steward]   || '') : manager;
     const tel     = cols.stewardTel!== undefined ? (r[cols.stewardTel]|| '') : '';
@@ -4725,10 +4766,10 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
     if (recurType && recurEndDate && recurEndDate >= date) {
       const recurCode = recurType.includes('격') ? 'biweekly' : recurType.includes('달') ? 'monthly' : 'weekly';
       const allDates = generateAvailDates(date, recurEndDate, recurCode);
-      allDates.forEach(d => _importRows.push({ room, date: d, start, end, status, managerName: manager,
+      allDates.forEach(d => _importRows.push({ room, date: d, start, end, status, statusRaw, type, subOrg, managerName: manager,
         stewardName: steward, stewardTel: tel, purpose, people, email, recurType, ...iamFields }));
     } else {
-      _importRows.push({ room, date, start, end, status, managerName: manager,
+      _importRows.push({ room, date, start, end, status, statusRaw, type, subOrg, managerName: manager,
         stewardName: steward, stewardTel: tel, purpose, people, email, recurType: recurType || null, ...iamFields });
     }
   }
@@ -4760,7 +4801,13 @@ async function _runPreviewFromText(text, headerIsFirst = false) {
   html += `</tbody></table></div>`;
   if (total > 10) html += `<div style="font-size:11px;color:var(--text3);margin-top:6px">... 외 ${total - 10}건</div>`;
   previewEl.innerHTML = html;
-  btn.style.display = ''; btn.textContent = `가져오기 (${total}건)`;
+  if (cols.type !== undefined) {
+    const unknown = [...new Set(_importRows.map(r => r.type).filter(t => t && !orgsList.some(o => !o.parentId && o.name === t)))];
+    html += `<div style="font-size:11px;color:${unknown.length ? 'var(--amber)' : 'var(--green)'};margin-top:6px">🏷 기관 컬럼 인식됨${unknown.length ? ` — 기관 관리에 없는 이름 ${unknown.length}개(리포트 기관별 표에는 집계되지 않음): ${unknown.slice(0, 8).join(', ')}${unknown.length > 8 ? ' …' : ''}` : ''}</div>`;
+    previewEl.innerHTML = html;
+  }
+  btn.style.display = '';
+  btn.textContent = `${document.getElementById('import-archive-only')?.checked ? '📊 분석용으로 ' : ''}가져오기 (${total}건)`;
 }
 
 window.previewImportText = async () => {
@@ -4832,8 +4879,14 @@ window.runImport = async () => {
       rows.forEach(r => { r.recurGroup = group; r.recurTotal = rows.length; });
     });
 
+    const archiveOnly = !!document.getElementById('import-archive-only')?.checked;
+    if (archiveOnly && !confirm(`${_importRows.length}건을 '분석용 과거 데이터'로 저장합니다.\n예약 목록·캘린더에는 표시되지 않고 리포트에만 반영됩니다. 진행할까요?`)) {
+      btn.disabled = false; abortBtn.style.display = 'none'; return;
+    }
+    const targetCol = archiveOnly ? 'reportArchive' : 'reservations';
+
     let done = 0;
-    const BATCH = 5;
+    const BATCH = archiveOnly ? 20 : 5;
     for (let i = 0; i < _importRows.length; i += BATCH) {
       if (_importAborted) {
         prog.textContent = '';
@@ -4841,9 +4894,12 @@ window.runImport = async () => {
         break;
       }
       const chunk = _importRows.slice(i, i + BATCH);
-      await Promise.all(chunk.map(r => addDoc(collection(db, 'reservations'), {
+      await Promise.all(chunk.map(r => addDoc(collection(db, targetCol), {
         room: r.room, date: r.date, start: r.start, end: r.end,
-        status: r.status, managerName: r.managerName,
+        // 분석용: 상태 미기재 시 '확정'으로 간주 (과거 이력은 실제 사용된 건으로 보는 것이 일반적)
+        status: (archiveOnly && r.statusRaw === '') ? '확정' : r.status, managerName: r.managerName,
+        ...(r.subOrg ? { subOrg: r.subOrg } : {}),
+        ...(archiveOnly ? { archivedBy: cu.email || '', importSource: r._source || 'CSV 가져오기' } : {}),
         stewardName: r.stewardName, stewardTel: r.stewardTel,
         purpose: r.purpose, people: r.people,
         type: r.type || '', memo: '', userEmail: r.email,
@@ -4855,7 +4911,7 @@ window.runImport = async () => {
         ...(r.roomsUsed       !== undefined ? { roomsUsed: r.roomsUsed } : {}),
         ...(r.parking         !== undefined ? { parking: r.parking } : {}),
         ...(r.etcNote         !== undefined ? { etcNote: r.etcNote } : {}),
-        history: [{ time: nowStr(), msg: r.recurGroup ? `${r._source || 'CSV 가져오기'} (정기 예약 ${r.recurType})` : (r._source || 'CSV 가져오기') }],
+        history: [{ time: nowStr(), msg: (archiveOnly ? '[분석용] ' : '') + (r.recurGroup ? `${r._source || 'CSV 가져오기'} (정기 예약 ${r.recurType})` : (r._source || 'CSV 가져오기')) }],
         createdAt: serverTimestamp()
       })));
       done += chunk.length;
@@ -4864,7 +4920,8 @@ window.runImport = async () => {
     }
     if (!_importAborted) {
       prog.textContent = '';
-      T(`${done}건 가져오기 완료!`, '#3B6D11');
+      T(archiveOnly ? `분석용 데이터 ${done}건 저장 완료 — 리포트에 반영됩니다` : `${done}건 가져오기 완료!`, '#3B6D11');
+      const cbA = document.getElementById('import-archive-only'); if (cbA) { cbA.checked = false; onArchiveToggle(); }
       closeModal('modal-import');
       _importRows = [];
       document.getElementById('import-header').value = '';
@@ -6541,6 +6598,104 @@ window.toggleReportOrg = (orgName) => {
   renderReport();
 };
 
+// 리포트: 분석 전용 과거 데이터 현황 (연도별 건수 + 삭제)
+function renderReportArchiveInfo() {
+  const el = document.getElementById('report-archive-info'); if (!el) return;
+  const byYear = {};
+  reportArchive.forEach(r => { const y = (r.date || '').slice(0, 4) || '?'; byYear[y] = (byYear[y] || 0) + 1; });
+  const ys = Object.keys(byYear).sort();
+  el.innerHTML = ys.length
+    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        ${ys.map(y => `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:3px 10px;font-size:12px">
+          <strong>${y}년</strong> ${byYear[y]}건
+          <button onclick="deleteReportArchiveYear('${y}')" title="${y}년 분석용 데이터 삭제" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:12px;padding:0">✕</button>
+        </span>`).join('')}
+      </div>`
+    : `<div style="font-size:12px;color:var(--text3)">등록된 분석용 과거 데이터가 없습니다.</div>`;
+}
+
+window.openArchiveImport = () => {
+  const cb = document.getElementById('import-archive-only');
+  if (cb) { cb.checked = true; onArchiveToggle(); }
+  setImportMode('paste');
+  openModal('modal-import');
+};
+
+window.onArchiveToggle = () => {
+  const on = document.getElementById('import-archive-only')?.checked;
+  const box = document.getElementById('import-archive-box');
+  if (box) box.style.background = on ? 'var(--blue-lt, #e8eef9)' : 'var(--bg2)';
+  const btn = document.getElementById('import-submit-btn');
+  if (btn && _importRows.length) btn.textContent = `${on ? '📊 분석용으로 ' : ''}가져오기 (${_importRows.length}건)`;
+};
+
+window.deleteReportArchiveYear = async (y) => {
+  const targets = reportArchive.filter(r => (r.date || '').slice(0, 4) === y);
+  if (!targets.length) return;
+  if (!confirm(`분석용 과거 데이터 중 ${y}년 ${targets.length}건을 삭제할까요?\n(예약 목록의 실제 예약에는 영향이 없습니다)`)) return;
+  try {
+    for (let i = 0; i < targets.length; i += 10) {
+      await Promise.all(targets.slice(i, i + 10).map(r => deleteDoc(doc(db, 'reportArchive', r.id))));
+    }
+    T(`${y}년 분석용 데이터 ${targets.length}건 삭제됨`, '#3B6D11');
+  } catch (e) { T('삭제 실패: ' + e.message, '#A32D2D'); }
+};
+
+// 리포트: 선택 연도와 전년도의 월별 예약 건수 비교
+function renderReportYoY(allData, yr, stf) {
+  const card = document.getElementById('report-yoy-card');
+  const el = document.getElementById('report-yoy');
+  if (!card || !el) return;
+  const curY = parseInt(yr) || new Date().getFullYear();
+  const prevY = curY - 1;
+  const src = stf ? allData.filter(r => r.status === stf) : allData;
+  const cnt = { [curY]: Array(12).fill(0), [prevY]: Array(12).fill(0) };
+  src.forEach(r => {
+    const y = parseInt((r.date || '').slice(0, 4)); const m = parseInt((r.date || '').slice(5, 7));
+    if (cnt[y] && m >= 1 && m <= 12) cnt[y][m - 1]++;
+  });
+  const sumC = cnt[curY].reduce((a, b) => a + b, 0), sumP = cnt[prevY].reduce((a, b) => a + b, 0);
+  if (!sumC && !sumP) { card.style.display = 'none'; return; }
+  card.style.display = '';
+
+  // 올해는 지난 달까지만 비교(진행 중인 연도의 미래 월 제외)한 누적 증감
+  const now = new Date();
+  const lastM = curY === now.getFullYear() ? now.getMonth() + 1 : 12; // 이번 달 포함
+  const ytdC = cnt[curY].slice(0, lastM).reduce((a, b) => a + b, 0);
+  const ytdP = cnt[prevY].slice(0, lastM).reduce((a, b) => a + b, 0);
+  const pct = (c, p) => p ? Math.round((c - p) / p * 100) : null;
+  const fmtPct = (v) => v === null ? '<span style="color:var(--text3)">–</span>'
+    : `<span style="color:${v >= 0 ? 'var(--green)' : 'var(--red)'};font-weight:700">${v >= 0 ? '▲' : '▼'}${Math.abs(v)}%</span>`;
+
+  const max = Math.max(1, ...cnt[curY], ...cnt[prevY]);
+  const H = 120;
+  const bars = cnt[curY].map((c, i) => {
+    const p = cnt[prevY][i];
+    return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;min-width:28px">
+      <div style="display:flex;align-items:flex-end;gap:2px;height:${H}px">
+        <div title="${prevY}년 ${i + 1}월: ${p}건" style="width:10px;height:${Math.round(p / max * H)}px;background:var(--text3);opacity:.45;border-radius:2px 2px 0 0"></div>
+        <div title="${curY}년 ${i + 1}월: ${c}건" style="width:10px;height:${Math.round(c / max * H)}px;background:var(--blue);border-radius:2px 2px 0 0"></div>
+      </div>
+      <div style="font-size:10px;color:var(--text3);margin-top:3px">${i + 1}월</div>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;margin-bottom:10px;align-items:center">
+      <span><span style="display:inline-block;width:10px;height:10px;background:var(--text3);opacity:.45;border-radius:2px"></span> ${prevY}년 <strong>${sumP}</strong>건</span>
+      <span><span style="display:inline-block;width:10px;height:10px;background:var(--blue);border-radius:2px"></span> ${curY}년 <strong>${sumC}</strong>건</span>
+      <span style="color:var(--text2)">${lastM < 12 ? `1~${lastM}월 누적` : '연간'} 비교: ${ytdP} → ${ytdC} ${fmtPct(pct(ytdC, ytdP))}</span>
+    </div>
+    <div style="display:flex;gap:2px;overflow-x:auto;padding-bottom:4px">${bars}</div>
+    <div style="overflow-x:auto;margin-top:10px"><table class="tbl" style="font-size:11px;min-width:580px">
+      <thead><tr><th>연도</th>${cnt[curY].map((_, i) => `<th style="text-align:center">${i + 1}월</th>`).join('')}<th style="text-align:center">합계</th></tr></thead>
+      <tbody>
+        <tr><td>${prevY}년</td>${cnt[prevY].map(n => `<td style="text-align:center;color:${n ? 'var(--text2)' : 'var(--text3)'}">${n || '–'}</td>`).join('')}<td style="text-align:center;font-weight:700">${sumP}</td></tr>
+        <tr><td style="font-weight:700">${curY}년</td>${cnt[curY].map(n => `<td style="text-align:center;font-weight:700;color:${n ? 'var(--blue)' : 'var(--text3)'}">${n || '–'}</td>`).join('')}<td style="text-align:center;font-weight:700;color:var(--blue)">${sumC}</td></tr>
+        <tr style="background:var(--bg2)"><td>증감</td>${cnt[curY].map((c, i) => `<td style="text-align:center">${(i < lastM) ? fmtPct(pct(c, cnt[prevY][i])) : '<span style="color:var(--text3)">–</span>'}</td>`).join('')}<td style="text-align:center">${fmtPct(pct(sumC, sumP))}</td></tr>
+      </tbody></table></div>`;
+}
+
 function renderReport() {
   const yr  = document.getElementById('report-year')?.value  || '';
   const mo  = document.getElementById('report-month')?.value || '';
@@ -6556,7 +6711,9 @@ function renderReport() {
     { id: 'aaron',  label: '아론홀',   rooms: ['아론홀'], color: '#7B4FD0' },
   ];
 
-  let base = reservations;
+  // 예약 목록(reservations) + 분석 전용 과거 데이터(reportArchive)를 합산
+  const allData = reservations.concat(reportArchive);
+  let base = allData;
   if (yr)  base = base.filter(r => r.date?.startsWith(yr));
   if (stf) base = base.filter(r => r.status === stf);
   let data = mo ? base.filter(r => r.date?.slice(5,7) === mo) : base;
@@ -6607,6 +6764,12 @@ function renderReport() {
       ${subRows}
     </div>`;
   }).join('');
+
+  // ── 분석용 데이터 현황 ───────────────────────────────────────────
+  renderReportArchiveInfo();
+
+  // ── 연도별 월간 추이 (선택 연도 vs 전년) ──────────────────────────
+  renderReportYoY(allData, yr, stf);
 
   // ── 월별 × 단체 트렌드 테이블 ──────────────────────────────────
   const trendCard = document.getElementById('report-trend-card');
