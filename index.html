@@ -1630,7 +1630,7 @@ html.show-splash{overflow:hidden}
             <div class="card-title">공간 <span class="req">*</span></div>
             <div class="ap-seg" id="ap-room-seg">
               <label><input type="radio" name="ap-room-mode" value="single" checked onchange="setApRoomMode('single')"><b>한 곳 선택</b><em>원하는 공간을 직접 고름</em></label>
-              <label id="ap-room-multi-lbl"><input type="radio" name="ap-room-mode" value="multi" onchange="setApRoomMode('multi')"><b>여러 실 선택</b><em>5층 소그룹실을 함께 (1회 예약만)</em></label>
+              <label id="ap-room-multi-lbl"><input type="radio" name="ap-room-mode" value="multi" onchange="setApRoomMode('multi')"><b>여러 실 선택</b><em>5층 소그룹실을 같은 일정으로 함께</em></label>
               <label><input type="radio" name="ap-room-mode" value="flex" onchange="setApRoomMode('flex')"><b>공실 희망</b><em>관리자가 빈 공간을 배정</em></label>
             </div>
             <input type="checkbox" id="m-multi-room" onchange="toggleApplyMultiRoom()" style="display:none">
@@ -5637,7 +5637,6 @@ window.toggleRecur = () => {
   const on = document.getElementById('m-is-recur').checked;
   if (on) {
     document.getElementById('m-is-multi').checked = false; toggleMulti(false);
-    if (document.getElementById('m-multi-room').checked) { document.getElementById('m-multi-room').checked = false; toggleApplyMultiRoom(false); }  // 여러 실 선택 중일 때만 초기화(이미 고른 한 곳은 유지)
   }
   document.getElementById('m-date-row').style.display      = '';
   document.getElementById('m-end-date-wrap').style.display = on ? '' : 'none';
@@ -5653,7 +5652,6 @@ window.toggleMulti = (forceOff) => {
   const on = forceOff === false ? false : document.getElementById('m-is-multi').checked;
   if (on) {
     document.getElementById('m-is-recur').checked = false;
-    if (document.getElementById('m-multi-room').checked) { document.getElementById('m-multi-room').checked = false; toggleApplyMultiRoom(false); }  // 여러 실 선택 중일 때만 초기화(이미 고른 한 곳은 유지)
     document.getElementById('m-end-date-wrap').style.display = 'none';
     document.getElementById('m-recur-wrap').style.display    = 'none';
     document.getElementById('m-date-lbl').innerHTML = '날짜 <span class="req">*</span>';
@@ -5680,8 +5678,6 @@ window.toggleApplyMultiRoom = (forceOff) => {
   document.getElementById('m-room').value = '';
   document.querySelectorAll('[id^=arc-]').forEach(c => c.classList.remove('sel'));
   if (on) {
-    document.getElementById('m-is-recur').checked = false; toggleRecur();
-    document.getElementById('m-is-multi').checked = false; toggleMulti(false);
     ['m-need-tv', 'm-need-mic', 'm-need-pantry', 'm-need-terrace'].forEach(id => {
       const cb = document.getElementById(id); if (cb) cb.disabled = false;
     });
@@ -5988,24 +5984,24 @@ const rngE = makeRangeCal('e-range-cal', 'e-date', 'e-end-date', 'e-end-date-wra
 
 // ── 신청 폼 1단계: 예약 방식(1회·정기·비정기)과 공간 선택 방식(한 곳·여러 실·공실 희망)을 라디오로 고름. 상태는 기존 체크박스·applyRoom이 그대로 갖고, 여기서는 보기만 맞춤 ──
 const apEl = id => document.getElementById(id);
+// 지금 입력된 날짜·시간을 [{date,start,end}]로 (정기는 제외 날짜 반영, 비정기는 고른 날짜별 시간)
+window.currentApplyItems = () => {
+  const g = id => (apEl(id)?.value || '');
+  if (apEl('m-is-multi')?.checked) return multiDates.map(d => ({ date: d.date, start: d.start, end: d.end }));
+  const date = g('m-date'), start = g('m-start'), end = g('m-end');
+  if (!(date && start && end && start < end)) return [];
+  let dates = [date];
+  if (apEl('m-is-recur')?.checked) {
+    const ed = g('m-end-date'), rc = g('m-recur') || 'weekly';
+    if (!ed || ed < date) return [];
+    dates = generateAvailDates(date, ed, rc, activeRecurWeekdays(rc)).filter(d => !recurExcludedDates.has(d));
+  }
+  return dates.map(d => ({ date: d, start, end }));
+};
 window.updateRoomDim = () => {
   const chips = document.querySelectorAll('#apply-room-chips [id^=arc-]');
   if (!chips.length) return;
-  const g = id => (apEl(id)?.value || '');
-  let items = [];
-  if (apEl('m-is-multi')?.checked) items = multiDates.map(d => ({ date: d.date, start: d.start, end: d.end }));
-  else {
-    const date = g('m-date'), start = g('m-start'), end = g('m-end');
-    if (date && start && end && start < end) {
-      let dates = [date];
-      if (apEl('m-is-recur')?.checked) {
-        const ed = g('m-end-date'), rc = g('m-recur') || 'weekly';
-        if (!ed || ed < date) dates = [];
-        else dates = generateAvailDates(date, ed, rc, activeRecurWeekdays(rc)).filter(d => !recurExcludedDates.has(d));
-      }
-      items = dates.map(d => ({ date: d, start, end }));
-    }
-  }
+  const items = currentApplyItems();
   const multiRoom = !!apEl('m-multi-room')?.checked;
   chips.forEach(c => {
     const name = c.id.slice(4);
@@ -6026,7 +6022,6 @@ window.syncApMode = () => {
   document.querySelectorAll('input[name="ap-mode"]').forEach(r => { r.checked = r.value === mode; });
   document.querySelectorAll('input[name="ap-room-mode"]').forEach(r => {
     r.checked = r.value === rm;
-    if (r.value === 'multi') r.disabled = mode !== 'once';
   });
   const sec = apEl('ap-room-chips-sec'); if (sec) sec.style.display = rm === 'flex' ? 'none' : '';
   updateRoomDim();
@@ -6063,20 +6058,24 @@ window.checkAvail = () => {
   const end   = document.getElementById('m-end').value;
   const el    = document.getElementById('m-avail');
   if (multiRoomMode) {
-    if (!date) { el.innerHTML = ''; return; }
-    if (isLastMinuteDate(date)) {
+    const items = currentApplyItems();
+    if (!items.length) { el.innerHTML = ''; return; }
+    if (items.some(it => isLastMinuteDate(it.date))) {
       el.innerHTML = `<div class="avail-no">당일 예약은 신청이 어렵습니다. (문의 070-7018-1439 / 카카오톡 채널 '아이엠센터')</div>`;
       return;
     }
-    if (!applyMultiRooms.length || !start || !end) { el.innerHTML = ''; return; }
-    const bd = getBlockedInfo(date);
-    if (bd) { el.innerHTML = `<div class="avail-no">🚫 ${date}은(는) 예약이 불가능한 날짜입니다 (${esc(bd.reason)})</div>`; return; }
-    const conflictRooms = applyMultiRooms.filter(r => !noConflict(r, date, start, end));
-    if (!conflictRooms.length) {
-      el.innerHTML = `<div class="avail-ok">✓ 선택한 ${applyMultiRooms.length}개 실 모두 사용 가능합니다</div>`;
-    } else {
-      el.innerHTML = `<div class="avail-no">🚫 다음 실은 해당 시간에 이미 예약이 있습니다: ${conflictRooms.join(', ')}</div>`;
+    if (!applyMultiRooms.length) { el.innerHTML = ''; return; }
+    const blockedDates = items.filter(it => isBlockedDate(it.date));
+    if (items.length === 1 && blockedDates.length) {
+      el.innerHTML = `<div class="avail-no">🚫 ${items[0].date}은(는) 예약이 불가능한 날짜입니다 (${esc(getBlockedInfo(items[0].date)?.reason || '차단')})</div>`; return;
     }
+    const usable = items.filter(it => !isBlockedDate(it.date));
+    const rows = applyMultiRooms.map(r => {
+      const bad = usable.filter(it => !noConflict(r, it.date, it.start, it.end));
+      return bad.length ? `<div class="avail-no" style="margin-bottom:4px">✗ ${esc(r)}: ${usable.length > 1 ? `총 ${usable.length}회 중 ${bad.length}회 겹침 (${bad.map(it => it.date).join(', ')})` : '해당 시간 이미 예약이 있습니다'}</div>`
+        : `<div class="avail-ok" style="margin-bottom:4px">✓ ${esc(r)}: ${usable.length > 1 ? `전체 ${usable.length}회` : '해당 시간'} 사용 가능</div>`;
+    });
+    el.innerHTML = rows.join('') + (blockedDates.length ? `<div style="font-size:11px;color:var(--text2)">공휴일·차단일 ${blockedDates.length}건은 신청 시 자동으로 제외됩니다.</div>` : '');
     return;
   }
   const room  = applyRoom;
@@ -6346,7 +6345,10 @@ window.submitApply = async () => {
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '신청 중...'; }
 
   try {
-    const recurGroup = isRecur ? `recur_${Date.now()}` : isMulti && items.length > 1 ? `multi_${Date.now()}` : null;
+    const groupTs = Date.now();
+    // 묶음(recurGroup)은 공간마다 따로 만듦 — 한 묶음에는 날짜마다 예약이 한 건씩만 들어가야 목록·취소·일정 변경이 맞게 동작함
+    const groupFor = rm => (isRecur || (isMulti && items.length > 1)) ? `${isRecur ? 'recur' : 'multi'}_${groupTs}${rooms.length > 1 ? '_' + rm : ''}` : null;
+    const recurGroup = groupFor(rooms[0]);
     const recurWeekdaysArr = isRecur ? activeRecurWeekdays(recur) : undefined;
     const recurLabel = recurWeekdaysArr
       ? `매 주(${recurWeekdaysArr.slice().sort().map(d => DOWS_KR_MULTI[d]).join('·')})`
@@ -6374,6 +6376,7 @@ window.submitApply = async () => {
       for (let i = 0; i < items.length; i++) {
         await addDoc(collection(db, 'reservations'), {
           ...baseData,
+          ...(recurGroup ? { recurGroup: groupFor(rm) } : {}),
           room: rm,
           date: items[i].date, start: items[i].start, end: items[i].end,
           history: [{ time: nowStr(), msg: isFlexRoom ? '공실 희망 신청 접수' : isMulti ? `비정기 예약 신청 (${i+1}/${items.length}건)` : isRecur ? `정기 예약 신청 (${i+1}/${items.length}회, ${recurLabel})` : isMultiRoom ? `복수 실 예약 신청 (${rm})` : '예약 신청 접수' }]
