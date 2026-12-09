@@ -26,6 +26,9 @@ service cloud.firestore {
         || (signedIn() && exists(/databases/$(database)/documents/allowedUsers/$(myEmail())));
     }
     function sameEmail(a) { return a is string && a.lower() == myEmail().lower(); }
+    // 5층 탕비실·로비는 관리자만 다루는 공간 — 일반 사용자는 이 공간으로 신청하거나 바꿀 수 없음
+    // (화면에서도 막지만, 오래된 화면·직접 호출을 서버에서도 막는다. 이름에 '탕비'·'로비'가 들어가면 모두)
+    function adminOnlyRoom(r) { return r is string && r.matches('.*(탕비|로비).*'); }
 
     // ───────── 예약 ─────────
     match /reservations/{doc} {
@@ -45,7 +48,8 @@ service cloud.firestore {
       // 사용자: 본인 이메일로, '대기' 상태로만 신청
       allow create: if isMember()
         && sameEmail(request.resource.data.get('userEmail', ''))
-        && request.resource.data.get('status', '대기') == '대기';
+        && request.resource.data.get('status', '대기') == '대기'
+        && !adminOnlyRoom(request.resource.data.get('room', ''));
 
       // 사용자: 본인 예약만 수정 — 신청자 변경 불가.
       //  · '대기' 상태: 내용 수정 가능 (상태는 그대로 두거나 '취소'만)
@@ -53,6 +57,8 @@ service cloud.firestore {
       allow update: if isMember()
         && sameEmail(resource.data.get('userEmail', ''))
         && request.resource.data.get('userEmail', '') == resource.data.get('userEmail', '')
+        && (!adminOnlyRoom(request.resource.data.get('room', ''))
+            || request.resource.data.get('room', '') == resource.data.get('room', ''))
         && (
           (resource.data.get('status', '') == '대기'
             && (request.resource.data.get('status', '') == '대기'

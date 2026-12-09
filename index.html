@@ -4405,7 +4405,7 @@ const ROOM_CHIP_LABEL = {
 const SELF_SERVICE_EXCLUDED_ROOMS = ['아이엠홀', '지혜홀'];
 // 이름에 "로비"·"탕비실"이 들어간 공간(1층 로비, B1 로비, 5층 탕비실 등)은 정확한 이름 표기와 상관없이 항상 제외 —
 // 관리자 "+ 예약 추가" 모달·공간 관리에서만 다룸
-const isSelfServiceExcluded = (name) => SELF_SERVICE_EXCLUDED_ROOMS.includes(name) || /로비|탕비실/.test(name || '');
+const isSelfServiceExcluded = (name) => SELF_SERVICE_EXCLUDED_ROOMS.includes(name) || /로비|탕비/.test(name || '');
 // 아래쪽 별도 <script>(모듈 아님)에서도 써야 해서 window에도 노출 (module 스크립트는 스코프가 분리됨)
 window.isSelfServiceExcluded = isSelfServiceExcluded;
 const publicSpaces = () => spaces.filter(s => !window.isSelfServiceExcluded(s.name));
@@ -4440,7 +4440,11 @@ function buildRoomChips() {
   // 편집 모달: 층별 그룹 유지
   function editChipsHtml() {
     const floors = {};
-    spaceSort(spaces).forEach(s => { if (!floors[s.floor]) floors[s.floor] = []; floors[s.floor].push(s); });
+    // 관리자가 아니면(= 본인 '대기' 예약을 수정하는 일반 사용자) 신청 제외 공간은 고를 수 없음 —
+    // 이미 그 공간으로 잡힌 예약이면 현재 공간만 그대로 보여줌
+    const curEditRoom = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
+    spaceSort(spaces).filter(s => isAdmin || !isSelfServiceExcluded(s.name) || s.name === curEditRoom)
+      .forEach(s => { if (!floors[s.floor]) floors[s.floor] = []; floors[s.floor].push(s); });
     let html = '';
     Object.entries(floors).forEach(([fl, sps]) => {
       html += labelTag(fl);
@@ -6358,6 +6362,7 @@ window.submitApply = async () => {
   }
   if (!isMultiRoom && !document.getElementById('m-room').value) { T('공간을 선택해 주시기 바랍니다 (정해지지 않았다면 “공실 희망”을 선택해 주십시오)', '#A32D2D'); return; }
   if (!(parseInt(people) >= 1)) { T('예상 인원은 1명 이상으로 입력해 주시기 바랍니다', '#A32D2D'); return; }
+  if (!isAdmin && rooms.some(rm => isSelfServiceExcluded(rm))) { T('신청할 수 없는 공간이 포함되어 있습니다. 공간을 다시 선택해 주시기 바랍니다', '#A32D2D'); return; }
   if (!isMulti && start >= end) { T('종료 시간이 시작보다 늦어야 합니다', '#A32D2D'); return; }
   if (isMulti && multiDates.length === 0) { T('날짜를 하나 이상 추가해 주시기 바랍니다', '#A32D2D'); return; }
   if (isMulti && multiDates.length > 0) {
@@ -7361,6 +7366,10 @@ window.onJihyeCheckoutInput = () => {
   nightsEl.value = nights;
 };
 window.selEditRoom = (name) => {
+  if (!isAdmin && isSelfServiceExcluded(name)) {
+    const orig = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
+    if (name !== orig) { T('이 공간은 신청할 수 없습니다', '#A32D2D'); return; }
+  }
   editRoom = name;
   document.getElementById('e-room').value = name;
   document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
@@ -8453,6 +8462,10 @@ window.submitEdit = async () => {
   const userEmailRaw = isAdmin ? (document.getElementById('e-user-email')?.value || '').trim().toLowerCase() : '';
   if (userEmailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmailRaw)) { T('신청자 계정 이메일 형식이 올바르지 않습니다', '#A32D2D'); return; }
   const room    = document.getElementById('e-room').value;
+  if (!isAdmin && isSelfServiceExcluded(room)) {
+    const orig = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
+    if (room !== orig) { T('이 공간은 신청할 수 없습니다. 다른 공간을 선택해 주시기 바랍니다', '#A32D2D'); return; }
+  }
   const date    = document.getElementById('e-date').value;
   let   start   = document.getElementById('e-start').value;
   let   end     = document.getElementById('e-end').value;
