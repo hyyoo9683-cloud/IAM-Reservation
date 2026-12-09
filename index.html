@@ -3709,13 +3709,23 @@ window.renderRevisions = async () => {
   const note = document.getElementById('rev-filter-note');
   if (note) {
     note.style.display = fid ? '' : 'none';
-    note.innerHTML = fid ? `선택한 예약 1건의 이력만 보는 중입니다. <a href="#" onclick="openRevisions('');return false" style="color:var(--blue);font-weight:700">전체 이력 보기</a>` : '';
+    note.innerHTML = fid ? `선택한 예약이 포함된 변경 이력만 보는 중입니다(같은 정기 묶음에서 함께 바뀐 회차 포함). <a href="#" onclick="openRevisions('');return false" style="color:var(--blue);font-weight:700">전체 이력 보기</a>` : '';
   }
   try {
     const col = collection(db, 'reservationRevisions');
-    const q = fid ? query(col, where('reservationId', '==', fid)) : query(col, fb.orderBy('changedAt', 'desc'), fb.limit(300));
-    const snap = await getDocs(q);
-    revCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => revMs(b) - revMs(a));
+    if (fid) {
+      // 정기 예약을 한꺼번에 바꾼 경우 이 예약의 이력만 가져오면 '1건'으로만 보여 1건만 복구되므로,
+      // 같은 정기 묶음(recurGroup)의 이력을 함께 불러와 묶음으로 보여줌(화면에는 이 예약이 들어 있는 묶음만 남김)
+      const own = (await getDocs(query(col, where('reservationId', '==', fid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      const gids = [...new Set(own.map(x => x.recurGroup).filter(Boolean))];
+      const more = await Promise.all(gids.map(gid => getDocs(query(col, where('recurGroup', '==', gid)))));
+      const byId = new Map(own.map(x => [x.id, x]));
+      more.forEach(sn => sn.docs.forEach(d => { if (!byId.has(d.id)) byId.set(d.id, { id: d.id, ...d.data() }); }));
+      revCache = [...byId.values()].sort((a, b) => revMs(b) - revMs(a));
+    } else {
+      const snap = await getDocs(query(col, fb.orderBy('changedAt', 'desc'), fb.limit(300)));
+      revCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => revMs(b) - revMs(a));
+    }
   } catch (e) {
     console.error('renderRevisions', e);
     el.innerHTML = '<div style="color:var(--red);font-size:13px">이력을 불러오지 못했습니다: ' + esc(e.message) + '</div>';
@@ -3731,12 +3741,25 @@ function drawRevisions() {
   const list = revCache.filter(x => revKind === 'all' || x.kind === revKind);
   // 정기 예약을 한 번에 바꾼 건(같은 정기 묶음·같은 종류·2분 이내)은 한 묶음으로
   revGroups = [];
+  // 같은 정기 묶음·같은 종류·2분 이내는 한 묶음(중간에 다른 예약의 이력이 끼어 있어도 묶음).
+  // 정기 묶음이 없는 일괄 변경(선택 일정 변경 등)은 같은 종류·같은 항목을 바꾼 것끼리 20초 이내만 묶음
+  const openGroups = new Map();
   list.forEach(it => {
-    const g = revGroups[revGroups.length - 1];
-    if (g && it.recurGroup && g.recurGroup === it.recurGroup && g.kind === it.kind && (g.lastMs - revMs(it)) <= 120000) {
+    const sig = it.recurGroup ? '' : (it.kind === '수정' ? (it.changes || []).map(c => c.k).sort().join(',') : '');
+    const key = it.recurGroup ? `${it.kind}|r|${it.recurGroup}` : (sig ? `${it.kind}|s|${sig}` : '');
+    const win = it.recurGroup ? 120000 : 20000;
+    const g = key ? openGroups.get(key) : null;
+    if (g && (g.lastMs - revMs(it)) <= win) {
       g.items.push(it); g.lastMs = revMs(it);
-    } else revGroups.push({ kind: it.kind, recurGroup: it.recurGroup || '', items: [it], lastMs: revMs(it) });
+    } else {
+      const ng = { kind: it.kind, recurGroup: it.recurGroup || '', items: [it], lastMs: revMs(it) };
+      revGroups.push(ng);
+      if (key) openGroups.set(key, ng);
+    }
   });
+  // 한 예약의 이력을 보는 중이면 그 예약이 들어 있는 묶음만 남김
+  const fidNow = window._revFilterId || '';
+  if (fidNow) revGroups = revGroups.filter(g => g.items.some(i => i.reservationId === fidNow));
   if (!revGroups.length) { el.innerHTML = '<div style="color:var(--text3);font-size:13px;padding:8px 0">기록된 변경·삭제 이력이 없습니다.</div>'; return; }
   el.innerHTML = revGroups.map((g, gi) => {
     const first = g.items[0], n = g.items.length;
@@ -3744,7 +3767,7 @@ function drawRevisions() {
     const when = revMs(first) ? new Date(revMs(first)).toLocaleString('ko-KR') : '';
     const dates = g.items.map(i => (i.summary || {}).date).filter(Boolean).sort();
     const title = n > 1
-      ? `${esc(sm.room || '')} 외 정기 예약 ${n}건 (${esc(dates[0] || '')} ~ ${esc(dates[dates.length - 1] || '')})`
+      ? `${esc(sm.room || '')} 외 ${g.recurGroup ? '정기 예약' : '함께 바꾼 예약'} ${n}건 (${esc(dates[0] || '')} ~ ${esc(dates[dates.length - 1] || '')})`
       : `${esc(sm.room || '')} · ${esc(sm.date || '')} ${esc(sm.start || '')}–${esc(sm.end || '')}`;
     const sub = [sm.type, sm.purpose, sm.managerName].filter(Boolean).map(esc).join(' · ');
     let body = '';
