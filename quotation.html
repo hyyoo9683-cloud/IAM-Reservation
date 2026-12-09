@@ -182,6 +182,7 @@ const db   = getFirestore(app);
 let curUser   = null;
 let history   = [];
 let quoteDates = [];
+let viewOnlyPrint = false; // true이면 printQuote가 인쇄창을 자동으로 띄우지 않고, 발행 이력도 새로 저장하지 않음(발행 이력의 '열람')
 let editingQuoteId = null; // 발행 이력에서 "수정"으로 불러온 견적의 문서 id (null이면 새 견적 작성 모드)
 let refRequestId = null; // venue.html 대관 신청에서 넘어온 경우 그 신청 문서 id (venue_requests) — 저장 시 quotations 문서에 함께 기록해 신청 목록에서 견적서를 역추적할 수 있게 함
 
@@ -554,6 +555,7 @@ window.updateCalc = () => {
 
 // ── 인쇄 ─────────────────────────────────────────────────
 window.printQuote = async () => {
+  const viewOnly = viewOnlyPrint; viewOnlyPrint = false;   // 열람 모드는 이번 호출에만 적용(중간에 검증으로 끝나도 다음 발행에 남지 않게)
   const venue      = document.getElementById('q-venue').value;
   const vInfo      = VENUES[venue];
   const g          = id => document.getElementById(id);
@@ -891,6 +893,10 @@ tfoot tr.grand-total td{background:#111;color:#fff;font-weight:800;font-size:17p
   const win = window.open('', '_blank', 'width=900,height:1100');
   win.document.write(html);
   win.document.close();
+  if (viewOnly) {
+    // 열람 — 저장된 견적서를 인쇄 양식 그대로 새 창으로 보여주기만 함(인쇄는 창에서 Ctrl+P). 발행 이력은 건드리지 않음
+    return;
+  }
   win.onload = () => win.print();
 
   try {
@@ -997,6 +1003,7 @@ function renderHistory(q = '') {
         <div style="font-size:15px;font-weight:700;color:var(--blue)">₩${(h.total||0).toLocaleString()}</div>
         <div style="font-size:12px;color:var(--text3)">${ds}</div>
         <div class="hist-btns">
+          <button class="hist-edit-btn" onclick="viewQuote('${h.id}')">열람</button>
           <button class="hist-reissue-btn" onclick="reissue('${h.id}')">재발행</button>
           <button class="hist-edit-btn" onclick="editQuote('${h.id}')">수정</button>
           <button class="hist-delete-btn" onclick="deleteQuote('${h.id}')">삭제</button>
@@ -1142,6 +1149,18 @@ function loadQuoteIntoForm(h) {
 // 조스테이블 견적(jostable-quote.html에서 발행, venue:'조스테이블')은 그 페이지에서 불러옴
 const JT_VENUE = '조스테이블';
 function openJostable(id) { location.href = `jostable-quote.html?id=${encodeURIComponent(id)}`; }
+
+// 열람 — 발행된 견적서를 인쇄 양식 그대로 보기만 함(새로 발행·저장하지 않음)
+// 인쇄 양식은 입력 폼 값으로 만들어지므로 폼에 불러온 뒤 새 창으로 띄움(지금 작성 중이던 내용은 이 견적서 내용으로 바뀜)
+window.viewQuote = id => {
+  const h = history.find(x => x.id === id);
+  if (!h) return;
+  if (h.venue === JT_VENUE) { openJostable(id); return; }
+  editingQuoteId = null;
+  updateEditBanner();
+  loadQuoteIntoForm(h);
+  setTimeout(() => { viewOnlyPrint = true; printQuote(); }, 250);
+};
 
 window.reissue = id => {
   const h = history.find(x => x.id === id);
