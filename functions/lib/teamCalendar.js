@@ -4,6 +4,9 @@
 const TEAM_FIELDS = ['room', 'date', 'start', 'end', 'status', 'purpose', 'people', 'type', 'subOrg', 'checkinTime', 'checkoutTime'];
 const MAX_RANGE_DAYS = 400;
 
+// 5층 탕비실·로비는 관리자만 보는 공간 — 공유 링크에는 내려주지 않음(이름에 '탕비실'·'로비'가 들어가면 모두)
+const isAdminOnlyRoom = (room) => /탕비실|로비/.test(room || '');
+
 function toTeamReservation(id, r) {
   const o = { id };
   TEAM_FIELDS.forEach((k) => { if (r && r[k] != null && r[k] !== '') o[k] = r[k]; });
@@ -19,4 +22,4 @@ function validRange(from, to) {
   return days <= MAX_RANGE_DAYS;
 }
 
-module.exports = { TEAM_FIELDS, MAX_RANGE_DAYS, toTeamReservation, validRange };
+module.exports = { TEAM_FIELDS, MAX_RANGE_DAYS, isAdminOnlyRoom, toTeamReservation, validRange };

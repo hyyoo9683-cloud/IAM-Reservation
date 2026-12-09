@@ -495,7 +495,7 @@ exports.teamCalendar = onCall(async (request) => {
   }
   const q = await getFirestore().collection('reservations').where('date', '>=', data.from).where('date', '<=', data.to).get();
   const reservations = [];
-  q.forEach((d) => { const r = d.data(); if (r.status === '확정') reservations.push(teamCal.toTeamReservation(d.id, r)); });
+  q.forEach((d) => { const r = d.data(); if (r.status === '확정' && !teamCal.isAdminOnlyRoom(r.room)) reservations.push(teamCal.toTeamReservation(d.id, r)); });
   return { reservations };
 });
 

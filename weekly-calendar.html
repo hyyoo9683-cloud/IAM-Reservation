@@ -473,7 +473,7 @@ let viewerIsAdmin = teamMode; // 관리자 로그인 시에만 담당자·청지
 const FLOOR5_ROOMS = ['505호','506호','507호','508호','509호','510호','511호'];
 // 1차 분류 순서(관리자 보기): 5층 소그룹실 → 5층 탕비실 → 아론홀 → 샤론홀 → 아이엠홀 → 지혜홀 → 로비
 // (5층 탕비실은 일반 사용자에게는 예약·표시되지 않는 관리자 전용 공간 — 이름에 '탕비실'이 들어간 공간이면 모두 이 분류)
-const CATS = [
+const CATS_ALL = [
   { key: '5f',     label: '5층 소그룹실', rooms: FLOOR5_ROOMS, showRoom: true  },
   { key: 'pantry', label: '5층 탕비실',   match: (room) => /탕비실/.test(room || ''), showRoom: false },
   { key: 'aaron',  label: '아론홀',        rooms: ['아론홀'], showRoom: false },
@@ -482,6 +482,8 @@ const CATS = [
   { key: 'jihye',  label: '지혜홀',        rooms: ['지혜홀'], showRoom: false },
   { key: 'lobby',  label: '로비',          match: (room) => /로비/.test(room || ''), showRoom: true },
 ];
+// 공유 링크(teamMode)에서는 5층 탕비실·로비 분류를 뺌(서버도 해당 공간 예약을 내려주지 않음)
+const CATS = teamMode ? CATS_ALL.filter(c => c.key !== 'pantry' && c.key !== 'lobby') : CATS_ALL;
 // 주간(홀) 보기 대상 공간 — 5층 소그룹실만 제외하고 전부 표시
 const isWeekRoom = (room) => !FLOOR5_ROOMS.includes(room);
 const DOWS = ['일','월','화','수','목','금','토'];
@@ -1079,7 +1081,7 @@ async function loadTeam() {
   clearTimeout(teamTimer);
   try {
     const { data } = await callTeam({ key: teamKey, from: minBound, to: maxBound });
-    const list = data.reservations || [];
+    const list = (data.reservations || []).filter(r => !/탕비실|로비/.test(r.room || ''));
     const sig = minBound + maxBound + JSON.stringify(list);
     if (!loaded.res || sig !== teamSig) { teamSig = sig; reservations = list; loaded.res = true; render(); }
     teamTimer = setTimeout(loadTeam, 60000);

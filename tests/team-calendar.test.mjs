@@ -22,6 +22,10 @@ it('빈 값은 생략, 없는 문서도 안전', () => {
   assert.deepEqual(t.toTeamReservation('r2', { room: '샤론홀', purpose: '', subOrg: null }), { id: 'r2', room: '샤론홀' });
   assert.deepEqual(t.toTeamReservation('r3', null), { id: 'r3' });
 });
+it('탕비실·로비는 관리자 전용 공간으로 판정', () => {
+  ['5층 탕비실', '탕비실', '1층 로비', 'B1 로비'].forEach((n) => assert.ok(t.isAdminOnlyRoom(n), n));
+  ['505호', '아론홀', '샤론홀', '아이엠홀', '지혜홀', '', null, undefined].forEach((n) => assert.ok(!t.isAdminOnlyRoom(n), String(n)));
+});
 it('조회 기간 검사', () => {
   assert.equal(t.validRange('2026-11-01', '2027-03-31'), true);
   assert.equal(t.validRange('2026-11-01', '2026-10-01'), false);
