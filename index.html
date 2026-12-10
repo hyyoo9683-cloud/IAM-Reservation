@@ -2263,6 +2263,14 @@ html.show-splash{overflow:hidden}
           </div>
           <div id="pm-status" style="font-size:12px;color:var(--text3);margin-bottom:12px"></div>
           <button class="btn btn-primary" id="pm-run-btn" onclick="rebuildPublicMirror()">🔄 공개 사본 다시 만들기</button>
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">날짜별로 원본과 사본 비교하기</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <input type="date" id="pm-date" style="padding:6px 8px;border:1px solid var(--border);border-radius:7px">
+              <button class="btn btn-ghost" onclick="comparePublicMirror()">비교</button>
+            </div>
+            <div id="pm-cmp" style="margin-top:10px;font-size:12.5px;line-height:1.7"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -3372,6 +3380,30 @@ window.renderMirrorStatus = async () => {
       ? '지금 다시 만드는 중입니다… 잠시 뒤 이 화면을 다시 열어 확인해 주시기 바랍니다.'
       : `마지막 재생성: ${fin || '기록 없음'} · 예약 ${d.count ?? '?'}건 · 원본에 없어 지운 사본 ${d.removed ?? 0}건 (버전 ${d.version ?? '?'})`;
   } catch (e) { el.textContent = '상태를 불러오지 못했습니다: ' + e.message; }
+};
+// 한 날짜의 원본(reservations)과 공개 사본(publicReservations)을 나란히 비교 — 이용자 화면에만 보이는 '없는 예약'을 찾는 용도
+window.comparePublicMirror = async () => {
+  const ds = document.getElementById('pm-date')?.value; const out = document.getElementById('pm-cmp');
+  if (!out) return;
+  if (!ds) { out.textContent = '날짜를 선택해 주시기 바랍니다.'; return; }
+  out.textContent = '비교 중…';
+  try {
+    const [a, b] = await Promise.all([
+      getDocs(query(collection(db, 'reservations'), where('date', '==', ds))),
+      getDocs(query(collection(db, 'publicReservations'), where('date', '==', ds)))
+    ]);
+    const src = new Map(a.docs.map(d => [d.id, d.data()])), pub = new Map(b.docs.map(d => [d.id, d.data()]));
+    const conf = m => [...m.values()].filter(x => x.status === '확정').length;
+    const line = (id, x) => `<div style="padding:3px 0;border-bottom:1px solid var(--border)"><b>${esc(x.room || '')}</b> ${esc(x.start || '')}–${esc(x.end || '')} · ${esc(x.status || '')} · ${esc(x.purpose || x.type || '')} <span style="color:var(--text3)">(${esc(id)})</span></div>`;
+    const onlyPub = [...pub].filter(([id]) => !src.has(id));
+    const onlySrc = [...src].filter(([id]) => !pub.has(id));
+    const diff = [...src].filter(([id, x]) => pub.has(id) && ['room', 'start', 'end', 'status'].some(k => (x[k] ?? '') !== (pub.get(id)[k] ?? '')));
+    out.innerHTML = `<div><b>${esc(ds)}</b> · 원본 ${src.size}건(확정 ${conf(src)}) · 사본 ${pub.size}건(확정 ${conf(pub)})</div>` +
+      (onlyPub.length ? `<div style="margin-top:8px;color:#A32D2D;font-weight:700">원본에 없는데 사본에만 있는 예약 ${onlyPub.length}건 (이용자 화면에만 보이는 유령 예약)</div>${onlyPub.map(([id, x]) => line(id, x)).join('')}` : '') +
+      (onlySrc.length ? `<div style="margin-top:8px;color:#854F0B;font-weight:700">원본에는 있는데 사본에 없는 예약 ${onlySrc.length}건</div>${onlySrc.map(([id, x]) => line(id, x)).join('')}` : '') +
+      (diff.length ? `<div style="margin-top:8px;color:#854F0B;font-weight:700">원본과 사본의 공간·시간·상태가 다른 예약 ${diff.length}건</div>${diff.map(([id, x]) => line(id, x) + `<div style="font-size:11.5px;color:var(--text3)">사본: ${esc(pub.get(id).room || '')} ${esc(pub.get(id).start || '')}–${esc(pub.get(id).end || '')} ${esc(pub.get(id).status || '')}</div>`).join('')}` : '') +
+      (!onlyPub.length && !onlySrc.length && !diff.length ? '<div style="margin-top:6px;color:#3B6D11;font-weight:700">원본과 사본이 같습니다.</div>' : '');
+  } catch (e) { out.textContent = '비교하지 못했습니다: ' + e.message; }
 };
 window.rebuildPublicMirror = async () => {
   if (!isAdmin) return;
