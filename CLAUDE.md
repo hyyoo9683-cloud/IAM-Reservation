@@ -477,6 +477,7 @@ hourly의 `dates[]`와 전혀 달라 **항상 단독 선택으로 강제**됨(�
 - 공개 화면은 **`publicReservations`**(같은 문서 id, 개인정보 없는 허용 필드만)를 읽음
   - Cloud Function `mirrorPublicReservation`이 예약이 바뀔 때마다 자동 갱신. 복사 필드는 `functions/lib/publicReservation.js`의 `PUBLIC_FIELDS` (허용 목록 방식 — 새 필드를 공개 화면에 보여줄 때만 추가)
   - **사본이 원본과 어긋나는 문제(2026-12-10)**: 관리자 화면에는 보이는데 일반 사용자 '예약 현황'에는 안 보이는 예약(탕비실→510호로 공간을 바꾼 확정 예약)이 있었음 — 사용자 화면은 사본만 읽으므로 사본이 예전 값으로 남은 것으로 추정. 대응: ① `mirrorPublicReservation`이 이벤트 값 대신 **실행 시점의 원본을 다시 읽어** 복사(이벤트가 순서 뒤바뀌어 도착해도 안전) ② `PUBLIC_MIRROR_VERSION`을 2로 올려 관리자가 다음에 로그인할 때 전체 재생성이 한 번 더 실행되게 함. 같은 증상이 또 나면 버전을 올리거나 해당 예약을 임시로 한 번 수정해 사본을 다시 만들 것
+  - **수동 재생성(2026-12-10)**: 드로어 '기타 관리 > 저장공간 정리' 맨 아래 카드 '공개 예약 사본 다시 만들기'(`rebuildPublicMirror()` — `system/publicMirrorRequest` 기록 → `rebuildPublicReservations`)와 마지막 재생성 상태(`renderMirrorStatus()`: 예약 N건·원본에 없어 지운 사본 N건·버전). 관리자 화면과 이용자 '예약 현황'이 서로 다르면(없는 예약이 보이거나 바꾼 예약이 안 보임) 이 버튼을 누를 것. `ensurePublicMirror()`는 '진행 중'으로 적힌 지 15분이 넘으면 멈춘 것으로 보고 다시 요청함(예전엔 `running`이 영원히 남으면 재생성이 안 되는 구멍이 있었음)
   - 전체 재생성: 관리자 로그인 시 `ensurePublicMirror()`가 `system/publicMirror` 버전을 확인해 필요하면 `system/publicMirrorRequest`를 기록 → `rebuildPublicReservations` 실행. 사본 구조를 바꾸면 양쪽 `PUBLIC_MIRROR_VERSION`을 함께 올릴 것
 - 읽는 곳: `index.html` 비로그인(`loadPublicData`)·일반 사용자(`listenReservationsForUser` — 공개 사본 + 본인 예약 원본 병합), `cal.html`, `cal-public.html`, `weekly-calendar.html`(관리자 로그인 시 원본으로 전환해 담당자·연락처 표시), `event-checklist.html`. `portal.html`·`manager-checklist.html`은 원본을 먼저 시도하고 권한이 없으면 공개 사본 사용
 - 클라이언트는 `publicReservations`에 쓸 수 없음 (서버 함수 전용)
