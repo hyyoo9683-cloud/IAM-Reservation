@@ -297,13 +297,16 @@ exports.sendTestEmail = onCall(async (request) => {
 // 공개 캘린더·주간 현황 등은 개인정보를 뺀 이 사본을 읽는다. 문서 id는 원본과 동일.
 // ─────────────────────────────────────────────────────────────
 exports.mirrorPublicReservation = onDocumentWritten('reservations/{id}', async (event) => {
-  const ref = getFirestore().collection('publicReservations').doc(event.params.id);
-  const after = event.data && event.data.after;
-  if (!after || !after.exists) {
+  const db = getFirestore();
+  const ref = db.collection('publicReservations').doc(event.params.id);
+  // 이벤트에 실린 변경 후 값이 아니라 '지금' 원본을 다시 읽어 복사함 — 짧은 시간에 여러 번 바뀌었을 때
+  // 이벤트가 순서가 뒤바뀌어 도착해도 사본이 예전 값(예: 바꾸기 전 공간)으로 남지 않게 함(2026-12-10)
+  const cur = await db.collection('reservations').doc(event.params.id).get();
+  if (!cur.exists) {
     await ref.delete();
     return;
   }
-  await ref.set(toPublicReservation(after.data()));
+  await ref.set(toPublicReservation(cur.data()));
 });
 
 // ─────────────────────────────────────────────────────────────

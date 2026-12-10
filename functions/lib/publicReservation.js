@@ -15,7 +15,7 @@ const PUBLIC_FIELDS = [
 ];
 
 // 공개 사본 구조가 바뀌면 숫자를 올린다 → 관리자 로그인 시 전체 재생성이 자동 요청됨
-const PUBLIC_MIRROR_VERSION = 1;
+const PUBLIC_MIRROR_VERSION = 2;   // 2026-12-10: 사본이 원본과 어긋난 예약이 있어 전체 재생성을 한 번 더 요청하려고 올림
 
 function toPublicReservation(data) {
   const out = {};
