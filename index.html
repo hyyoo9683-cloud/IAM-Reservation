@@ -3186,16 +3186,26 @@ window.googleLogin = async (fromModal = false) => {
   try {
     // Safari(iOS·macOS)는 ITP로 인해 redirect 시 sessionStorage가 초기화됨 → popup 사용
     // Android 비-Safari 브라우저는 redirect가 더 안정적
-    if (isAndroid && !isSafari) {
-      await setPersistence(auth, browserLocalPersistence);
-      await signInWithRedirect(auth, provider);
-      // 이후 페이지 새로고침 → getRedirectResult 에서 처리
-    } else {
-      // Safari(iOS 포함), 데스크톱: popup 방식
-      // 도메인·허용 계정 판정은 onAuthStateChanged에서 Firestore(admins/allowedUsers)까지 확인해 일괄 처리함
-      // (여기서 하드코딩된 ADMIN_EMAILS만 보고 미리 signOut 하면, Firestore로 등록된 관리자·외부 허용 사용자가
-      //  onAuthStateChanged의 최종 판정 전에 잘못 로그아웃되는 문제가 있었음)
+    // 도메인·허용 계정 판정은 onAuthStateChanged에서 Firestore(admins/allowedUsers)까지 확인해 일괄 처리함
+    // (여기서 하드코딩된 ADMIN_EMAILS만 보고 미리 signOut 하면, Firestore로 등록된 관리자·외부 허용 사용자가
+    //  onAuthStateChanged의 최종 판정 전에 잘못 로그아웃되는 문제가 있었음)
+    const startedAt = Date.now();
+    try {
+      // 2026-12-15: 안드로이드(비 Safari)도 팝업을 먼저 시도함. 리디렉션은 제3자 저장소 차단 브라우저에서
+      // 돌아온 뒤 실패('missing initial state')하는 경우가 있어, 팝업이 막히거나 지원되지 않을 때만 리디렉션으로 넘어감
       await signInWithPopup(auth, provider);
+    } catch (pe) {
+      const fallbackCodes = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'];
+      if (isAndroid && !isSafari && fallbackCodes.includes(pe && pe.code)) {
+        await setPersistence(auth, browserLocalPersistence);
+        await signInWithRedirect(auth, provider);
+        // 이후 페이지 새로고침 → getRedirectResult 에서 처리
+      } else if (pe && pe.code === 'auth/popup-closed-by-user' && Date.now() - startedAt < 4000) {
+        // 4초 안에 창이 닫힘 = 사용자가 취소했다기보다 브라우저·확장 프로그램이 닫았을 가능성 → 조용히 넘기지 않고 안내
+        showLoginMsg('로그인 창이 바로 닫혔습니다. 팝업 차단과 쿠키(제3자 쿠키) 차단을 풀고, 크롬·사파리에서 다시 시도해 주시기 바랍니다.');
+      } else {
+        throw pe;
+      }
     }
   } catch (e) {
     if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
