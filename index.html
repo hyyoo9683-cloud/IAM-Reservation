@@ -2514,6 +2514,10 @@ html.show-splash{overflow:hidden}
           <input type="checkbox" id="e-is-multi" onchange="toggleEditMulti()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
           <span style="font-size:13px;font-weight:600;color:var(--green)">비정기 예약 (날짜별 다른 일정)</span>
         </label>
+        <label id="e-multiroom-label" style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;margin:0">
+          <input type="checkbox" id="e-is-multiroom" onchange="toggleEditMultiRoom()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
+          <span style="font-size:13px;font-weight:600;color:var(--green)">여러 실 선택 (같은 일정을 여러 공간에 한 번에 등록)</span>
+        </label>
       </div>
       <div id="e-recur-opts" style="display:none">
         <div class="fg" style="margin-bottom:8px">
@@ -5736,6 +5740,61 @@ window.setRecurRoomOverride = (d, val) => {
   if (val) editRecurRoomOverrides[d] = val; else delete editRecurRoomOverrides[d];
   checkEditAvail();
 };
+// 관리자 예약 추가의 '여러 실 선택'(신규 등록 전용): 같은 일정을 여러 공간에 각각 예약으로 만듦
+// 지혜홀(숙박)·아이엠홀(공연장 세부 항목)은 입력 모델이 달라 함께 고를 수 없음
+let editRooms = [];
+const EDIT_MULTIROOM_EXCLUDED = ['지혜홀', '아이엠홀'];
+const editMultiRoomOn = () => !editId && !!document.getElementById('e-is-multiroom')?.checked;
+function syncEditRoomChips() {
+  document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
+  const list = editMultiRoomOn() ? editRooms : (editRoom ? [editRoom] : []);
+  list.forEach(n => { const el = document.getElementById('erc-' + n); if (el) el.classList.add('sel'); });
+}
+window.toggleEditMultiRoom = () => {
+  const on = editMultiRoomOn();
+  editRecurRoomOverrides = {};
+  if (on) {
+    // 지금 고른 공간이 함께 못 고르는 공간이면 선택을 비움
+    if (EDIT_MULTIROOM_EXCLUDED.includes(editRoom)) { editRoom = ''; document.getElementById('e-room').value = ''; applyRoomFieldVisibility('', true); }
+    editRooms = editRoom ? [editRoom] : [];
+  } else {
+    editRoom = editRooms[0] || editRoom || '';
+    document.getElementById('e-room').value = editRoom;
+    editRooms = [];
+  }
+  syncEditRoomChips();
+  checkEditAvail();
+};
+// 여러 실 모드의 날짜 목록 — 일정이 아직 덜 정해졌으면 null과 안내 문구를 돌려줌
+function editMultiRoomItems() {
+  const isRecur = !!document.getElementById('e-is-recur')?.checked, isMultiD = !!document.getElementById('e-is-multi')?.checked;
+  const date = document.getElementById('e-date')?.value, start = document.getElementById('e-start')?.value, end = document.getElementById('e-end')?.value;
+  if (isMultiD) {
+    if (!editMultiDates.length) return { msg: '날짜를 하나 이상 추가하면 공간별 사용 가능 여부를 확인합니다' };
+    return { items: editMultiDates.map(d => ({ date: d.date, start: d.start, end: d.end })) };
+  }
+  if (!date) return { msg: '날짜를 선택하면 공간별 사용 가능 여부를 확인합니다' };
+  if (isRecur) {
+    const endDate = document.getElementById('e-end-date')?.value;
+    if (!endDate) return { msg: '종료 날짜를 입력하면 전체 회차의 공간별 사용 가능 여부를 확인합니다' };
+    if (endDate < date) return { msg: '종료 날짜가 시작 날짜보다 빨라서는 안 됩니다' };
+    return { items: generateAvailDates(date, endDate, document.getElementById('e-recur')?.value || 'weekly').map(d => ({ date: d, start, end })) };
+  }
+  return { items: [{ date, start, end }] };
+}
+function renderEditMultiRoomAvail(el) {
+  if (!editRooms.length) { el.innerHTML = '<div style="font-size:12px;color:var(--text2);padding:4px 0">함께 등록할 공간을 모두 선택해 주시기 바랍니다</div>'; return; }
+  const r = editMultiRoomItems();
+  if (!r.items) { el.innerHTML = `<div style="font-size:12px;color:var(--text2);padding:4px 0">${r.msg}</div>`; return; }
+  const items = r.items;
+  el.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:4px">선택한 ${editRooms.length}곳 × ${items.length}회</div>` + editRooms.map(rm => {
+    const bad = items.filter(it => !noConflict(rm, it.date, it.start, it.end, null, true)).map(it => it.date);
+    return bad.length
+      ? `<div class="avail-no" style="margin-bottom:3px">✗ ${esc(rm)}: ${bad.length}회 확정된 예약과 겹칩니다 (${esc(bad.slice(0, 6).join(', '))}${bad.length > 6 ? ' …' : ''})</div>`
+      : `<div class="avail-ok" style="margin-bottom:3px">✓ ${esc(rm)} ${items.length > 1 ? '전체 ' + items.length + '회 ' : ''}사용 가능</div>`;
+  }).join('') + (editRooms.some(rm => items.some(it => !noConflict(rm, it.date, it.start, it.end, null, true)))
+    ? '<div style="font-size:11px;color:var(--red);margin-top:3px">겹치는 공간이 하나라도 있으면 저장되지 않습니다. 그 공간을 빼거나 일정을 바꿔 주시기 바랍니다.</div>' : '');
+}
 let editMultiDates = []; // [{date, start, end}] — 관리자 예약 추가의 비정기(날짜별 다른 일정) 모드
 window.toggleEditMulti = (forceOff) => {
   const on = forceOff === false ? false : document.getElementById('e-is-multi').checked;
@@ -5751,6 +5810,7 @@ window.toggleEditMulti = (forceOff) => {
   document.getElementById('e-date-row-wrap').style.display = on ? 'none' : '';
   document.getElementById('e-time-row-wrap').style.display = on ? 'none' : '';
   document.getElementById('e-multi-wrap').style.display     = on ? '' : 'none';
+  if (editMultiRoomOn()) checkEditAvail();
 };
 window.onEditMultiStartChange = () => {
   const v = document.getElementById('e-multi-start-input').value;
@@ -5760,6 +5820,7 @@ window.onEditMultiStartChange = () => {
 function renderEditMultiDates() {
   renderMultiList('e');
   if (typeof mdcE !== 'undefined') mdcE.refresh();
+  if (editMultiRoomOn()) { const el = document.getElementById('e-avail'); if (el) renderEditMultiRoomAvail(el); }
 }
 window.removeEditMultiDate = (idx) => {
   editMultiDates.splice(idx, 1);
@@ -7474,6 +7535,17 @@ window.selEditRoom = (name) => {
     const orig = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
     if (name !== orig) { T('이 공간은 신청할 수 없습니다', '#A32D2D'); return; }
   }
+  if (editMultiRoomOn()) {
+    if (EDIT_MULTIROOM_EXCLUDED.includes(name)) { T(name + '은(는) 다른 공간과 함께 등록할 수 없습니다 (여러 실 선택을 끄고 단독으로 등록해 주시기 바랍니다)', '#A32D2D'); return; }
+    const i = editRooms.indexOf(name);
+    if (i >= 0) editRooms.splice(i, 1); else editRooms.push(name);
+    editRoom = editRooms[0] || '';
+    document.getElementById('e-room').value = editRoom;
+    syncEditRoomChips();
+    applyRoomFieldVisibility(editRoom, true);
+    checkEditAvail();
+    return;
+  }
   editRoom = name;
   document.getElementById('e-room').value = name;
   document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
@@ -7509,6 +7581,7 @@ window.checkEditAvail = () => {
   if (!el) return;
   const ctxEl = document.getElementById('e-date-context');
   if (ctxEl) ctxEl.innerHTML = dateContextHtml(date, editId);
+  if (editMultiRoomOn()) { renderEditMultiRoomAvail(el); return; }
   if (!room || !date) { el.innerHTML = ''; return; }
   if (room === '공실 희망') {
     el.innerHTML = `<div style="font-size:12px;color:var(--text2);padding:4px 0">실을 선택하면 이용 가능 여부를 확인할 수 있습니다</div>`;
@@ -8333,7 +8406,9 @@ window.reuseReservationInfo = (id) => {
   openEditModal(null, { type: r.type, subOrg: r.subOrg, managerName: r.managerName, stewardName: r.stewardName, stewardTel: r.stewardTel, userEmail: r.userEmail });
 };
 window.openEditModal = (id, prefill) => {
-  editId = id; editRoom = '';
+  editId = id; editRoom = ''; editRooms = [];
+  { const mrCb = document.getElementById('e-is-multiroom'); if (mrCb) mrCb.checked = false;
+    const mrLb = document.getElementById('e-multiroom-label'); if (mrLb) mrLb.style.display = id ? 'none' : 'flex'; }
   document.getElementById('e-avail').innerHTML = '';
   buildRoomChips();
   document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
@@ -8568,6 +8643,10 @@ window.submitEdit = async () => {
   const userEmailRaw = isAdmin ? (document.getElementById('e-user-email')?.value || '').trim().toLowerCase() : '';
   if (userEmailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmailRaw)) { T('신청자 계정 이메일 형식이 올바르지 않습니다', '#A32D2D'); return; }
   const room    = document.getElementById('e-room').value;
+  // 여러 실 선택(관리자 신규 등록): 선택한 공간마다 같은 일정으로 예약을 만듦 (room은 첫 번째 공간)
+  const multiRoomOn = isAdmin && editMultiRoomOn();
+  const rooms = multiRoomOn ? editRooms.slice() : [room];
+  if (multiRoomOn && rooms.some(rn => EDIT_MULTIROOM_EXCLUDED.includes(rn))) { T('지혜홀·아이엠홀은 다른 공간과 함께 등록할 수 없습니다', '#A32D2D'); return; }
   if (!isAdmin && isSelfServiceExcluded(room)) {
     const orig = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
     if (room !== orig) { T('이 공간은 신청할 수 없습니다. 다른 공간을 선택해 주시기 바랍니다', '#A32D2D'); return; }
@@ -8610,7 +8689,7 @@ window.submitEdit = async () => {
   const _isConvert = !!_rEdit && isAdmin && !_rEdit.recurGroup && !isJihye && !!document.getElementById('e-is-recur')?.checked;
   // 저장 후 상태가 취소·반려인 예약(이미 취소된 예약의 메모 수정 등)은 자리를 차지하지 않으므로 충돌 검사 대상이 아님
   const _inactiveResult = isAdmin && editId && ['취소', '반려'].includes(document.getElementById('e-status')?.value);
-  if (!isMulti && !_editAllSeries && !_isNewRecur && !_isConvert && !(isJihye && editId) && !_inactiveResult && !noConflict(room, date, start, end, editId, true)) {
+  if (!isMulti && !multiRoomOn && !_editAllSeries && !_isNewRecur && !_isConvert && !(isJihye && editId) && !_inactiveResult && !noConflict(room, date, start, end, editId, true)) {
     T('해당 시간에 이미 확정된 예약이 있습니다', '#A32D2D'); return;
   }
 
@@ -8935,7 +9014,7 @@ window.submitEdit = async () => {
         recurGroup = `recur_${Date.now()}`; recurLabel = recurLabelMap[recurType];
         // 회차별로 다른 실이 필요한 경우(충돌 등)를 위해 checkEditAvail()에서 지정한
         // 날짜별 실 재지정(editRecurRoomOverrides)이 있으면 그 실을, 없으면 기본 실을 사용
-        items = dates.map(d => ({ date: d, start, end, room: editRecurRoomOverrides[d] || room }));
+        items = dates.map(d => ({ date: d, start, end, room: multiRoomOn ? room : (editRecurRoomOverrides[d] || room) }));
       } else if (isMulti) {
         items = editMultiDates.map(d => ({ date: d.date, start: d.start, end: d.end }));
         recurGroup = items.length > 1 ? `multi_${Date.now()}` : null;
@@ -8947,9 +9026,11 @@ window.submitEdit = async () => {
       // 화면에 보여준 미리보기가 어떤 이유로든 실제와 어긋났을 가능성에 대비해,
       // 저장 직전에 회차별로 다시 한 번 충돌 여부를 확인하고 하나라도 걸리면 전체 저장을 막음
       // (isRecur/isMulti는 위에서 이 검사를 생략하고 화면 미리보기만 믿고 있었음)
-      const finalConflicts = items.filter(it => !noConflict(it.room || room, it.date, it.start, it.end, null, true));
+      const finalConflicts = multiRoomOn
+        ? rooms.flatMap(rn => items.filter(it => !noConflict(rn, it.date, it.start, it.end, null, true)).map(it => ({ date: `${rn} ${it.date}` })))
+        : items.filter(it => !noConflict(it.room || room, it.date, it.start, it.end, null, true));
       if (finalConflicts.length) {
-        T(`다음 날짜에 이미 확정된 예약이 있어 저장할 수 없습니다: ${finalConflicts.map(it => it.date).join(', ')}`, '#A32D2D');
+        T(`다음 공간·날짜에 이미 확정된 예약이 있어 저장할 수 없습니다: ${finalConflicts.slice(0, 8).map(it => it.date).join(', ')}${finalConflicts.length > 8 ? ' 외 ' + (finalConflicts.length - 8) + '건' : ''}`, '#A32D2D');
         return;
       }
 
@@ -8957,15 +9038,22 @@ window.submitEdit = async () => {
       data.userEmail = userEmailRaw; // 관리자가 대신 등록 — 신청자 계정 이메일을 넣으면 그 사용자의 "내 예약"에 표시됨(비우면 담당자 이름으로만 매칭)
       data.createdAt = serverTimestamp();
       if (recurGroup) { data.recurGroup = recurGroup; data.recurType = recurLabel; data.recurTotal = items.length; }
-      for (let i = 0; i < items.length; i++) {
-        await addDoc(collection(db, 'reservations'), {
-          ...data,
-          date: items[i].date, start: items[i].start, end: items[i].end,
-          room: items[i].room || data.room,
-          history: [{ time: nowStr(), msg: recurGroup ? `관리자 추가 (${recurLabel} ${i+1}/${items.length}건)` : '관리자 추가' }]
-        });
+      // 여러 실: 공간마다 별도 묶음(recurGroup)으로 만듦 — 한 묶음에는 날짜마다 한 건씩만 들어가야 취소 범위·일정 변경이 맞게 동작함
+      let made = 0;
+      for (const rn of rooms) {
+        const grp = recurGroup && rooms.length > 1 ? `${recurGroup}_${rn}` : recurGroup;
+        for (let i = 0; i < items.length; i++) {
+          await addDoc(collection(db, 'reservations'), {
+            ...data,
+            ...(grp ? { recurGroup: grp } : {}),
+            date: items[i].date, start: items[i].start, end: items[i].end,
+            room: multiRoomOn ? rn : (items[i].room || data.room),
+            history: [{ time: nowStr(), msg: (grp ? `관리자 추가 (${recurLabel} ${i+1}/${items.length}건)` : '관리자 추가') + (rooms.length > 1 ? ` · 여러 실 등록 ${rooms.length}곳` : '') }]
+          });
+          made++;
+        }
       }
-      T(items.length > 1 ? `예약 ${items.length}건 추가됐습니다` : '예약이 추가됐습니다', '#3B6D11');
+      T(rooms.length > 1 ? `${rooms.length}곳에 예약 ${made}건 추가됐습니다` : (made > 1 ? `예약 ${made}건 추가됐습니다` : '예약이 추가됐습니다'), '#3B6D11');
     }
     closeModal('modal-edit');
   } catch (e) {
