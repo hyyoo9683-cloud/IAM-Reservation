@@ -61,7 +61,7 @@
           ]
         },
         {
-          "source": "**/@(index|portal|notice|venue|quotation|checkouts|event-checklist|checklist-view|manager-checklist|push|kiosk|kiosk-admin).html",
+          "source": "**/@(index|portal|notice|venue|quotation|checkouts|event-checklist|checklist-view|manager-checklist|push|kiosk|kiosk-admin|my-reservation).html",
           "headers": [
             {
               "key": "X-Frame-Options",
