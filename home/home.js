@@ -41,7 +41,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-12-16b';
+const CSS_VER = '2026-12-16c';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -956,6 +956,13 @@ const APPLY_VENUES = {
   // 아이엠홀(2026-12-01 추가) — 예약 시스템 venue.html의 VENUES['아이엠홀']과 같게
   '아이엠홀': { std: ['음향 시스템', '조명 시스템', '무선 마이크 4', '스크린·빔프로젝터'], paid: ['방송 촬영 (BMS)', '음향 지원 (BMS)', '조명 지원 (BMS)', '케이터링', '다과 별도 준비'] },
 };
+// 장비·서비스 목록(2026-12-16): 아론홀·샤론홀 기본 장비는 대관 안내 시설 안내 표(pages.<id>.facts — 면적·수용 인원 줄 제외)를 그대로 따라감,
+// 아이엠홀 기본 장비와 세 홀의 유료 서비스는 pages.rental.apply.std/paid(한 줄에 하나) — 편집 모드 온라인 신청 탭에서 고침. 위 APPLY_VENUES는 공간 목록·기본값용
+const APPLY_KEY = { '아론홀': 'aaron', '샤론홀': 'sharon', '아이엠홀': 'hall' };
+const linesOf = v => String(v || '').split('\n').map(x => x.replace(/\*\*|\{\{|\}\}/g, '').trim()).filter(Boolean);
+const factsEquip = id => (c(`pages.${id}.facts`) || []).filter(r => !/면적|수용|인원/.test(r.k || '')).flatMap(r => linesOf(r.v));
+const applyStd = sp => APPLY_KEY[sp] === 'hall' ? linesOf(c('pages.rental.apply.std.hall')) : factsEquip(APPLY_KEY[sp]);
+const applyPaid = sp => linesOf(c(`pages.rental.apply.paid.${APPLY_KEY[sp]}`));
 const APPLY_SUB = { '아론홀': '2F · 최대 50명', '샤론홀': '6F · 최대 140명', '아이엠홀': 'B1–B2 · 785석' };
 const HALL_ROOMS = ['VIP 대기실', '니고데모홀'];   // 아이엠홀 신청서의 '사용할 대기실'
 const applyForm = { space: '아론홀', dates: [{ date: '', start: '', end: '' }], f: {}, paid: [], rooms: [], file: null, done: false, sending: false, err: '' };
@@ -985,7 +992,7 @@ function applyDates() {
       </div>`).join('');
 }
 function applyPanel() {
-  const A = 'pages.rental.apply', V = APPLY_VENUES[applyForm.space];
+  const A = 'pages.rental.apply', V = { std: applyStd(applyForm.space), paid: applyPaid(applyForm.space) };
   if (applyForm.done && !state.editing) return `
 <section class="g-sec" data-sec="page"><div class="wrap narrow">
   <div class="ap-done rv in">
@@ -1026,7 +1033,8 @@ function applyPanel() {
         <div class="ap-f"><span>날짜 / 시간</span><div class="ap-dates">${applyDates()}</div>
           <button type="button" class="ap-add" data-ad-add>+ 날짜 추가</button></div>
         <label class="ap-f"><span>행사 내용 / 목적</span><textarea data-af="purpose" rows="4" placeholder="행사 목적, 프로그램 등">${fv('purpose')}</textarea></label>`)}
-      ${row('장비·서비스', 'Services', `
+      ${row('장비·서비스', 'Services', state.editing ? applyServicesEdit() + `
+        <label class="ap-f"><span>기타 요청사항</span><textarea data-af="etc" rows="3" placeholder="추가 요청사항">${fv('etc')}</textarea></label>` : `
         <div class="ap-f"><span>기본 제공 장비</span><div class="ap-tags">${V.std.map(e => `<span>${esc(e)}</span>`).join('')}</div></div>
         <div class="ap-f"><span>추가 서비스 <em>유료 · 사전 협의 필요</em></span><div class="ap-checks">${V.paid.map(e => `<label class="ap-chk"><input type="checkbox" data-ap-paid value="${esc(e)}"${applyForm.paid.includes(e) ? ' checked' : ''}><span>${esc(e)}</span></label>`).join('')}</div></div>
         <label class="ap-f"><span>기타 요청사항</span><textarea data-af="etc" rows="3" placeholder="추가 요청사항">${fv('etc')}</textarea></label>`)}
@@ -1037,6 +1045,18 @@ function applyPanel() {
     </form>
   </div>
 </section>`;
+}
+// 편집 모드: 세 홀의 장비·서비스 목록을 한꺼번에 보여 주고 고치게 함(한 줄에 하나씩)
+function applyServicesEdit() {
+  const P = 'pages.rental.apply', plain = p => `<p class="ap-elist" data-k="${p}" data-ml="1">${ml(c(p))}</p>`;
+  return Object.keys(APPLY_KEY).map(sp => {
+    const k = APPLY_KEY[sp];
+    const std = k === 'hall' ? plain(`${P}.std.hall`)
+      : `<div class="ap-tags">${factsEquip(k).map(e => `<span>${esc(e)}</span>`).join('')}</div><p class="ap-ehint">대관 안내 › ${sp} 탭의 시설 안내 표(테이블·의자·음향·영상 등)를 고치면 여기도 같이 바뀝니다.</p>`;
+    return `<div class="ap-ebox"><b>${sp}</b>
+      <div class="ap-f"><span>기본 제공 장비${k === 'hall' ? ' <em>한 줄에 하나씩</em>' : ''}</span>${std}</div>
+      <div class="ap-f"><span>추가 서비스 <em>유료 · 한 줄에 하나씩</em></span>${plain(`${P}.paid.${k}`)}</div></div>`;
+  }).join('');
 }
 function redrawApply() {
   const panel = document.querySelector('.tab-panel[data-panel="apply"]');
@@ -1059,7 +1079,7 @@ function hallApplyFields(f) {
   return { showType, rehearsal, roomsUsed, etcRequest: [lines.length ? `[아이엠홀] ${lines.join(' / ')}` : '', etc].filter(Boolean).join('\n') };
 }
 async function submitApply() {
-  const f = applyForm.f, V = APPLY_VENUES[applyForm.space];
+  const f = applyForm.f, V = { paid: applyPaid(applyForm.space) };
   const need = [['org', '단체·기관명을'], ['mgr', '담당자 이름을'], ['tel', '연락처를']].find(([k]) => !String(f[k] || '').trim());
   if (need) { applyForm.err = `${need[1]} 입력해 주십시오.`; redrawApply(); document.querySelector('.ap-err')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const dates = applyForm.dates.filter(d => d.date).map(d => ({ date: d.date, timeStart: d.start || '', timeEnd: d.end || '' }));
