@@ -297,13 +297,16 @@ exports.sendTestEmail = onCall(async (request) => {
 // 공개 캘린더·주간 현황 등은 개인정보를 뺀 이 사본을 읽는다. 문서 id는 원본과 동일.
 // ─────────────────────────────────────────────────────────────
 exports.mirrorPublicReservation = onDocumentWritten('reservations/{id}', async (event) => {
-  const ref = getFirestore().collection('publicReservations').doc(event.params.id);
-  const after = event.data && event.data.after;
-  if (!after || !after.exists) {
+  const db = getFirestore();
+  const ref = db.collection('publicReservations').doc(event.params.id);
+  // 이벤트에 실린 변경 후 값이 아니라 '지금' 원본을 다시 읽어 복사함 — 짧은 시간에 여러 번 바뀌었을 때
+  // 이벤트가 순서가 뒤바뀌어 도착해도 사본이 예전 값(예: 바꾸기 전 공간)으로 남지 않게 함(2026-12-10)
+  const cur = await db.collection('reservations').doc(event.params.id).get();
+  if (!cur.exists) {
     await ref.delete();
     return;
   }
-  await ref.set(toPublicReservation(after.data()));
+  await ref.set(toPublicReservation(cur.data()));
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -477,6 +480,26 @@ exports.kioskCounseling = onCall(async (request) => {
   };
   await db.collection('parkingLogs').add({ ...logBase, result: '열림' });
   return { ok: true, url: cfg.parkingUrl, mode: cfg.mode, room, meeting: logBase.meeting };
+});
+
+// ───────── 다른 팀 공유용 예약 현황 ─────────
+// 관리자가 weekly-calendar.html 화면에서 발급한 열쇠(system/teamCalendar.key)가 맞을 때만 '예약명·인원·시간·기관·공간'을 내려줌.
+// 담당자·청지기 이름, 연락처 등은 함수에서 아예 빼므로 링크가 퍼져도 개인정보는 나가지 않음. 열쇠를 새로 발급하면 이전 링크는 막힘.
+const teamCal = require('./lib/teamCalendar');
+exports.teamCalendar = onCall(async (request) => {
+  const data = request.data || {};
+  const snap = await getFirestore().collection('system').doc('teamCalendar').get();
+  const cfg = snap.exists ? snap.data() : {};
+  if (cfg.enabled === false || !kiosk.keyMatches(data.key, typeof cfg.key === 'string' ? cfg.key : '')) {
+    throw new HttpsError('permission-denied', '공유 링크가 올바르지 않거나 더 이상 사용할 수 없습니다.');
+  }
+  if (!teamCal.validRange(data.from, data.to)) {
+    throw new HttpsError('invalid-argument', '조회 기간이 올바르지 않습니다.');
+  }
+  const q = await getFirestore().collection('reservations').where('date', '>=', data.from).where('date', '<=', data.to).get();
+  const reservations = [];
+  q.forEach((d) => { const r = d.data(); if (r.status === '확정' && !teamCal.isAdminOnlyRoom(r.room)) reservations.push(teamCal.toTeamReservation(d.id, r)); });
+  return { reservations };
 });
 
 // 모임 선택 + 청지기 연락처 뒤 4자리 확인 → 통과하면 기록 후 주차 링크 반환

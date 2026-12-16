@@ -47,6 +47,11 @@ await t('관리자: 변경 신청 열람', getDocs(collection(as(SUB),'changeReq
 await t('외부인(아무 Gmail): 예약 생성 차단', addDoc(collection(as(RAND),'reservations'),{userEmail:RAND,status:'대기'}), false);
 await t('외부인: 남의 예약 수정 차단', updateDoc(doc(as(RAND),'reservations','mine'),{room:'X'}), false);
 await t('외부인: 남의 예약 삭제 차단', deleteDoc(doc(as(RAND),'reservations','mine')), false);
+await t('구성원: 5층 탕비실 신청 차단', addDoc(collection(as(KIM),'reservations'),{userEmail:KIM,status:'대기',room:'5층 탕비실'}), false);
+await t('구성원: 로비 신청 차단', addDoc(collection(as(KIM),'reservations'),{userEmail:KIM,status:'대기',room:'1층 로비'}), false);
+await t('구성원: 본인 대기 예약을 탕비실로 바꾸기 차단', updateDoc(doc(as(KIM),'reservations','mine'),{room:'5층 탕비실'}), false);
+await t('구성원: 5층 소그룹실 신청은 허용', addDoc(collection(as(KIM),'reservations'),{userEmail:KIM,status:'대기',room:'506호'}), true);
+await t('관리자: 탕비실 예약 등록은 허용', addDoc(collection(as(SUB),'reservations'),{userEmail:'',status:'확정',room:'5층 탕비실'}), true);
 await t('구성원: 본인 예약 신청(대기)', addDoc(collection(as(KIM),'reservations'),{userEmail:KIM,status:'대기'}), true);
 await t('구성원: 확정 상태로 신청 차단', addDoc(collection(as(KIM),'reservations'),{userEmail:KIM,status:'확정'}), false);
 await t('구성원: 남의 이메일로 신청 차단', addDoc(collection(as(KIM),'reservations'),{userEmail:'lee@suwoncca.org',status:'대기'}), false);

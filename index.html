@@ -1551,44 +1551,39 @@ html.show-splash{overflow:hidden}
           <div id="m-room-notice" style="display:none;margin-top:14px"></div>
           <section class="ap-step" data-step="1">
           <div class="card">
-            <div class="card-title">공간 <span class="req">*</span></div>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;margin-bottom:10px">
-              <input type="checkbox" id="m-multi-room" onchange="toggleApplyMultiRoom()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
-              <span style="font-size:13px;font-weight:600;color:var(--green)">복수 실 예약</span>
-            </label>
-            <div id="apply-room-chips"></div>
-            <input type="hidden" id="m-room">
+            <div class="card-title">예약 방식 <span class="req">*</span></div>
+            <div class="ap-seg" id="ap-mode-seg">
+              <label><input type="radio" name="ap-mode" value="once" checked onchange="setApMode('once')"><b>1회 예약</b><em>하루만 이용</em></label>
+              <label><input type="radio" name="ap-mode" value="recur" onchange="setApMode('recur')"><b>정기 예약</b><em>매주·격주 등 규칙적으로 반복</em></label>
+              <label><input type="radio" name="ap-mode" value="multi" onchange="setApMode('multi')"><b>비정기 예약</b><em>원하는 날짜를 골라 날짜마다 시간 지정</em></label>
+            </div>
+            <input type="checkbox" id="m-is-recur" onchange="toggleRecur();checkAvail();updateApplySummary()" style="display:none">
+            <input type="checkbox" id="m-is-multi" onchange="toggleMulti()" style="display:none">
+            <div id="m-recur-hint" style="font-size:11px;color:var(--text3);margin:10px 0 0;background:var(--bg2);border-radius:7px;padding:8px 10px">
+              📅 정기·비정기 예약은 최대 4개월(20주)까지 가능합니다.
+            </div>
           </div>
 
           <div class="card">
-            <div id="m-recur-hint" style="font-size:11px;color:var(--text3);margin:-4px 0 12px;background:var(--bg2);border-radius:7px;padding:8px 10px">
-              📅 복수 예약(정기·비정기)은 첫 날짜부터 마지막 날짜까지 최대 4개월(20주)까지만 가능합니다.
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
-              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none">
-                <input type="checkbox" id="m-is-recur" onchange="toggleRecur();checkAvail();updateApplySummary()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
-                <span style="font-size:13px;font-weight:600;color:var(--green)">복수 예약(정기)</span>
-              </label>
-              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none">
-                <input type="checkbox" id="m-is-multi" onchange="toggleMulti()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
-                <span style="font-size:13px;font-weight:600;color:var(--green)">복수 예약(비정기)</span>
-              </label>
-            </div>
+            <div class="card-title">날짜 · 시간 <span class="req">*</span></div>
+            <div class="ap-sec">
             <!-- 비정기 날짜 추가 UI -->
             <div id="m-multi-wrap" style="display:none;margin-bottom:10px">
-              <div class="lbl">날짜·시간 추가 <span class="req">*</span></div>
-              <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
-                <input type="date" id="m-multi-date-input" style="flex:1 1 130px;min-width:130px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px">
-                <select id="m-multi-start-input" onchange="onMultiStartChange()" style="padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px"></select>
-                <span style="align-self:center;color:var(--text3)">~</span>
-                <select id="m-multi-end-input" style="padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px"></select>
-                <button type="button" onclick="document.getElementById('m-multi-date-input').value=tsToday()" style="font-size:10px;padding:0 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);color:var(--blue);cursor:pointer;font-weight:600;white-space:nowrap">오늘</button>
-                <button type="button" class="btn btn-ghost" onclick="addMultiDate()" style="white-space:nowrap;padding:6px 12px">+ 추가</button>
+              <div class="lbl">날짜 선택 <span class="req">*</span></div>
+              <div class="mdc-wrap">
+                <div id="m-multi-cal" class="mdc"></div>
+                <div id="m-multi-date-list" class="mdc-list"></div>
               </div>
-              <div id="m-multi-date-list"></div>
+              <div class="mdc-time">
+                <span>새로 고르는 날짜의 이용 시간</span>
+                <select id="m-multi-start-input" onchange="onMultiStartChange()"></select>
+                <span>~</span>
+                <select id="m-multi-end-input"></select>
+                <button type="button" class="mdc-btn" onclick="applyTimeToAll('m')">선택한 날짜 전체에 적용</button>
+              </div>
               <div style="margin-top:10px;font-size:11px;color:var(--text2);background:var(--bg2);border-radius:7px;padding:8px 10px;line-height:1.6">
-                💡 예약 상황에 따라 다른 실로 배정되실 수 있습니다.<br>
-                희망하시는 날짜에 특정 실을 원하실 경우 요청 사항에 남겨 주시기 바랍니다.
+                💡 예약 상황에 따라 다른 실로 배정될 수 있습니다.<br>
+                원하는 실이 있으면 추가 요청사항에 적어 주시기 바랍니다.
               </div>
             </div>
             <div class="fl" id="m-date-row">
@@ -1603,6 +1598,7 @@ html.show-splash{overflow:hidden}
                 <input type="date" id="m-end-date" onchange="checkAvail();updateApplySummary();renderRecurExcludeList()">
               </div>
             </div>
+            <div id="m-range-cal" class="mdc mdc-range" style="display:none"></div>
             <div class="fg" id="m-recur-wrap" style="display:none">
               <div class="lbl">반복 유형</div>
               <select id="m-recur" onchange="checkAvail();updateApplySummary();renderRecurWeekdayList();renderRecurExcludeList()">
@@ -1616,14 +1612,33 @@ html.show-splash{overflow:hidden}
               <div id="m-recur-weekday-list" style="display:flex;gap:6px;flex-wrap:wrap"></div>
             </div>
             <div class="fg" id="m-recur-exclude-wrap" style="display:none">
-              <div class="lbl">제외할 날짜 <span style="font-weight:400;color:var(--text3);font-size:11px">(선택 — 필요 없는 날짜는 체크 해제)</span></div>
+              <div class="lbl" id="m-recur-exclude-lbl">예약될 날짜 <span style="font-weight:400;color:var(--text3);font-size:11px">(빼려는 날짜를 누르면 제외됩니다)</span></div>
               <div id="m-recur-exclude-list" style="display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)"></div>
             </div>
+            </div>
+            <div class="ap-sec ap-sec-time">
+            <div class="ap-sec-t">시간</div>
             <div class="fl" id="m-time-row">
               <div class="fg"><div class="lbl">시작 시간 <span class="req">*</span></div><select id="m-start" onchange="onStartChange()"></select></div>
               <div class="fg"><div class="lbl">종료 시간 <span class="req">*</span></div><select id="m-end"   onchange="checkAvail();updateApplySummary()"></select></div>
             </div>
             <div id="m-avail"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">공간 <span class="req">*</span></div>
+            <div class="ap-seg" id="ap-room-seg">
+              <label><input type="radio" name="ap-room-mode" value="single" checked onchange="setApRoomMode('single')"><b>한 곳 선택</b><em>원하는 공간을 직접 고름</em></label>
+              <label id="ap-room-multi-lbl"><input type="radio" name="ap-room-mode" value="multi" onchange="setApRoomMode('multi')"><b>여러 실 선택</b><em>5층 소그룹실을 같은 일정으로 함께</em></label>
+              <label><input type="radio" name="ap-room-mode" value="flex" onchange="setApRoomMode('flex')"><b>공실 희망</b><em>관리자가 빈 공간을 배정</em></label>
+            </div>
+            <input type="checkbox" id="m-multi-room" onchange="toggleApplyMultiRoom()" style="display:none">
+            <div class="ap-sec" id="ap-room-chips-sec" style="margin-top:12px">
+              <div class="ap-sec-t">공간 선택</div>
+              <div id="apply-room-chips"></div>
+              <input type="hidden" id="m-room">
+            </div>
           </div>
 
           </section>
@@ -2238,6 +2253,25 @@ html.show-splash{overflow:hidden}
           <div class="card-title">실행 결과</div>
           <div id="hc-result"></div>
         </div>
+
+        <div class="card">
+          <div class="card-title">공개 예약 사본 다시 만들기</div>
+          <div style="font-size:12.5px;color:var(--text2);line-height:1.7;margin-bottom:14px;background:var(--blue-lt);border-radius:8px;padding:10px 12px">
+            일반 이용자의 '예약 현황'은 개인정보를 뺀 <b>공개 사본</b>을 읽습니다. 관리자 화면과 이용자 화면의 예약이 서로 다르게 보이면
+            (예: 없는 예약이 보이거나 공간을 바꾼 예약이 안 보임) 아래 버튼으로 <b>원본 예약 기준으로 사본 전체를 다시 만들 수 있습니다.</b>
+            원본 예약은 바뀌지 않으며, 원본에 없는 사본만 지워집니다. 예약 수에 따라 몇십 초 걸릴 수 있습니다.
+          </div>
+          <div id="pm-status" style="font-size:12px;color:var(--text3);margin-bottom:12px"></div>
+          <button class="btn btn-primary" id="pm-run-btn" onclick="rebuildPublicMirror()">🔄 공개 사본 다시 만들기</button>
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">날짜별로 원본과 사본 비교하기</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <input type="date" id="pm-date" style="padding:6px 8px;border:1px solid var(--border);border-radius:7px">
+              <button class="btn btn-ghost" onclick="comparePublicMirror()">비교</button>
+            </div>
+            <div id="pm-cmp" style="margin-top:10px;font-size:12.5px;line-height:1.7"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2480,6 +2514,10 @@ html.show-splash{overflow:hidden}
           <input type="checkbox" id="e-is-multi" onchange="toggleEditMulti()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
           <span style="font-size:13px;font-weight:600;color:var(--green)">비정기 예약 (날짜별 다른 일정)</span>
         </label>
+        <label id="e-multiroom-label" style="display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;margin:0">
+          <input type="checkbox" id="e-is-multiroom" onchange="toggleEditMultiRoom()" style="width:15px;height:15px;flex-shrink:0;cursor:pointer">
+          <span style="font-size:13px;font-weight:600;color:var(--green)">여러 실 선택 (같은 일정을 여러 공간에 한 번에 등록)</span>
+        </label>
       </div>
       <div id="e-recur-opts" style="display:none">
         <div class="fg" style="margin-bottom:8px">
@@ -2492,21 +2530,25 @@ html.show-splash{overflow:hidden}
         </div>
       </div>
       <div id="e-multi-wrap" style="display:none">
-        <div class="lbl">날짜·시간 추가 <span class="req">*</span></div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
-          <input type="date" id="e-multi-date-input" style="flex:1 1 130px;min-width:130px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px">
-          <select id="e-multi-start-input" onchange="onEditMultiStartChange()" style="padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px"></select>
-          <span style="align-self:center;color:var(--text3)">~</span>
-          <select id="e-multi-end-input" style="padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px"></select>
-          <button type="button" class="btn btn-ghost" onclick="addEditMultiDate()" style="white-space:nowrap;padding:6px 12px">+ 추가</button>
+        <div class="lbl">날짜·시간 선택 <span class="req">*</span></div>
+        <div class="mdc-wrap">
+          <div id="e-multi-cal" class="mdc"></div>
+          <div id="e-multi-date-list" class="mdc-list"></div>
         </div>
-        <div id="e-multi-date-list"></div>
+        <div class="mdc-time">
+          <span>새로 고르는 날짜의 이용 시간</span>
+          <select id="e-multi-start-input" onchange="onEditMultiStartChange()"></select>
+          <span>~</span>
+          <select id="e-multi-end-input"></select>
+          <button type="button" class="mdc-btn" onclick="applyTimeToAll('e')">선택한 날짜 전체에 적용</button>
+        </div>
       </div>
     </div>
     <div class="fl" id="e-date-row-wrap">
       <div class="fg"><div class="lbl" id="e-date-lbl">날짜 <span class="req">*</span></div><input type="date" id="e-date" onchange="checkEditAvail();onJihyeNightsInput()"></div>
       <div class="fg" id="e-end-date-wrap" style="display:none"><div class="lbl">종료 날짜 <span class="req">*</span></div><input type="date" id="e-end-date" onchange="checkEditAvail()"></div>
     </div>
+    <div id="e-range-cal" class="mdc mdc-range" style="display:none"></div>
     <div id="e-jihye-details" style="display:none">
       <div style="font-size:12px;font-weight:700;color:var(--blue);margin-bottom:8px">🛏 지혜홀 세부사항</div>
       <div class="fg" id="e-jihye-nights-wrap">
@@ -2852,7 +2894,7 @@ let lastRescheduleIds = []; // 선택 일정 변경 저장 직후, 변경 안내
 let spaceEditId = null;
 let spaceFilterCap = false, spaceFilterTV = false, spaceAvailResult = null, spaceNameFilter = '', spaceFloorFilter = '', spaceCategoryFilter = '';
 let applyRoom = '', editRoom = '';
-let applyMultiRooms = []; // 복수 실 예약(5층 소그룹실만) 시 선택된 실 목록
+let applyMultiRooms = []; // 여러 실 선택(5층 소그룹실만) 시 선택된 실 목록
 let pubWeekOffset = 0, pubTab = '5f';
 let listStatusTab = '', listWeekFilter = false;
 let listSortCol = 'createdAt', listSortDir = -1; // 기본: 신청일(createdAt) 내림차순 — 최근 신청 건이 최상단
@@ -3060,7 +3102,7 @@ function showLastMinuteNotice() {
     `예약을 희망하실 경우, 유선 또는 카카오톡 채널 '아이엠센터'로 문의해주시기 바랍니다. (070-7018-1439)`;
   openModal('modal-info');
 }
-// 정기 예약(복수 예약-정기)은 시작일~종료일 간격이 4개월(20주=140일)을 넘을 수 없음
+// 정기 예약은 시작일~종료일 간격이 4개월(20주=140일)을 넘을 수 없음
 const RECUR_MAX_SPAN_DAYS = 140;
 function recurSpanTooLong(startDate, endDate) {
   if (!startDate || !endDate) return false;
@@ -3148,16 +3190,26 @@ window.googleLogin = async (fromModal = false) => {
   try {
     // Safari(iOS·macOS)는 ITP로 인해 redirect 시 sessionStorage가 초기화됨 → popup 사용
     // Android 비-Safari 브라우저는 redirect가 더 안정적
-    if (isAndroid && !isSafari) {
-      await setPersistence(auth, browserLocalPersistence);
-      await signInWithRedirect(auth, provider);
-      // 이후 페이지 새로고침 → getRedirectResult 에서 처리
-    } else {
-      // Safari(iOS 포함), 데스크톱: popup 방식
-      // 도메인·허용 계정 판정은 onAuthStateChanged에서 Firestore(admins/allowedUsers)까지 확인해 일괄 처리함
-      // (여기서 하드코딩된 ADMIN_EMAILS만 보고 미리 signOut 하면, Firestore로 등록된 관리자·외부 허용 사용자가
-      //  onAuthStateChanged의 최종 판정 전에 잘못 로그아웃되는 문제가 있었음)
+    // 도메인·허용 계정 판정은 onAuthStateChanged에서 Firestore(admins/allowedUsers)까지 확인해 일괄 처리함
+    // (여기서 하드코딩된 ADMIN_EMAILS만 보고 미리 signOut 하면, Firestore로 등록된 관리자·외부 허용 사용자가
+    //  onAuthStateChanged의 최종 판정 전에 잘못 로그아웃되는 문제가 있었음)
+    const startedAt = Date.now();
+    try {
+      // 2026-12-15: 안드로이드(비 Safari)도 팝업을 먼저 시도함. 리디렉션은 제3자 저장소 차단 브라우저에서
+      // 돌아온 뒤 실패('missing initial state')하는 경우가 있어, 팝업이 막히거나 지원되지 않을 때만 리디렉션으로 넘어감
       await signInWithPopup(auth, provider);
+    } catch (pe) {
+      const fallbackCodes = ['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'];
+      if (isAndroid && !isSafari && fallbackCodes.includes(pe && pe.code)) {
+        await setPersistence(auth, browserLocalPersistence);
+        await signInWithRedirect(auth, provider);
+        // 이후 페이지 새로고침 → getRedirectResult 에서 처리
+      } else if (pe && pe.code === 'auth/popup-closed-by-user' && Date.now() - startedAt < 4000) {
+        // 4초 안에 창이 닫힘 = 사용자가 취소했다기보다 브라우저·확장 프로그램이 닫았을 가능성 → 조용히 넘기지 않고 안내
+        showLoginMsg('로그인 창이 바로 닫혔습니다. 팝업 차단과 쿠키(제3자 쿠키) 차단을 풀고, 크롬·사파리에서 다시 시도해 주시기 바랍니다.');
+      } else {
+        throw pe;
+      }
     }
   } catch (e) {
     if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') {
@@ -3313,12 +3365,14 @@ onAuthStateChanged(auth, async user => {
 // Cloud Function이 예약이 바뀔 때마다 개인정보를 뺀 사본을 갱신한다.
 // 기존 예약 전체를 처음 복사하거나 사본 구조가 바뀐 경우(버전 증가)에만,
 // 관리자 로그인 시 system/publicMirrorRequest를 써서 서버에 전체 재생성을 요청한다.
-const PUBLIC_MIRROR_VERSION = 1; // functions/lib/publicReservation.js 와 같은 값 유지
+const PUBLIC_MIRROR_VERSION = 2; // functions/lib/publicReservation.js 와 같은 값 유지
 async function ensurePublicMirror() {
   try {
     const st = await getDoc(doc(db, 'system', 'publicMirror'));
     const d = st.exists() ? st.data() : null;
-    if (d && d.state === 'running') return;
+    // 진행 중이라고 적힌 지 15분이 넘었으면 중간에 멈춘 것으로 보고 다시 요청함(예전엔 영원히 '진행 중'으로 남아 재생성이 안 될 수 있었음)
+    const startedMs = d && d.startedAt && d.startedAt.toMillis ? d.startedAt.toMillis() : 0;
+    if (d && d.state === 'running' && startedMs && Date.now() - startedMs < 15 * 60 * 1000) return;
     if (d && d.state === 'done' && (d.version || 0) >= PUBLIC_MIRROR_VERSION) return;
     await setDoc(doc(db, 'system', 'publicMirrorRequest'), {
       version: PUBLIC_MIRROR_VERSION, requestedAt: serverTimestamp(), by: curUser?.email || ''
@@ -3326,6 +3380,56 @@ async function ensurePublicMirror() {
     console.info('[publicMirror] 공개용 예약 사본 전체 재생성을 요청했습니다');
   } catch (e) { console.warn('[publicMirror] 점검 실패', e); }
 }
+
+// 공개 예약 사본 상태 표시 + 수동 재생성 요청(관리자 전용 — system/* 는 관리자만 읽기·쓰기)
+window.renderMirrorStatus = async () => {
+  const el = document.getElementById('pm-status'); if (!el) return;
+  el.textContent = '불러오는 중…';
+  try {
+    const st = await getDoc(doc(db, 'system', 'publicMirror'));
+    if (!st.exists()) { el.textContent = '아직 만든 기록이 없습니다.'; return; }
+    const d = st.data();
+    const fin = d.finishedAt && d.finishedAt.toDate ? d.finishedAt.toDate().toLocaleString('ko-KR') : '';
+    el.textContent = d.state === 'running'
+      ? '지금 다시 만드는 중입니다… 잠시 뒤 이 화면을 다시 열어 확인해 주시기 바랍니다.'
+      : `마지막 재생성: ${fin || '기록 없음'} · 예약 ${d.count ?? '?'}건 · 원본에 없어 지운 사본 ${d.removed ?? 0}건 (버전 ${d.version ?? '?'})`;
+  } catch (e) { el.textContent = '상태를 불러오지 못했습니다: ' + e.message; }
+};
+// 한 날짜의 원본(reservations)과 공개 사본(publicReservations)을 나란히 비교 — 이용자 화면에만 보이는 '없는 예약'을 찾는 용도
+window.comparePublicMirror = async () => {
+  const ds = document.getElementById('pm-date')?.value; const out = document.getElementById('pm-cmp');
+  if (!out) return;
+  if (!ds) { out.textContent = '날짜를 선택해 주시기 바랍니다.'; return; }
+  out.textContent = '비교 중…';
+  try {
+    const [a, b] = await Promise.all([
+      getDocs(query(collection(db, 'reservations'), where('date', '==', ds))),
+      getDocs(query(collection(db, 'publicReservations'), where('date', '==', ds)))
+    ]);
+    const src = new Map(a.docs.map(d => [d.id, d.data()])), pub = new Map(b.docs.map(d => [d.id, d.data()]));
+    const conf = m => [...m.values()].filter(x => x.status === '확정').length;
+    const line = (id, x) => `<div style="padding:3px 0;border-bottom:1px solid var(--border)"><b>${esc(x.room || '')}</b> ${esc(x.start || '')}–${esc(x.end || '')} · ${esc(x.status || '')} · ${esc(x.purpose || x.type || '')} <span style="color:var(--text3)">(${esc(id)})</span></div>`;
+    const onlyPub = [...pub].filter(([id]) => !src.has(id));
+    const onlySrc = [...src].filter(([id]) => !pub.has(id));
+    const diff = [...src].filter(([id, x]) => pub.has(id) && ['room', 'start', 'end', 'status'].some(k => (x[k] ?? '') !== (pub.get(id)[k] ?? '')));
+    out.innerHTML = `<div><b>${esc(ds)}</b> · 원본 ${src.size}건(확정 ${conf(src)}) · 사본 ${pub.size}건(확정 ${conf(pub)})</div>` +
+      (onlyPub.length ? `<div style="margin-top:8px;color:#A32D2D;font-weight:700">원본에 없는데 사본에만 있는 예약 ${onlyPub.length}건 (이용자 화면에만 보이는 유령 예약)</div>${onlyPub.map(([id, x]) => line(id, x)).join('')}` : '') +
+      (onlySrc.length ? `<div style="margin-top:8px;color:#854F0B;font-weight:700">원본에는 있는데 사본에 없는 예약 ${onlySrc.length}건</div>${onlySrc.map(([id, x]) => line(id, x)).join('')}` : '') +
+      (diff.length ? `<div style="margin-top:8px;color:#854F0B;font-weight:700">원본과 사본의 공간·시간·상태가 다른 예약 ${diff.length}건</div>${diff.map(([id, x]) => line(id, x) + `<div style="font-size:11.5px;color:var(--text3)">사본: ${esc(pub.get(id).room || '')} ${esc(pub.get(id).start || '')}–${esc(pub.get(id).end || '')} ${esc(pub.get(id).status || '')}</div>`).join('')}` : '') +
+      (!onlyPub.length && !onlySrc.length && !diff.length ? '<div style="margin-top:6px;color:#3B6D11;font-weight:700">원본과 사본이 같습니다.</div>' : '');
+  } catch (e) { out.textContent = '비교하지 못했습니다: ' + e.message; }
+};
+window.rebuildPublicMirror = async () => {
+  if (!isAdmin) return;
+  if (!confirm('원본 예약을 기준으로 공개 예약 사본 전체를 다시 만듭니다. 계속하시겠습니까?')) return;
+  const btn = document.getElementById('pm-run-btn'); if (btn) { btn.disabled = true; btn.textContent = '요청 중…'; }
+  try {
+    await setDoc(doc(db, 'system', 'publicMirrorRequest'), { version: PUBLIC_MIRROR_VERSION, requestedAt: serverTimestamp(), by: curUser?.email || '' });
+    T('다시 만들기를 요청했습니다. 잠시 뒤 상태를 확인해 주시기 바랍니다', '#3B6D11');
+    setTimeout(() => window.renderMirrorStatus(), 8000);
+  } catch (e) { T('요청 실패: ' + e.message, '#A32D2D'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = '🔄 공개 사본 다시 만들기'; } }
+};
 
 async function trackLoginUser(user, isAdminUser) {
   try {
@@ -3690,13 +3794,23 @@ window.renderRevisions = async () => {
   const note = document.getElementById('rev-filter-note');
   if (note) {
     note.style.display = fid ? '' : 'none';
-    note.innerHTML = fid ? `선택한 예약 1건의 이력만 보는 중입니다. <a href="#" onclick="openRevisions('');return false" style="color:var(--blue);font-weight:700">전체 이력 보기</a>` : '';
+    note.innerHTML = fid ? `선택한 예약이 포함된 변경 이력만 보는 중입니다(같은 정기 묶음에서 함께 바뀐 회차 포함). <a href="#" onclick="openRevisions('');return false" style="color:var(--blue);font-weight:700">전체 이력 보기</a>` : '';
   }
   try {
     const col = collection(db, 'reservationRevisions');
-    const q = fid ? query(col, where('reservationId', '==', fid)) : query(col, fb.orderBy('changedAt', 'desc'), fb.limit(300));
-    const snap = await getDocs(q);
-    revCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => revMs(b) - revMs(a));
+    if (fid) {
+      // 정기 예약을 한꺼번에 바꾼 경우 이 예약의 이력만 가져오면 '1건'으로만 보여 1건만 복구되므로,
+      // 같은 정기 묶음(recurGroup)의 이력을 함께 불러와 묶음으로 보여줌(화면에는 이 예약이 들어 있는 묶음만 남김)
+      const own = (await getDocs(query(col, where('reservationId', '==', fid)))).docs.map(d => ({ id: d.id, ...d.data() }));
+      const gids = [...new Set(own.map(x => x.recurGroup).filter(Boolean))];
+      const more = await Promise.all(gids.map(gid => getDocs(query(col, where('recurGroup', '==', gid)))));
+      const byId = new Map(own.map(x => [x.id, x]));
+      more.forEach(sn => sn.docs.forEach(d => { if (!byId.has(d.id)) byId.set(d.id, { id: d.id, ...d.data() }); }));
+      revCache = [...byId.values()].sort((a, b) => revMs(b) - revMs(a));
+    } else {
+      const snap = await getDocs(query(col, fb.orderBy('changedAt', 'desc'), fb.limit(300)));
+      revCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => revMs(b) - revMs(a));
+    }
   } catch (e) {
     console.error('renderRevisions', e);
     el.innerHTML = '<div style="color:var(--red);font-size:13px">이력을 불러오지 못했습니다: ' + esc(e.message) + '</div>';
@@ -3712,12 +3826,25 @@ function drawRevisions() {
   const list = revCache.filter(x => revKind === 'all' || x.kind === revKind);
   // 정기 예약을 한 번에 바꾼 건(같은 정기 묶음·같은 종류·2분 이내)은 한 묶음으로
   revGroups = [];
+  // 같은 정기 묶음·같은 종류·2분 이내는 한 묶음(중간에 다른 예약의 이력이 끼어 있어도 묶음).
+  // 정기 묶음이 없는 일괄 변경(선택 일정 변경 등)은 같은 종류·같은 항목을 바꾼 것끼리 20초 이내만 묶음
+  const openGroups = new Map();
   list.forEach(it => {
-    const g = revGroups[revGroups.length - 1];
-    if (g && it.recurGroup && g.recurGroup === it.recurGroup && g.kind === it.kind && (g.lastMs - revMs(it)) <= 120000) {
+    const sig = it.recurGroup ? '' : (it.kind === '수정' ? (it.changes || []).map(c => c.k).sort().join(',') : '');
+    const key = it.recurGroup ? `${it.kind}|r|${it.recurGroup}` : (sig ? `${it.kind}|s|${sig}` : '');
+    const win = it.recurGroup ? 120000 : 20000;
+    const g = key ? openGroups.get(key) : null;
+    if (g && (g.lastMs - revMs(it)) <= win) {
       g.items.push(it); g.lastMs = revMs(it);
-    } else revGroups.push({ kind: it.kind, recurGroup: it.recurGroup || '', items: [it], lastMs: revMs(it) });
+    } else {
+      const ng = { kind: it.kind, recurGroup: it.recurGroup || '', items: [it], lastMs: revMs(it) };
+      revGroups.push(ng);
+      if (key) openGroups.set(key, ng);
+    }
   });
+  // 한 예약의 이력을 보는 중이면 그 예약이 들어 있는 묶음만 남김
+  const fidNow = window._revFilterId || '';
+  if (fidNow) revGroups = revGroups.filter(g => g.items.some(i => i.reservationId === fidNow));
   if (!revGroups.length) { el.innerHTML = '<div style="color:var(--text3);font-size:13px;padding:8px 0">기록된 변경·삭제 이력이 없습니다.</div>'; return; }
   el.innerHTML = revGroups.map((g, gi) => {
     const first = g.items[0], n = g.items.length;
@@ -3725,7 +3852,7 @@ function drawRevisions() {
     const when = revMs(first) ? new Date(revMs(first)).toLocaleString('ko-KR') : '';
     const dates = g.items.map(i => (i.summary || {}).date).filter(Boolean).sort();
     const title = n > 1
-      ? `${esc(sm.room || '')} 외 정기 예약 ${n}건 (${esc(dates[0] || '')} ~ ${esc(dates[dates.length - 1] || '')})`
+      ? `${esc(sm.room || '')} 외 ${g.recurGroup ? '정기 예약' : '함께 바꾼 예약'} ${n}건 (${esc(dates[0] || '')} ~ ${esc(dates[dates.length - 1] || '')})`
       : `${esc(sm.room || '')} · ${esc(sm.date || '')} ${esc(sm.start || '')}–${esc(sm.end || '')}`;
     const sub = [sm.type, sm.purpose, sm.managerName].filter(Boolean).map(esc).join(' · ');
     let body = '';
@@ -4386,7 +4513,7 @@ const ROOM_CHIP_LABEL = {
 const SELF_SERVICE_EXCLUDED_ROOMS = ['아이엠홀', '지혜홀'];
 // 이름에 "로비"·"탕비실"이 들어간 공간(1층 로비, B1 로비, 5층 탕비실 등)은 정확한 이름 표기와 상관없이 항상 제외 —
 // 관리자 "+ 예약 추가" 모달·공간 관리에서만 다룸
-const isSelfServiceExcluded = (name) => SELF_SERVICE_EXCLUDED_ROOMS.includes(name) || /로비|탕비실/.test(name || '');
+const isSelfServiceExcluded = (name) => SELF_SERVICE_EXCLUDED_ROOMS.includes(name) || /로비|탕비/.test(name || '');
 // 아래쪽 별도 <script>(모듈 아님)에서도 써야 해서 window에도 노출 (module 스크립트는 스코프가 분리됨)
 window.isSelfServiceExcluded = isSelfServiceExcluded;
 const publicSpaces = () => spaces.filter(s => !window.isSelfServiceExcluded(s.name));
@@ -4421,7 +4548,11 @@ function buildRoomChips() {
   // 편집 모달: 층별 그룹 유지
   function editChipsHtml() {
     const floors = {};
-    spaceSort(spaces).forEach(s => { if (!floors[s.floor]) floors[s.floor] = []; floors[s.floor].push(s); });
+    // 관리자가 아니면(= 본인 '대기' 예약을 수정하는 일반 사용자) 신청 제외 공간은 고를 수 없음 —
+    // 이미 그 공간으로 잡힌 예약이면 현재 공간만 그대로 보여줌
+    const curEditRoom = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
+    spaceSort(spaces).filter(s => isAdmin || !isSelfServiceExcluded(s.name) || s.name === curEditRoom)
+      .forEach(s => { if (!floors[s.floor]) floors[s.floor] = []; floors[s.floor].push(s); });
     let html = '';
     Object.entries(floors).forEach(([fl, sps]) => {
       html += labelTag(fl);
@@ -4433,10 +4564,9 @@ function buildRoomChips() {
 
   const applyC = document.getElementById('apply-room-chips');
   const editC  = document.getElementById('e-room-chips');
-  if (applyC) applyC.innerHTML =
-    `<div style="margin-bottom:8px"><span class="rc" id="arc-공실 희망" onclick="selApplyRoom('공실 희망')" style="background:var(--green);color:#fff;font-weight:700;border-color:var(--green);margin:0">공실 희망</span></div>` +
-    applyChipsHtml();
+  if (applyC) applyC.innerHTML = applyChipsHtml();
   if (editC) editC.innerHTML = editChipsHtml();
+  if (window.updateRoomDim) window.updateRoomDim();
 }
 
 function populateRoomFilter() {
@@ -4521,7 +4651,7 @@ window.go = (page) => {
     }
   }
   if (page === 'public')        { pubWeekOffset = 0; renderPubCal(); }
-  if (page === 'apply')         { resetApply(); initTimeSelects('m-start', 'm-end'); buildRoomChips(); }
+  if (page === 'apply')         { resetApply(); initTimeSelects('m-start', 'm-end'); buildRoomChips(); ['m-date', 'm-end-date'].forEach(id => { const e = document.getElementById(id); if (e) e.min = tsToday(); }); }
   if (page === 'mylist') renderMyList();
   if (page === 'dashboard')      renderDashboard();
   if (page === 'list')           renderList();
@@ -4534,7 +4664,7 @@ window.go = (page) => {
   if (page === 'blocked')        renderBlockedDates();
   if (page === 'orgs')           renderOrgs();
   if (page === 'memo')           renderMemo?.();
-  if (page === 'storage-cleanup') { renderStorageCleanup(); renderHistoryCleanup(); }
+  if (page === 'storage-cleanup') { renderStorageCleanup(); renderHistoryCleanup(); renderMirrorStatus(); }
   if (page === 'revisions')      renderRevisions();
   if (page === 'change-requests') renderChangeRequests();
 };
@@ -5161,7 +5291,25 @@ window.renderRecurWeekdayList = () => {
 // 정기 예약(신청) 중 특정 회차 날짜만 제외하고 싶을 때 사용 — 신청 폼 전용 상태
 let recurExcludedDates = new Set();
 window.toggleRecurExcludeDate = (d, checked) => {
-  if (checked) recurExcludedDates.delete(d); else recurExcludedDates.add(d);
+  applyRecurExclude(d, !checked);
+};
+// 날짜 하나를 제외/복원. 종료 날짜를 제외하면 종료 날짜를 '남은 마지막 예약 날짜'로 자동으로 당김(제외한 날짜는 기간 밖이 됨)
+window.applyRecurExclude = (d, exclude) => {
+  if (exclude) recurExcludedDates.add(d); else recurExcludedDates.delete(d);
+  const endEl = document.getElementById('m-end-date');
+  const st = document.getElementById('m-date')?.value, en = endEl?.value;
+  if (exclude && st && en && d === en) {
+    const rc = document.getElementById('m-recur')?.value || 'weekly';
+    const left = generateAvailDates(st, en, rc, activeRecurWeekdays(rc)).filter(x => !recurExcludedDates.has(x));
+    if (left.length) {
+      const newEnd = left[left.length - 1];
+      recurExcludedDates.delete(d);
+      endEl.value = newEnd;
+      endEl.dispatchEvent(new Event('change', { bubbles: true }));   // 입력칸 onchange가 목록·요약·달력을 다시 그림
+      return;
+    }
+  }
+  renderRecurExcludeList();
   updateApplySummary();
 };
 window.renderRecurExcludeList = () => {
@@ -5180,14 +5328,20 @@ window.renderRecurExcludeList = () => {
   recurExcludedDates.forEach(d => { if (!dates.includes(d)) recurExcludedDates.delete(d); });
   if (dates.length <= 1) { wrap.style.display = 'none'; listEl.innerHTML = ''; return; }
   wrap.style.display = '';
-  listEl.innerHTML = dates.map(d => {
+  const kept = dates.filter(d => !recurExcludedDates.has(d));   // 제외한 날짜는 이 목록에서 빠짐(되돌리기는 위 달력에서 그 날짜를 다시 누름)
+  listEl.innerHTML = kept.length ? kept.map(d => {
     const dt = new Date(d + 'T00:00:00');
     const lbl = `${dt.getMonth()+1}/${dt.getDate()}(${DOWS_KR_MULTI[dt.getDay()]})`;
     const excluded = recurExcludedDates.has(d);
-    return `<label style="display:flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:6px;background:${excluded?'var(--bg)':'var(--green-lt)'};color:${excluded?'var(--text3)':'var(--green)'};cursor:pointer;user-select:none">
-      <input type="checkbox" ${excluded?'':'checked'} onchange="toggleRecurExcludeDate('${d}', this.checked)" style="width:12px;height:12px;cursor:pointer">${lbl}
+    return `<label style="display:flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border-radius:6px;background:${excluded?'#fbeaea':'var(--green-lt)'};color:${excluded?'#A32D2D':'var(--green)'};${excluded?'text-decoration:line-through;':''}cursor:pointer;user-select:none">
+      <input type="checkbox" ${excluded?'':'checked'} onchange="toggleRecurExcludeDate('${d}', this.checked)" style="width:12px;height:12px;cursor:pointer">${excluded?'':'✓ '}${lbl}${excluded?' 제외':''}
     </label>`;
-  }).join('');
+  }).join('') : '<div style="font-size:13px;color:#A32D2D;padding:4px 2px">모든 날짜가 제외되었습니다. 위 달력에서 날짜를 눌러 되돌릴 수 있습니다.</div>';
+  const lblEl = document.getElementById('m-recur-exclude-lbl');
+  if (lblEl) {
+    const ex = dates.filter(d => recurExcludedDates.has(d)).length;
+    lblEl.innerHTML = `예약될 날짜 <b>${dates.length - ex}회</b>` + (ex ? ` <span style="color:#A32D2D;font-weight:600">(제외 ${ex}일)</span>` : '') + ' <span style="font-weight:400;color:var(--text3);font-size:11px">— 빼려는 날짜를 누르면 제외됩니다</span>';
+  }
 };
 
 window.runAvailSearch = () => {
@@ -5501,7 +5655,7 @@ window.updateRoomNotice = updateRoomNotice;
 window.selApplyRoom = (name) => {
   const multiRoomMode = document.getElementById('m-multi-room')?.checked;
   if (multiRoomMode) {
-    if (!SG_MULTI_ROOMS.includes(name)) { T('복수 실 예약은 5층 소그룹실만 가능합니다', '#A32D2D'); return; }
+    if (!SG_MULTI_ROOMS.includes(name)) { T('여러 실 선택은 5층 소그룹실만 가능합니다', '#A32D2D'); return; }
     const idx = applyMultiRooms.indexOf(name);
     if (idx === -1) applyMultiRooms.push(name); else applyMultiRooms.splice(idx, 1);
     document.querySelectorAll('[id^=arc-]').forEach(c => c.classList.remove('sel'));
@@ -5586,6 +5740,61 @@ window.setRecurRoomOverride = (d, val) => {
   if (val) editRecurRoomOverrides[d] = val; else delete editRecurRoomOverrides[d];
   checkEditAvail();
 };
+// 관리자 예약 추가의 '여러 실 선택'(신규 등록 전용): 같은 일정을 여러 공간에 각각 예약으로 만듦
+// 지혜홀(숙박)·아이엠홀(공연장 세부 항목)은 입력 모델이 달라 함께 고를 수 없음
+let editRooms = [];
+const EDIT_MULTIROOM_EXCLUDED = ['지혜홀', '아이엠홀'];
+const editMultiRoomOn = () => !editId && !!document.getElementById('e-is-multiroom')?.checked;
+function syncEditRoomChips() {
+  document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
+  const list = editMultiRoomOn() ? editRooms : (editRoom ? [editRoom] : []);
+  list.forEach(n => { const el = document.getElementById('erc-' + n); if (el) el.classList.add('sel'); });
+}
+window.toggleEditMultiRoom = () => {
+  const on = editMultiRoomOn();
+  editRecurRoomOverrides = {};
+  if (on) {
+    // 지금 고른 공간이 함께 못 고르는 공간이면 선택을 비움
+    if (EDIT_MULTIROOM_EXCLUDED.includes(editRoom)) { editRoom = ''; document.getElementById('e-room').value = ''; applyRoomFieldVisibility('', true); }
+    editRooms = editRoom ? [editRoom] : [];
+  } else {
+    editRoom = editRooms[0] || editRoom || '';
+    document.getElementById('e-room').value = editRoom;
+    editRooms = [];
+  }
+  syncEditRoomChips();
+  checkEditAvail();
+};
+// 여러 실 모드의 날짜 목록 — 일정이 아직 덜 정해졌으면 null과 안내 문구를 돌려줌
+function editMultiRoomItems() {
+  const isRecur = !!document.getElementById('e-is-recur')?.checked, isMultiD = !!document.getElementById('e-is-multi')?.checked;
+  const date = document.getElementById('e-date')?.value, start = document.getElementById('e-start')?.value, end = document.getElementById('e-end')?.value;
+  if (isMultiD) {
+    if (!editMultiDates.length) return { msg: '날짜를 하나 이상 추가하면 공간별 사용 가능 여부를 확인합니다' };
+    return { items: editMultiDates.map(d => ({ date: d.date, start: d.start, end: d.end })) };
+  }
+  if (!date) return { msg: '날짜를 선택하면 공간별 사용 가능 여부를 확인합니다' };
+  if (isRecur) {
+    const endDate = document.getElementById('e-end-date')?.value;
+    if (!endDate) return { msg: '종료 날짜를 입력하면 전체 회차의 공간별 사용 가능 여부를 확인합니다' };
+    if (endDate < date) return { msg: '종료 날짜가 시작 날짜보다 빨라서는 안 됩니다' };
+    return { items: generateAvailDates(date, endDate, document.getElementById('e-recur')?.value || 'weekly').map(d => ({ date: d, start, end })) };
+  }
+  return { items: [{ date, start, end }] };
+}
+function renderEditMultiRoomAvail(el) {
+  if (!editRooms.length) { el.innerHTML = '<div style="font-size:12px;color:var(--text2);padding:4px 0">함께 등록할 공간을 모두 선택해 주시기 바랍니다</div>'; return; }
+  const r = editMultiRoomItems();
+  if (!r.items) { el.innerHTML = `<div style="font-size:12px;color:var(--text2);padding:4px 0">${r.msg}</div>`; return; }
+  const items = r.items;
+  el.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:4px">선택한 ${editRooms.length}곳 × ${items.length}회</div>` + editRooms.map(rm => {
+    const bad = items.filter(it => !noConflict(rm, it.date, it.start, it.end, null, true)).map(it => it.date);
+    return bad.length
+      ? `<div class="avail-no" style="margin-bottom:3px">✗ ${esc(rm)}: ${bad.length}회 확정된 예약과 겹칩니다 (${esc(bad.slice(0, 6).join(', '))}${bad.length > 6 ? ' …' : ''})</div>`
+      : `<div class="avail-ok" style="margin-bottom:3px">✓ ${esc(rm)} ${items.length > 1 ? '전체 ' + items.length + '회 ' : ''}사용 가능</div>`;
+  }).join('') + (editRooms.some(rm => items.some(it => !noConflict(rm, it.date, it.start, it.end, null, true)))
+    ? '<div style="font-size:11px;color:var(--red);margin-top:3px">겹치는 공간이 하나라도 있으면 저장되지 않습니다. 그 공간을 빼거나 일정을 바꿔 주시기 바랍니다.</div>' : '');
+}
 let editMultiDates = []; // [{date, start, end}] — 관리자 예약 추가의 비정기(날짜별 다른 일정) 모드
 window.toggleEditMulti = (forceOff) => {
   const on = forceOff === false ? false : document.getElementById('e-is-multi').checked;
@@ -5596,10 +5805,12 @@ window.toggleEditMulti = (forceOff) => {
     document.getElementById('e-date-lbl').innerHTML = '날짜 <span class="req">*</span>';
     const gs = document.getElementById('e-start').value, ge = document.getElementById('e-end').value;
     initTimeSelects('e-multi-start-input', 'e-multi-end-input', gs, ge);
+    mdcE.reset(); mdcE.render(); renderMultiList('e');
   }
   document.getElementById('e-date-row-wrap').style.display = on ? 'none' : '';
   document.getElementById('e-time-row-wrap').style.display = on ? 'none' : '';
   document.getElementById('e-multi-wrap').style.display     = on ? '' : 'none';
+  if (editMultiRoomOn()) checkEditAvail();
 };
 window.onEditMultiStartChange = () => {
   const v = document.getElementById('e-multi-start-input').value;
@@ -5607,34 +5818,10 @@ window.onEditMultiStartChange = () => {
   e.innerHTML = buildEndOpts(v, e.value > v ? e.value : nextSlot(v));
 };
 function renderEditMultiDates() {
-  const el = document.getElementById('e-multi-date-list');
-  if (!el) return;
-  if (!editMultiDates.length) {
-    el.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:4px 0">추가된 날짜 없음</div>';
-    return;
-  }
-  el.innerHTML = editMultiDates.map((d, idx) => {
-    const dt = new Date(d.date + 'T00:00:00');
-    const lbl = `${dt.getMonth()+1}/${dt.getDate()}(${DOWS_KR_MULTI[dt.getDay()]}) ${d.start}~${d.end}`;
-    return `<div style="display:flex;align-items:center;gap:8px;background:var(--bg2);border-radius:6px;padding:5px 8px;margin-bottom:3px;font-size:12px">
-      <span style="flex:1;font-weight:600">${lbl}</span>
-      <button type="button" onclick="removeEditMultiDate(${idx})" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:16px;line-height:1;padding:0 4px">×</button>
-    </div>`;
-  }).join('');
+  renderMultiList('e');
+  if (typeof mdcE !== 'undefined') mdcE.refresh();
+  if (editMultiRoomOn()) { const el = document.getElementById('e-avail'); if (el) renderEditMultiRoomAvail(el); }
 }
-window.addEditMultiDate = () => {
-  const input = document.getElementById('e-multi-date-input');
-  const val   = input.value;
-  const start = document.getElementById('e-multi-start-input').value;
-  const end   = document.getElementById('e-multi-end-input').value;
-  if (!val) { T('날짜를 선택해 주시기 바랍니다', '#A32D2D'); return; }
-  if (!start || !end || start >= end) { T('종료 시간이 시작보다 늦어야 합니다', '#A32D2D'); return; }
-  if (editMultiDates.some(d => d.date === val && d.start === start && d.end === end)) { T('이미 추가된 날짜·시간입니다', '#A32D2D'); return; }
-  editMultiDates.push({ date: val, start, end });
-  editMultiDates.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-  renderEditMultiDates();
-  input.value = '';
-};
 window.removeEditMultiDate = (idx) => {
   editMultiDates.splice(idx, 1);
   renderEditMultiDates();
@@ -5643,7 +5830,6 @@ window.toggleRecur = () => {
   const on = document.getElementById('m-is-recur').checked;
   if (on) {
     document.getElementById('m-is-multi').checked = false; toggleMulti(false);
-    document.getElementById('m-multi-room').checked = false; toggleApplyMultiRoom(false);
   }
   document.getElementById('m-date-row').style.display      = '';
   document.getElementById('m-end-date-wrap').style.display = on ? '' : 'none';
@@ -5659,7 +5845,6 @@ window.toggleMulti = (forceOff) => {
   const on = forceOff === false ? false : document.getElementById('m-is-multi').checked;
   if (on) {
     document.getElementById('m-is-recur').checked = false;
-    document.getElementById('m-multi-room').checked = false; toggleApplyMultiRoom(false);
     document.getElementById('m-end-date-wrap').style.display = 'none';
     document.getElementById('m-recur-wrap').style.display    = 'none';
     document.getElementById('m-date-lbl').innerHTML = '날짜 <span class="req">*</span>';
@@ -5668,6 +5853,7 @@ window.toggleMulti = (forceOff) => {
     renderRecurExcludeList();
     const gs = document.getElementById('m-start').value, ge = document.getElementById('m-end').value;
     initTimeSelects('m-multi-start-input', 'm-multi-end-input', gs, ge);
+    mdcM.reset(); mdcM.render(); renderMultiList('m');
   }
   document.getElementById('m-date-row').style.display   = on ? 'none' : '';
   document.getElementById('m-time-row').style.display   = on ? 'none' : '';
@@ -5685,8 +5871,6 @@ window.toggleApplyMultiRoom = (forceOff) => {
   document.getElementById('m-room').value = '';
   document.querySelectorAll('[id^=arc-]').forEach(c => c.classList.remove('sel'));
   if (on) {
-    document.getElementById('m-is-recur').checked = false; toggleRecur();
-    document.getElementById('m-is-multi').checked = false; toggleMulti(false);
     ['m-need-tv', 'm-need-mic', 'm-need-pantry', 'm-need-terrace'].forEach(id => {
       const cb = document.getElementById(id); if (cb) cb.disabled = false;
     });
@@ -5706,63 +5890,429 @@ const DOWS_KR_MULTI = ['일','월','화','수','목','금','토'];
 // 날짜 문자열 뒤에 붙일 "(수)" 형태 요일 표시 (예약 목록 등에서 재사용)
 const dowTag = (dateStr) => dateStr ? `(${DOWS_KR_MULTI[new Date(dateStr + 'T00:00:00').getDay()]})` : '';
 function renderMultiDates() {
-  const el = document.getElementById('m-multi-date-list');
-  if (!multiDates.length) {
-    el.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:4px 0">추가된 날짜 없음</div>';
-    return;
-  }
-  el.innerHTML = multiDates.map((d, idx) => {
-    const dt = new Date(d.date + 'T00:00:00');
-    const lbl = `${dt.getMonth()+1}/${dt.getDate()}(${DOWS_KR_MULTI[dt.getDay()]}) ${d.start}~${d.end}`;
-    const bd = getBlockedInfo(d.date);
-    const conflict = !bd && applyRoom && applyRoom !== '공실 희망' && !noConflict(applyRoom, d.date, d.start, d.end);
-    const warn = bd ? ` 🚫 ${bd.reason}` : conflict ? ' ⚠️ 예약 충돌' : '';
-    return `<div style="display:flex;align-items:center;gap:8px;background:var(--bg2);border-radius:6px;padding:5px 8px;margin-bottom:3px;font-size:12px">
-      <span style="flex:1;font-weight:600${(bd || conflict) ? ';color:#A32D2D' : ''}">${lbl}${warn}</span>
-      <button type="button" onclick="removeMultiDate(${idx})" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:16px;line-height:1;padding:0 4px">×</button>
-    </div>`;
-  }).join('');
+  renderMultiList('m');
+  if (window.updateRoomDim) window.updateRoomDim();
+  if (typeof mdcM !== 'undefined') mdcM.refresh();
 }
-window.addMultiDate = () => {
-  const input = document.getElementById('m-multi-date-input');
-  const val   = input.value;
-  const start = document.getElementById('m-multi-start-input').value;
-  const end   = document.getElementById('m-multi-end-input').value;
-  if (!val) { T('날짜를 선택해 주시기 바랍니다', '#A32D2D'); return; }
-  if (!start || !end || start >= end) { T('종료 시간이 시작보다 늦어야 합니다', '#A32D2D'); return; }
-  if (multiDates.some(d => d.date === val && d.start === start && d.end === end)) { T('이미 추가된 날짜·시간입니다', '#A32D2D'); return; }
-  multiDates.push({ date: val, start, end });
-  multiDates.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
-  renderMultiDates();
-  input.value = '';
-  updateApplySummary();
-};
 window.removeMultiDate = (idx) => {
   multiDates.splice(idx, 1);
   renderMultiDates();
   updateApplySummary();
 };
+
+// ── 비정기 날짜·시간 선택: 달력에서 날짜를 누르거나 드래그해 여러 날짜를 고르고, 날짜별 시간은 아래 목록에서 바꿈 ──
+(() => {
+  const st = document.createElement('style');
+  st.textContent = `
+  .mdc-time{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;color:var(--text2)}
+  .mdc-time select{width:auto !important;flex:0 0 auto;padding:6px 4px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff}
+  .mdc-btn{font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:var(--bg2);color:var(--blue);cursor:pointer;font-weight:600}
+  .mdc-wrap{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
+  .mdc{flex:1 1 320px;max-width:100%;border:1px solid var(--border);border-radius:12px;padding:10px;background:#fff;user-select:none;-webkit-user-select:none}
+  .mdc-list{flex:0 1 270px;min-width:250px;max-height:430px;overflow-y:auto}
+  .mdc-wrap .mdc-d{height:46px;font-size:16px}
+  .mdc-wrap .mdc-hd{font-size:15px}
+  .mdc-wrap .mdc-hd button{width:34px;height:34px}
+  .mdc-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700;font-size:14px}
+  .mdc-hd button{border:none;background:var(--bg2);border-radius:999px;width:30px;height:30px;cursor:pointer;color:var(--text);font-size:14px}
+  .mdc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;touch-action:none}
+  .mdc-dow{text-align:center;font-size:11px;color:var(--text3);padding:2px 0}
+  .mdc-d{height:38px;display:flex;align-items:center;justify-content:center;border-radius:9px;font-size:14px;cursor:pointer;color:var(--text);position:relative}
+  .mdc-d.sun{color:#A32D2D}
+  .mdc-d.out{visibility:hidden}
+  .mdc-d.dis{color:#c4c8c6;cursor:not-allowed;text-decoration:line-through}
+  .mdc-d.today{box-shadow:inset 0 0 0 1px var(--blue)}
+  .mdc-d.sel{background:var(--blue);color:#fff;font-weight:700}
+  .mdc-d.blk:not(.dis){color:#A32D2D}
+  .mdc-range{max-width:310px;margin:0 0 10px}
+  .mdc-d.rs{background:var(--blue);color:#fff;font-weight:700}
+  .mdc-d.rm{background:#E8F0EA;border-radius:0}
+  .mdc-d.rx{background:#fbeaea;color:#A32D2D;text-decoration:line-through;border-radius:0}
+  .mdc-d.rn{color:#b9bdbb}
+  .mdc-d.rx{background:#fff;box-shadow:inset 0 0 0 1.5px #e3a9a9;border-radius:9px}
+  .mdc-d.rs.rx2{background:#fff !important;color:#A32D2D !important;text-decoration:line-through;box-shadow:inset 0 0 0 1.5px #e3a9a9;border-radius:9px !important}
+  .mdc-hint-top{margin:0 0 8px;color:var(--text2);font-weight:600;line-height:1.5}
+  .mdc-d.rs.rfirst{border-radius:9px 0 0 9px}.mdc-d.rs.rlast{border-radius:0 9px 9px 0}.mdc-d.rs.rfirst.rlast{border-radius:9px}
+  .rc.rc-off{opacity:.3;pointer-events:none;text-decoration:line-through}
+  .rc.rc-part{outline:1.5px dashed #C97B00;outline-offset:1px}
+  .ap-seg{display:flex;gap:8px;flex-wrap:wrap}
+  .ap-seg label{flex:1 1 150px;position:relative;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px;background:#fff}
+  .ap-seg input{position:absolute;opacity:0;pointer-events:none}
+  .ap-seg b{font-size:14px;color:var(--text)}
+  .ap-seg em{font-style:normal;font-size:11.5px;color:var(--text3);line-height:1.4}
+  .ap-seg label:has(input:checked){border-color:var(--blue);background:#E8F0EA}
+  .ap-seg label:has(input:checked) b{color:var(--blue)}
+  .ap-seg label:has(input:disabled){opacity:.45;cursor:not-allowed}
+  .ap-sec{padding:14px 0;border-top:1px solid var(--border)}
+  .ap-sec:first-of-type{border-top:none;padding-top:2px}
+  .card-title + .ap-sec{border-top:none;padding-top:4px}
+  .ap-sec-t{font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--blue);margin-bottom:9px}
+  .ap-opt{display:flex;align-items:flex-start;gap:8px;cursor:pointer;user-select:none;font-size:13.5px;font-weight:600;color:var(--text);padding:3px 0}
+  .ap-opt input{width:16px;height:16px;flex-shrink:0;cursor:pointer;margin-top:2px}
+  .ap-opt em{font-style:normal;font-weight:400;font-size:12px;color:var(--text3)}
+  .ap-note{font-size:11.5px;color:var(--text3);margin-top:2px}
+  #p-apply:has(#m-is-multi:checked) .ap-sec-time{display:none}
+  .mdc-hint{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.5}
+  .mdc-row{display:flex;align-items:center;gap:4px;background:var(--bg2);border-radius:7px;padding:3px 6px;margin-bottom:3px;font-size:11.5px;flex-wrap:nowrap;white-space:nowrap}
+  .mdc-row b{min-width:52px}
+  .mdc-row .mw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+  .mdc-row select{padding:2px 1px;border:1px solid var(--border);border-radius:6px;font-size:11px;background:#fff}
+  `;
+  document.head.appendChild(st);
+})();
+const pad2 = n => String(n).padStart(2, '0');
+const ymdOf = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+function eachDay(a, b) { // a,b: 'YYYY-MM-DD' (순서 무관) → 사이 모든 날짜
+  if (a > b) [a, b] = [b, a];
+  const out = [], d = new Date(a + 'T00:00:00'), end = new Date(b + 'T00:00:00');
+  while (d <= end && out.length < 400) { out.push(toDateStr(d)); d.setDate(d.getDate() + 1); }
+  return out;
+}
+const MULTI_KIND = {
+  m: { list: () => multiDates, set: v => { multiDates = v; }, s: 'm-multi-start-input', e: 'm-multi-end-input', after: () => { renderMultiDates(); updateApplySummary(); } },
+  e: { list: () => editMultiDates, set: v => { editMultiDates = v; }, s: 'e-multi-start-input', e: 'e-multi-end-input', after: () => renderEditMultiDates() }
+};
+const sortMulti = l => l.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+function renderMultiList(kind) {
+  const k = MULTI_KIND[kind];
+  const el = document.getElementById(kind === 'm' ? 'm-multi-date-list' : 'e-multi-date-list');
+  if (!el) return;
+  const list = k.list();
+  el.dataset.count = list.length;
+  if (!list.length) {
+    el.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:4px 0">추가된 날짜 없음</div>';
+    return;
+  }
+  const rm = kind === 'm' ? 'removeMultiDate' : 'removeEditMultiDate';
+  el.innerHTML = list.map((d, idx) => {
+    const dt = new Date(d.date + 'T00:00:00');
+    const lbl = `${dt.getMonth()+1}/${dt.getDate()}(${DOWS_KR_MULTI[dt.getDay()]})`;
+    let warn = '';
+    if (kind === 'm') {
+      const bd = getBlockedInfo(d.date);
+      const conflict = !bd && applyRoom && applyRoom !== '공실 희망' && !noConflict(applyRoom, d.date, d.start, d.end);
+      warn = bd ? ` 🚫 ${esc(bd.reason)}` : conflict ? ' ⚠️ 예약 충돌' : '';
+    }
+    const bad = warn ? ';color:#A32D2D' : '';
+    return `<div class="mdc-row">
+      <b style="${bad.slice(1)}">${lbl}</b>
+      <select onchange="setMultiTime('${kind}',${idx},'start',this.value)">${buildStartOpts(d.start)}</select>
+      <span>~</span>
+      <select onchange="setMultiTime('${kind}',${idx},'end',this.value)">${buildEndOpts(d.start, d.end)}</select>
+      <span class="mw" style="${bad.slice(1)}">${warn}</span>
+      <button type="button" onclick="${rm}(${idx})" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:16px;line-height:1;padding:0 4px">×</button>
+    </div>`;
+  }).join('');
+}
+window.setMultiTime = (kind, idx, which, v) => {
+  const k = MULTI_KIND[kind], d = k.list()[idx];
+  if (!d) return;
+  d[which] = v;
+  if (which === 'start' && d.end <= v) d.end = nextSlot(v);
+  k.after();
+};
+window.applyTimeToAll = (kind) => {
+  const k = MULTI_KIND[kind];
+  const s = document.getElementById(k.s).value, e = document.getElementById(k.e).value;
+  if (!k.list().length) { T('먼저 달력에서 날짜를 선택해 주시기 바랍니다', '#A32D2D'); return; }
+  if (!s || !e || s >= e) { T('종료 시간이 시작보다 늦어야 합니다', '#A32D2D'); return; }
+  k.list().forEach(d => { d.start = s; d.end = e; });
+  k.after();
+};
+function makeMultiCal(kind, calId, opts) {
+  const k = MULTI_KIND[kind];
+  let ym = null, drag = null;
+  const root = () => document.getElementById(calId);
+  const has = d => k.list().some(x => x.date === d);
+  const disabled = d => opts.disabled ? opts.disabled(d) : false;
+  const cellCls = d => 'mdc-d' + (has(d) ? ' sel' : '') + (disabled(d) ? ' dis' : '') + (d === tsToday() ? ' today' : '')
+    + (new Date(d + 'T00:00:00').getDay() === 0 ? ' sun' : '') + (getBlockedInfo(d) ? ' blk' : '');
+  function render() {
+    const el = root(); if (!el) return;
+    if (!ym) { const f = k.list()[0]; const b = f ? new Date(f.date + 'T00:00:00') : new Date(); ym = { y: b.getFullYear(), m: b.getMonth() }; }
+    const first = new Date(ym.y, ym.m, 1).getDay(), days = new Date(ym.y, ym.m + 1, 0).getDate();
+    let cells = DOWS_KR_MULTI.map((w, i) => `<div class="mdc-dow"${i === 0 ? ' style="color:#A32D2D"' : ''}>${w}</div>`).join('');
+    for (let i = 0; i < first; i++) cells += '<div class="mdc-d out"></div>';
+    for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cellCls(ds)}" data-d="${ds}">${d}</div>`; }
+    el.innerHTML = `<div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
+      <div class="mdc-grid">${cells}</div>
+      <div class="mdc-hint">날짜를 누르면 선택·해제, 끌면 여러 날짜가 한꺼번에 선택됩니다. 시간은 옆 목록에서 날짜별로 바꿉니다.</div>`;
+  }
+  function refresh() {
+    const el = root(); if (!el) return;
+    if (!el.querySelector('.mdc-grid')) { render(); return; }
+    el.querySelectorAll('[data-d]').forEach(c => { c.className = cellCls(c.dataset.d); });
+  }
+  function apply() {
+    const dates = eachDay(drag.anchor, drag.cur).filter(d => !disabled(d));
+    let list = drag.snap.map(x => ({ ...x }));
+    if (drag.mode === 'add') {
+      const s = document.getElementById(k.s).value, e = document.getElementById(k.e).value;
+      dates.forEach(d => { if (!list.some(x => x.date === d)) list.push({ date: d, start: s, end: e }); });
+    } else {
+      list = list.filter(x => !dates.includes(x.date));
+    }
+    k.set(sortMulti(list));
+    renderMultiList(kind); refresh();
+    if (kind === 'm') updateApplySummary();
+  }
+  const cellAt = (x, y) => { const t = document.elementFromPoint(x, y); const c = t && t.closest && t.closest('#' + calId + ' [data-d]'); return c ? c.dataset.d : null; };
+  const host = () => root();
+  document.addEventListener('pointerdown', e => {
+    const el = host(); if (!el || !el.contains(e.target)) return;
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { ym.m += +nav.dataset.nav; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } render(); return; }
+    const c = e.target.closest('[data-d]'); if (!c || disabled(c.dataset.d)) return;
+    e.preventDefault();
+    drag = { anchor: c.dataset.d, cur: c.dataset.d, mode: has(c.dataset.d) ? 'remove' : 'add', snap: k.list().map(x => ({ ...x })) };
+    apply();
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const d = cellAt(e.clientX, e.clientY);
+    if (d && d !== drag.cur) { drag.cur = d; apply(); }
+  });
+  const end = () => { if (drag) { drag = null; k.after(); } };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  return { render, refresh, reset() { ym = null; } };
+}
+const mdcM = makeMultiCal('m', 'm-multi-cal', {
+  disabled: d => d < tsToday() || isLastMinuteDate(d) || !!getBlockedInfo(d)
+});
+const mdcE = makeMultiCal('e', 'e-multi-cal', {});
+
+// ── 정기 예약: 달력에서 시작 날짜 → 종료 날짜 선택(눌러서 시작·종료를 차례로 고르거나, 시작에서 종료까지 끌기). 값은 기존 날짜 입력칸에 넣고 change 이벤트를 보내 기존 로직을 그대로 씀 ──
+function makeRangeCal(calId, startId, endId, wrapId, opts) {
+  let ym = null, drag = null, pat = null;
+  const root = () => document.getElementById(calId);
+  const S = () => document.getElementById(startId), E = () => document.getElementById(endId);
+  const val = el => (el && el.value) || '';
+  const maxEnd = st => { if (!opts.maxSpan || !st) return null; const d = new Date(st + 'T00:00:00'); d.setDate(d.getDate() + opts.maxSpan); return toDateStr(d); };
+  const disabled = (d, anchor) => {
+    if (opts.disabled && opts.disabled(d)) return true;
+    const a = anchor !== undefined ? anchor : (val(S()) && !val(E()) ? val(S()) : '');
+    const mx = maxEnd(a);
+    return !!(mx && d > mx);
+  };
+  // 실제 예약이 만들어질 날짜(반복 규칙 + 종료일). 범위가 정해졌을 때만 계산
+  const calcPat = () => {
+    const st = val(S()), en = val(E());
+    pat = (opts.pattern && st && en && en >= st) ? new Set(opts.pattern(st, en)) : null;
+  };
+  const isEx = d => !!(opts.excluded && opts.excluded(d));
+  const cls = d => {
+    const st = val(S()), en = val(E());
+    let c = 'mdc-d';
+    if (d === tsToday()) c += ' today';
+    if (new Date(d + 'T00:00:00').getDay() === 0) c += ' sun';
+    if (st && d === st) c += ' rs rfirst' + (!en || en === st ? ' rlast' : '');
+    else if (en && d === en) c += ' rs rlast';
+    else if (st && en && d > st && d < en) c += (!pat || pat.has(d)) ? (isEx(d) ? ' rx' : ' rm') : ' rn';
+    if ((d === st || d === en) && opts.excluded && opts.excluded(d)) c += ' rx2';
+    if (disabled(d)) c += ' dis';
+    return c;
+  };
+  const setVals = (st, en) => {
+    S().value = st; E().value = en || '';
+    S().dispatchEvent(new Event('change', { bubbles: true }));
+    if (en || E().value === '') E().dispatchEvent(new Event('change', { bubbles: true }));
+    refresh();
+  };
+  const fmt = d => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth()+1}/${x.getDate()}(${DOWS_KR_MULTI[x.getDay()]})`; };
+  function hint() {
+    const st = val(S()), en = val(E());
+    if (!st) return '① 시작 날짜를 눌러 주시기 바랍니다.';
+    if (!en) return `시작 ${fmt(st)} — ② 종료 날짜를 눌러 주시기 바랍니다.`;
+    let t = `${fmt(st)} ~ ${fmt(en)}`;
+    const mxe = maxEnd(st);
+    if (mxe && en > mxe) return `<span style="color:#A32D2D">${fmt(st)} ~ ${fmt(en)} — 최대 4개월(20주)까지만 가능합니다. 종료 날짜를 앞당겨 주시기 바랍니다.</span>`;
+    if (pat) {
+      const total = pat.size, ex = [...pat].filter(isEx).length;
+      t += ` · 총 ${total - ex}회` + (ex ? ` (제외 ${ex}일)` : '');
+    }
+    return t;
+  }
+  function visible() { const w = document.getElementById(wrapId); return !!w && w.style.display !== 'none'; }
+  function render() {
+    const el = root(); if (!el) return;
+    el.style.display = visible() ? '' : 'none';
+    if (!visible()) return;
+    calcPat();
+    if (!ym) { const f = val(S()); const b = f ? new Date(f + 'T00:00:00') : new Date(); ym = { y: b.getFullYear(), m: b.getMonth() }; }
+    const first = new Date(ym.y, ym.m, 1).getDay(), days = new Date(ym.y, ym.m + 1, 0).getDate();
+    let cells = DOWS_KR_MULTI.map((w, i) => `<div class="mdc-dow"${i === 0 ? ' style="color:#A32D2D"' : ''}>${w}</div>`).join('');
+    for (let i = 0; i < first; i++) cells += '<div class="mdc-d out"></div>';
+    for (let d = 1; d <= days; d++) { const ds = ymdOf(ym.y, ym.m, d); cells += `<div class="${cls(ds)}" data-d="${ds}">${d}</div>`; }
+    el.innerHTML = `<div class="mdc-hint mdc-hint-top" data-hint>${hint()}</div>
+      <div class="mdc-hd"><button type="button" data-nav="-1" aria-label="이전 달">◀</button><span>${ym.y}년 ${ym.m + 1}월</span><button type="button" data-nav="1" aria-label="다음 달">▶</button></div>
+      <div class="mdc-grid">${cells}</div>
+      <button type="button" class="mdc-btn" data-reset style="margin-top:8px">기간 다시 선택</button>`;
+  }
+  function refresh() {
+    const el = root(); if (!el) return;
+    if (el.style.display === 'none' !== !visible() || !el.querySelector('.mdc-grid')) { render(); return; }
+    if (val(S()) && E()) E().min = val(S());   // 직접 입력하는 종료 날짜는 시작일 이전 불가
+    calcPat();
+    el.querySelectorAll('[data-d]').forEach(c => { c.className = cls(c.dataset.d); });
+    const h = el.querySelector('[data-hint]'); if (h) h.innerHTML = hint();
+  }
+  const cellAt = (x, y) => { const t = document.elementFromPoint(x, y); const c = t && t.closest && t.closest('#' + calId + ' [data-d]'); return c ? c.dataset.d : null; };
+  document.addEventListener('pointerdown', e => {
+    const el = root(); if (!el || !el.contains(e.target)) return;
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { ym.m += +nav.dataset.nav; if (ym.m < 0) { ym.m = 11; ym.y--; } if (ym.m > 11) { ym.m = 0; ym.y++; } render(); return; }
+    if (e.target.closest('[data-reset]')) { setVals('', ''); return; }
+    const c = e.target.closest('[data-d]'); if (!c) return;
+    const d = c.dataset.d;
+    e.preventDefault();
+    const st = val(S()), en = val(E());
+    // 시작만 정해진 상태에서 시작 이후 날짜를 누르면 종료 날짜로 확정
+    const finishing = st && !en && d >= st && d !== st;
+    if (finishing) { if (disabled(d)) return; setVals(st, d); drag = null; return; }
+    // 기간이 정해진 뒤: 기간 안(시작·종료 포함)의 예약 날짜를 누르면 '제외' 토글(끌면 새 기간),
+    // 종료일 뒤를 누르면 종료일을 늘리고, 시작일 앞을 누르면 시작일을 앞당김
+    if (opts.toggleExclude && st && en) {
+      if (d >= st && d <= en) {
+        if (pat && !pat.has(d)) { if (window.T) window.T('반복 요일이 아닌 날짜입니다. 요일을 추가하려면 아래 “반복 요일”에서 선택해 주시기 바랍니다', '#A32D2D'); return; }
+        drag = { anchor: d, moved: false, toggle: true }; return;
+      }
+      if (d > en) { if (disabled(d, st)) return; setVals(st, d); return; }
+      if (disabled(d, '')) return;
+      const mx = maxEnd(d); setVals(d, (mx && en > mx) ? '' : en); return;
+    }
+    if (disabled(d, '')) return;
+    drag = { anchor: d, moved: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const d = cellAt(e.clientX, e.clientY);
+    if (!d || d === drag.cur) return;
+    if (d === drag.anchor && !drag.moved) return;
+    drag.moved = true; drag.cur = d;
+    const a = drag.anchor < d ? drag.anchor : d, b = drag.anchor < d ? d : drag.anchor;
+    if (disabled(b, a) || (opts.disabled && opts.disabled(a))) return;
+    S().value = a; E().value = b; refresh();
+  });
+  const up = () => {
+    if (!drag) return;
+    const dr = drag; drag = null;
+    if (dr.moved && val(S()) && val(E())) setVals(val(S()), val(E()));
+    else if (dr.toggle) { opts.toggleExclude(dr.anchor); refresh(); }
+    else if (!dr.moved) setVals(dr.anchor, ''); // 한 번 누름 = 시작 날짜 지정(종료는 비움)
+  };
+  document.addEventListener('pointerup', up);
+  document.addEventListener('pointercancel', () => { drag = null; refresh(); });
+  [S, E].forEach(f => { const el = f(); if (el) el.addEventListener('change', () => refresh()); });
+  const w = document.getElementById(wrapId);
+  if (w) new MutationObserver(() => { ym = null; render(); }).observe(w, { attributes: true, attributeFilter: ['style'] });
+  return { render, refresh, reset() { ym = null; } };
+}
+const rngM = makeRangeCal('m-range-cal', 'm-date', 'm-end-date', 'm-end-date-wrap', {
+  maxSpan: (typeof RECUR_MAX_SPAN_DAYS !== 'undefined' ? RECUR_MAX_SPAN_DAYS : 0),
+  disabled: d => d < tsToday() || isLastMinuteDate(d),
+  pattern: (st, en) => { const rc = (document.getElementById('m-recur')?.value) || 'weekly'; return generateAvailDates(st, en, rc, activeRecurWeekdays(rc)); },
+  excluded: d => recurExcludedDates.has(d),
+  toggleExclude: d => { applyRecurExclude(d, !recurExcludedDates.has(d)); }
+});
+window.refreshRangeCal = () => rngM.refresh();
+const rngE = makeRangeCal('e-range-cal', 'e-date', 'e-end-date', 'e-end-date-wrap', {});
+
+// ── 신청 폼 1단계: 예약 방식(1회·정기·비정기)과 공간 선택 방식(한 곳·여러 실·공실 희망)을 라디오로 고름. 상태는 기존 체크박스·applyRoom이 그대로 갖고, 여기서는 보기만 맞춤 ──
+const apEl = id => document.getElementById(id);
+// 지금 입력된 날짜·시간을 [{date,start,end}]로 (정기는 제외 날짜 반영, 비정기는 고른 날짜별 시간)
+window.currentApplyItems = () => {
+  const g = id => (apEl(id)?.value || '');
+  if (apEl('m-is-multi')?.checked) return multiDates.map(d => ({ date: d.date, start: d.start, end: d.end }));
+  const date = g('m-date'), start = g('m-start'), end = g('m-end');
+  if (!(date && start && end && start < end)) return [];
+  let dates = [date];
+  if (apEl('m-is-recur')?.checked) {
+    const ed = g('m-end-date'), rc = g('m-recur') || 'weekly';
+    if (!ed || ed < date) return [];
+    dates = generateAvailDates(date, ed, rc, activeRecurWeekdays(rc)).filter(d => !recurExcludedDates.has(d));
+  }
+  return dates.map(d => ({ date: d, start, end }));
+};
+window.updateRoomDim = () => {
+  const chips = document.querySelectorAll('#apply-room-chips [id^=arc-]');
+  if (!chips.length) return;
+  const items = currentApplyItems();
+  const multiRoom = !!apEl('m-multi-room')?.checked;
+  chips.forEach(c => {
+    const name = c.id.slice(4);
+    let off = false, part = false;
+    if (items.length) {
+      const bad = items.filter(it => isBlockedDate(it.date) || !noConflict(name, it.date, it.start, it.end)).length;
+      off = bad === items.length; part = !off && bad > 0;
+    }
+    if (multiRoom && !SG_MULTI_ROOMS.includes(name)) off = true;
+    c.classList.toggle('rc-off', off && !c.classList.contains('sel'));
+    c.classList.toggle('rc-part', part);
+    c.title = off ? '선택한 날짜·시간에는 이용할 수 없습니다' : part ? '일부 날짜에 이미 예약이 있습니다' : '';
+  });
+};
+window.syncApMode = () => {
+  const mode = apEl('m-is-recur')?.checked ? 'recur' : apEl('m-is-multi')?.checked ? 'multi' : 'once';
+  const rm = apEl('m-multi-room')?.checked ? 'multi' : (applyRoom === '공실 희망' ? 'flex' : 'single');
+  document.querySelectorAll('input[name="ap-mode"]').forEach(r => { r.checked = r.value === mode; });
+  document.querySelectorAll('input[name="ap-room-mode"]').forEach(r => {
+    r.checked = r.value === rm;
+  });
+  const sec = apEl('ap-room-chips-sec'); if (sec) sec.style.display = rm === 'flex' ? 'none' : '';
+  updateRoomDim();
+};
+window.setApMode = v => {
+  apEl('m-is-recur').checked = v === 'recur';
+  apEl('m-is-multi').checked = v === 'multi';
+  if (v === 'recur') toggleRecur(); else if (v === 'multi') toggleMulti(); else { toggleRecur(); toggleMulti(); }
+  checkAvail(); updateApplySummary(); syncApMode();
+};
+window.setApRoomMode = v => {
+  const mr = apEl('m-multi-room');
+  if (v === 'multi') { mr.checked = true; toggleApplyMultiRoom(); }
+  else {
+    if (mr.checked) { mr.checked = false; toggleApplyMultiRoom(false); }
+    if (v === 'flex') selApplyRoom('공실 희망');
+    else if (applyRoom === '공실 희망') {
+      applyRoom = ''; apEl('m-room').value = '';
+      document.querySelectorAll('[id^=arc-]').forEach(c => c.classList.remove('sel'));
+      updateRoomNotice(); checkAvail(); updateApplySummary();
+    }
+  }
+  syncApMode();
+};
+['toggleRecur', 'toggleMulti', 'toggleApplyMultiRoom', 'selApplyRoom'].forEach(n => {
+  const f = window[n]; if (typeof f !== 'function') return;
+  window[n] = function () { const r = f.apply(this, arguments); syncApMode(); return r; };
+});
+syncApMode();
 window.checkAvail = () => {
+  if (window.updateRoomDim) window.updateRoomDim();   // 날짜·시간이 바뀔 때마다 이미 예약된 공간을 흐리게
   const multiRoomMode = document.getElementById('m-multi-room')?.checked;
   const date  = document.getElementById('m-date').value;
   const start = document.getElementById('m-start').value;
   const end   = document.getElementById('m-end').value;
   const el    = document.getElementById('m-avail');
   if (multiRoomMode) {
-    if (!date) { el.innerHTML = ''; return; }
-    if (isLastMinuteDate(date)) {
+    const items = currentApplyItems();
+    if (!items.length) { el.innerHTML = ''; return; }
+    if (items.some(it => isLastMinuteDate(it.date))) {
       el.innerHTML = `<div class="avail-no">당일 예약은 신청이 어렵습니다. (문의 070-7018-1439 / 카카오톡 채널 '아이엠센터')</div>`;
       return;
     }
-    if (!applyMultiRooms.length || !start || !end) { el.innerHTML = ''; return; }
-    const bd = getBlockedInfo(date);
-    if (bd) { el.innerHTML = `<div class="avail-no">🚫 ${date}은(는) 예약이 불가능한 날짜입니다 (${esc(bd.reason)})</div>`; return; }
-    const conflictRooms = applyMultiRooms.filter(r => !noConflict(r, date, start, end));
-    if (!conflictRooms.length) {
-      el.innerHTML = `<div class="avail-ok">✓ 선택한 ${applyMultiRooms.length}개 실 모두 사용 가능합니다</div>`;
-    } else {
-      el.innerHTML = `<div class="avail-no">🚫 다음 실은 해당 시간에 이미 예약이 있습니다: ${conflictRooms.join(', ')}</div>`;
+    if (!applyMultiRooms.length) { el.innerHTML = ''; return; }
+    const blockedDates = items.filter(it => isBlockedDate(it.date));
+    if (items.length === 1 && blockedDates.length) {
+      el.innerHTML = `<div class="avail-no">🚫 ${items[0].date}은(는) 예약이 불가능한 날짜입니다 (${esc(getBlockedInfo(items[0].date)?.reason || '차단')})</div>`; return;
     }
+    const usable = items.filter(it => !isBlockedDate(it.date));
+    const rows = applyMultiRooms.map(r => {
+      const bad = usable.filter(it => !noConflict(r, it.date, it.start, it.end));
+      return bad.length ? `<div class="avail-no" style="margin-bottom:4px">✗ ${esc(r)}: ${usable.length > 1 ? `총 ${usable.length}회 중 ${bad.length}회 겹침 (${bad.map(it => it.date).join(', ')})` : '해당 시간 이미 예약이 있습니다'}</div>`
+        : `<div class="avail-ok" style="margin-bottom:4px">✓ ${esc(r)}: ${usable.length > 1 ? `전체 ${usable.length}회` : '해당 시간'} 사용 가능</div>`;
+    });
+    el.innerHTML = rows.join('') + (blockedDates.length ? `<div style="font-size:11px;color:var(--text2)">공휴일·차단일 ${blockedDates.length}건은 신청 시 자동으로 제외됩니다.</div>` : '');
     return;
   }
   const room  = applyRoom;
@@ -5888,6 +6438,8 @@ window.checkAvail = () => {
   el.innerHTML = html;
 };
 window.updateApplySummary = () => {
+  if (window.updateRoomDim) window.updateRoomDim();
+  if (window.refreshRangeCal) window.refreshRangeCal();
   const g = id => document.getElementById(id)?.value || '';
   const el = document.getElementById('apply-summary'); if (!el) return;
   const isRecur = document.getElementById('m-is-recur')?.checked;
@@ -5948,6 +6500,7 @@ window.resetApply = () => {
     const el = document.getElementById(id); if (el) el.style.opacity = '';
   });
   updateApplySummary();
+  if (window.syncApMode) window.syncApMode();
 };
 window.submitApply = async () => {
   const type    = document.getElementById('m-type').value;
@@ -5972,6 +6525,9 @@ window.submitApply = async () => {
   if (!type || !manager || !sName || !sTel || !rooms.length || (!isMulti && !date) || !people || !purpose) {
     T('필수 항목을 모두 입력해 주시기 바랍니다', '#A32D2D'); return;
   }
+  if (!isMultiRoom && !document.getElementById('m-room').value) { T('공간을 선택해 주시기 바랍니다 (정해지지 않았다면 “공실 희망”을 선택해 주십시오)', '#A32D2D'); return; }
+  if (!(parseInt(people) >= 1)) { T('예상 인원은 1명 이상으로 입력해 주시기 바랍니다', '#A32D2D'); return; }
+  if (!isAdmin && rooms.some(rm => isSelfServiceExcluded(rm))) { T('신청할 수 없는 공간이 포함되어 있습니다. 공간을 다시 선택해 주시기 바랍니다', '#A32D2D'); return; }
   if (!isMulti && start >= end) { T('종료 시간이 시작보다 늦어야 합니다', '#A32D2D'); return; }
   if (isMulti && multiDates.length === 0) { T('날짜를 하나 이상 추가해 주시기 바랍니다', '#A32D2D'); return; }
   if (isMulti && multiDates.length > 0) {
@@ -5997,6 +6553,8 @@ window.submitApply = async () => {
 
   if (isRecur && items.length === 0) { T('제외 날짜를 확인해 주시기 바랍니다 (신청 가능한 날짜가 없습니다)', '#A32D2D'); return; }
 
+  if (items.some(it => it.date < tsToday())) { T('지난 날짜는 신청할 수 없습니다. 날짜를 다시 확인해 주시기 바랍니다', '#A32D2D'); return; }
+  if (items.some(it => !it.start || !it.end || it.start >= it.end)) { T('이용 시간을 확인해 주시기 바랍니다 (종료가 시작보다 늦어야 합니다)', '#A32D2D'); return; }
   const lastMinuteItems = items.filter(it => isLastMinuteDate(it.date));
   if (lastMinuteItems.length > 0) {
     showLastMinuteNotice();
@@ -6031,7 +6589,10 @@ window.submitApply = async () => {
   if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '신청 중...'; }
 
   try {
-    const recurGroup = isRecur ? `recur_${Date.now()}` : isMulti && items.length > 1 ? `multi_${Date.now()}` : null;
+    const groupTs = Date.now();
+    // 묶음(recurGroup)은 공간마다 따로 만듦 — 한 묶음에는 날짜마다 예약이 한 건씩만 들어가야 목록·취소·일정 변경이 맞게 동작함
+    const groupFor = rm => (isRecur || (isMulti && items.length > 1)) ? `${isRecur ? 'recur' : 'multi'}_${groupTs}${rooms.length > 1 ? '_' + rm : ''}` : null;
+    const recurGroup = groupFor(rooms[0]);
     const recurWeekdaysArr = isRecur ? activeRecurWeekdays(recur) : undefined;
     const recurLabel = recurWeekdaysArr
       ? `매 주(${recurWeekdaysArr.slice().sort().map(d => DOWS_KR_MULTI[d]).join('·')})`
@@ -6055,14 +6616,18 @@ window.submitApply = async () => {
       if (recurWeekdaysArr) baseData.recurWeekdays = recurWeekdaysArr;
     }
 
+    window.__applyMade = 0;   // 저장에 성공한 건수(중간에 실패했을 때 안내용 — 규칙의 접근 횟수 제한 때문에 일괄 쓰기는 쓰지 않음)
     for (const rm of rooms) {
       for (let i = 0; i < items.length; i++) {
-        await addDoc(collection(db, 'reservations'), {
+        const _data = {
           ...baseData,
+          ...(recurGroup ? { recurGroup: groupFor(rm) } : {}),
           room: rm,
           date: items[i].date, start: items[i].start, end: items[i].end,
           history: [{ time: nowStr(), msg: isFlexRoom ? '공실 희망 신청 접수' : isMulti ? `비정기 예약 신청 (${i+1}/${items.length}건)` : isRecur ? `정기 예약 신청 (${i+1}/${items.length}회, ${recurLabel})` : isMultiRoom ? `복수 실 예약 신청 (${rm})` : '예약 신청 접수' }]
-        });
+        };
+        await addDoc(collection(db, 'reservations'), _data);
+        window.__applyMade++;
       }
     }
 
@@ -6084,7 +6649,9 @@ window.submitApply = async () => {
     }
   } catch(e) {
     console.error('submitApply error:', e);
-    T('신청 실패: ' + e.message, '#A32D2D');
+    const made = window.__applyMade || 0;
+    if (made > 0) T(`신청 중 오류가 발생했습니다. 이미 ${made}건은 접수되었으니 “내 예약”에서 확인하신 뒤 나머지를 다시 신청해 주시기 바랍니다. (${e.message})`, '#A32D2D');
+    else T('신청 실패: ' + e.message, '#A32D2D');
     if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '신청 제출'; }
   }
 };
@@ -6964,6 +7531,21 @@ window.onJihyeCheckoutInput = () => {
   nightsEl.value = nights;
 };
 window.selEditRoom = (name) => {
+  if (!isAdmin && isSelfServiceExcluded(name)) {
+    const orig = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
+    if (name !== orig) { T('이 공간은 신청할 수 없습니다', '#A32D2D'); return; }
+  }
+  if (editMultiRoomOn()) {
+    if (EDIT_MULTIROOM_EXCLUDED.includes(name)) { T(name + '은(는) 다른 공간과 함께 등록할 수 없습니다 (여러 실 선택을 끄고 단독으로 등록해 주시기 바랍니다)', '#A32D2D'); return; }
+    const i = editRooms.indexOf(name);
+    if (i >= 0) editRooms.splice(i, 1); else editRooms.push(name);
+    editRoom = editRooms[0] || '';
+    document.getElementById('e-room').value = editRoom;
+    syncEditRoomChips();
+    applyRoomFieldVisibility(editRoom, true);
+    checkEditAvail();
+    return;
+  }
   editRoom = name;
   document.getElementById('e-room').value = name;
   document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
@@ -6999,6 +7581,7 @@ window.checkEditAvail = () => {
   if (!el) return;
   const ctxEl = document.getElementById('e-date-context');
   if (ctxEl) ctxEl.innerHTML = dateContextHtml(date, editId);
+  if (editMultiRoomOn()) { renderEditMultiRoomAvail(el); return; }
   if (!room || !date) { el.innerHTML = ''; return; }
   if (room === '공실 희망') {
     el.innerHTML = `<div style="font-size:12px;color:var(--text2);padding:4px 0">실을 선택하면 이용 가능 여부를 확인할 수 있습니다</div>`;
@@ -7101,7 +7684,8 @@ https://m.site.naver.com/2jvWE`;
 const SHARON_NOTICE = `샤론홀 내 장비 이용 방법을 안내드립니다
 https://m.site.naver.com/2jCxh`;
 const MSG_ROOM_NOTICES = [
-  { match: rm => /^5\d{2}호$/.test(rm || ''), text: PANTRY_NOTICE },
+  // 505~511호 — '변경 장소' 칸에 손으로 적은 값('510'·'510호 '·'I-510')도 인식(예전엔 '510호'만 맞아 호를 빼고 적으면 안내가 빠졌음)
+  { match: rm => /^(?:I-)?5\d{2}\s*호?$/.test(String(rm || '').trim()), text: PANTRY_NOTICE },
   { match: rm => String(rm || '').includes('샤론홀'), text: SHARON_NOTICE },
 ];
 const roomNoticesFor = (rooms) => MSG_ROOM_NOTICES
@@ -7112,7 +7696,8 @@ const roomNoticesFor = (rooms) => MSG_ROOM_NOTICES
 const CHECKOUT_KEYS = ['trash', 'furniture', 'equipment', 'power', 'nodamage'];
 
 function roomToSmsName(room) {
-  const m = room.match(/^(\d+)호$/);
+  const t = String(room || '').trim();
+  const m = t.match(/^(?:I-)?(\d+)\s*호$/) || t.match(/^(?:I-)?(\d{3})$/);   // '510호'·'510'·'I-510' 모두 'I-510'
   return m ? `I-${m[1]}` : room;
 }
 function dateToSmsFormat(dateStr) {
@@ -7821,7 +8406,9 @@ window.reuseReservationInfo = (id) => {
   openEditModal(null, { type: r.type, subOrg: r.subOrg, managerName: r.managerName, stewardName: r.stewardName, stewardTel: r.stewardTel, userEmail: r.userEmail });
 };
 window.openEditModal = (id, prefill) => {
-  editId = id; editRoom = '';
+  editId = id; editRoom = ''; editRooms = [];
+  { const mrCb = document.getElementById('e-is-multiroom'); if (mrCb) mrCb.checked = false;
+    const mrLb = document.getElementById('e-multiroom-label'); if (mrLb) mrLb.style.display = id ? 'none' : 'flex'; }
   document.getElementById('e-avail').innerHTML = '';
   buildRoomChips();
   document.querySelectorAll('[id^=erc-]').forEach(c => c.classList.remove('sel'));
@@ -8056,6 +8643,14 @@ window.submitEdit = async () => {
   const userEmailRaw = isAdmin ? (document.getElementById('e-user-email')?.value || '').trim().toLowerCase() : '';
   if (userEmailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmailRaw)) { T('신청자 계정 이메일 형식이 올바르지 않습니다', '#A32D2D'); return; }
   const room    = document.getElementById('e-room').value;
+  // 여러 실 선택(관리자 신규 등록): 선택한 공간마다 같은 일정으로 예약을 만듦 (room은 첫 번째 공간)
+  const multiRoomOn = isAdmin && editMultiRoomOn();
+  const rooms = multiRoomOn ? editRooms.slice() : [room];
+  if (multiRoomOn && rooms.some(rn => EDIT_MULTIROOM_EXCLUDED.includes(rn))) { T('지혜홀·아이엠홀은 다른 공간과 함께 등록할 수 없습니다', '#A32D2D'); return; }
+  if (!isAdmin && isSelfServiceExcluded(room)) {
+    const orig = editId ? ((reservations.find(x => x.id === editId) || {}).room || '') : '';
+    if (room !== orig) { T('이 공간은 신청할 수 없습니다. 다른 공간을 선택해 주시기 바랍니다', '#A32D2D'); return; }
+  }
   const date    = document.getElementById('e-date').value;
   let   start   = document.getElementById('e-start').value;
   let   end     = document.getElementById('e-end').value;
@@ -8094,7 +8689,7 @@ window.submitEdit = async () => {
   const _isConvert = !!_rEdit && isAdmin && !_rEdit.recurGroup && !isJihye && !!document.getElementById('e-is-recur')?.checked;
   // 저장 후 상태가 취소·반려인 예약(이미 취소된 예약의 메모 수정 등)은 자리를 차지하지 않으므로 충돌 검사 대상이 아님
   const _inactiveResult = isAdmin && editId && ['취소', '반려'].includes(document.getElementById('e-status')?.value);
-  if (!isMulti && !_editAllSeries && !_isNewRecur && !_isConvert && !(isJihye && editId) && !_inactiveResult && !noConflict(room, date, start, end, editId, true)) {
+  if (!isMulti && !multiRoomOn && !_editAllSeries && !_isNewRecur && !_isConvert && !(isJihye && editId) && !_inactiveResult && !noConflict(room, date, start, end, editId, true)) {
     T('해당 시간에 이미 확정된 예약이 있습니다', '#A32D2D'); return;
   }
 
@@ -8419,7 +9014,7 @@ window.submitEdit = async () => {
         recurGroup = `recur_${Date.now()}`; recurLabel = recurLabelMap[recurType];
         // 회차별로 다른 실이 필요한 경우(충돌 등)를 위해 checkEditAvail()에서 지정한
         // 날짜별 실 재지정(editRecurRoomOverrides)이 있으면 그 실을, 없으면 기본 실을 사용
-        items = dates.map(d => ({ date: d, start, end, room: editRecurRoomOverrides[d] || room }));
+        items = dates.map(d => ({ date: d, start, end, room: multiRoomOn ? room : (editRecurRoomOverrides[d] || room) }));
       } else if (isMulti) {
         items = editMultiDates.map(d => ({ date: d.date, start: d.start, end: d.end }));
         recurGroup = items.length > 1 ? `multi_${Date.now()}` : null;
@@ -8431,9 +9026,11 @@ window.submitEdit = async () => {
       // 화면에 보여준 미리보기가 어떤 이유로든 실제와 어긋났을 가능성에 대비해,
       // 저장 직전에 회차별로 다시 한 번 충돌 여부를 확인하고 하나라도 걸리면 전체 저장을 막음
       // (isRecur/isMulti는 위에서 이 검사를 생략하고 화면 미리보기만 믿고 있었음)
-      const finalConflicts = items.filter(it => !noConflict(it.room || room, it.date, it.start, it.end, null, true));
+      const finalConflicts = multiRoomOn
+        ? rooms.flatMap(rn => items.filter(it => !noConflict(rn, it.date, it.start, it.end, null, true)).map(it => ({ date: `${rn} ${it.date}` })))
+        : items.filter(it => !noConflict(it.room || room, it.date, it.start, it.end, null, true));
       if (finalConflicts.length) {
-        T(`다음 날짜에 이미 확정된 예약이 있어 저장할 수 없습니다: ${finalConflicts.map(it => it.date).join(', ')}`, '#A32D2D');
+        T(`다음 공간·날짜에 이미 확정된 예약이 있어 저장할 수 없습니다: ${finalConflicts.slice(0, 8).map(it => it.date).join(', ')}${finalConflicts.length > 8 ? ' 외 ' + (finalConflicts.length - 8) + '건' : ''}`, '#A32D2D');
         return;
       }
 
@@ -8441,15 +9038,22 @@ window.submitEdit = async () => {
       data.userEmail = userEmailRaw; // 관리자가 대신 등록 — 신청자 계정 이메일을 넣으면 그 사용자의 "내 예약"에 표시됨(비우면 담당자 이름으로만 매칭)
       data.createdAt = serverTimestamp();
       if (recurGroup) { data.recurGroup = recurGroup; data.recurType = recurLabel; data.recurTotal = items.length; }
-      for (let i = 0; i < items.length; i++) {
-        await addDoc(collection(db, 'reservations'), {
-          ...data,
-          date: items[i].date, start: items[i].start, end: items[i].end,
-          room: items[i].room || data.room,
-          history: [{ time: nowStr(), msg: recurGroup ? `관리자 추가 (${recurLabel} ${i+1}/${items.length}건)` : '관리자 추가' }]
-        });
+      // 여러 실: 공간마다 별도 묶음(recurGroup)으로 만듦 — 한 묶음에는 날짜마다 한 건씩만 들어가야 취소 범위·일정 변경이 맞게 동작함
+      let made = 0;
+      for (const rn of rooms) {
+        const grp = recurGroup && rooms.length > 1 ? `${recurGroup}_${rn}` : recurGroup;
+        for (let i = 0; i < items.length; i++) {
+          await addDoc(collection(db, 'reservations'), {
+            ...data,
+            ...(grp ? { recurGroup: grp } : {}),
+            date: items[i].date, start: items[i].start, end: items[i].end,
+            room: multiRoomOn ? rn : (items[i].room || data.room),
+            history: [{ time: nowStr(), msg: (grp ? `관리자 추가 (${recurLabel} ${i+1}/${items.length}건)` : '관리자 추가') + (rooms.length > 1 ? ` · 여러 실 등록 ${rooms.length}곳` : '') }]
+          });
+          made++;
+        }
       }
-      T(items.length > 1 ? `예약 ${items.length}건 추가됐습니다` : '예약이 추가됐습니다', '#3B6D11');
+      T(rooms.length > 1 ? `${rooms.length}곳에 예약 ${made}건 추가됐습니다` : (made > 1 ? `예약 ${made}건 추가됐습니다` : '예약이 추가됐습니다'), '#3B6D11');
     }
     closeModal('modal-edit');
   } catch (e) {
@@ -11739,6 +12343,44 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
   #p-dashboard .dh-btn.sm{flex:none;padding:5px 12px}
   #p-dashboard .wk-grid{grid-template-columns:repeat(3,1fr)}
 }
+
+/* ── 예약 신청 글씨 키우기(2026-12-08): 작은 안내·라벨·칩을 모두 한 단계 이상 키움. 인라인 font-size는 속성 선택자로 덮어씀 ── */
+#p-apply{font-size:16px}
+#p-apply .ap-eb{font-size:13px}
+#p-apply .ap-steps button{font-size:14.5px}
+#p-apply .card-title{font-size:17px}
+#p-apply .lbl{font-size:15.5px}
+#p-apply .lbl .req{font-size:inherit}
+#p-apply label>span{font-size:15.5px !important}
+#p-apply [id^=cb-wrap-] label{font-size:15.5px !important}
+#p-apply .rc{font-size:15.5px;padding:9px 18px}
+#p-apply .rc-grp{font-size:14px;min-width:100px}
+#p-apply .avail-ok,#p-apply .avail-no{font-size:15px;padding:9px 14px;line-height:1.5}
+#p-apply .ap-sec-t{font-size:14px}
+#p-apply .ap-seg b{font-size:16.5px}
+#p-apply .ap-seg em{font-size:13.5px}
+#p-apply .ap-opt{font-size:15.5px}
+#p-apply .ap-note{font-size:13.5px}
+#p-apply .mdc-time{font-size:14.5px}
+#p-apply .mdc-time select{font-size:15px}
+#p-apply .mdc-btn{font-size:14px;padding:8px 13px}
+#p-apply .mdc-hd{font-size:17px}
+#p-apply .mdc-dow{font-size:13px}
+#p-apply .mdc-hint{font-size:13.5px}
+#p-apply .mdc-row{font-size:14px;padding:4px 8px}
+#p-apply .mdc-row select{width:auto !important;min-width:78px;padding:6px 4px !important;font-size:14.5px !important;border-radius:8px;flex:0 0 auto}
+#p-apply .mdc-row .mw{font-size:13px}
+#p-apply [style*="font-size:10px"],#p-apply [style*="font-size:11px"]{font-size:14px !important}
+#p-apply [style*="font-size:12px"]{font-size:15px !important}
+#p-apply [style*="font-size:13px"]{font-size:15.5px !important}
+#p-apply .ap-side .card-title{font-size:22px}
+#p-apply #apply-summary{font-size:15px !important;line-height:2}
+#p-apply #apply-summary span:last-child{font-size:15px !important}
+#p-apply [id^=cb-wrap-]{position:relative}
+#p-apply [id^=cb-wrap-] input[type=checkbox]{position:absolute;left:0;top:0;width:1px !important;height:1px !important;opacity:0;pointer-events:none}
+#p-apply label{position:relative}
+#p-apply #m-recur-exclude-list input[type=checkbox]{width:18px !important;height:18px !important}
+#ap-cta .btn{font-size:16px}
 </style>
 <script id="redesign-nav">
 (function(){
@@ -11843,11 +12485,13 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
     if(step>=1){
       if(chk('m-is-multi')){
         var l=document.getElementById('m-multi-date-list');
-        if(!l||!l.textContent.trim()){warn('날짜를 하나 이상 추가해 주시기 바랍니다');return 1;}
+        if(!l||l.getAttribute('data-count')==='0'||!l.textContent.trim()){warn('날짜를 하나 이상 추가해 주시기 바랍니다');return 1;}
       } else {
         if(!val('m-date')){warn('날짜를 선택해 주시기 바랍니다');return 1;}
+        if(chk('m-is-recur')&&(!val('m-end-date')||val('m-end-date')<val('m-date'))){warn('정기 예약의 종료 날짜를 선택해 주시기 바랍니다');return 1;}
         if(val('m-start')>=val('m-end')){warn('종료 시간이 시작보다 늦어야 합니다');return 1;}
       }
+      if(!val('m-room')){warn('공간을 선택해 주시기 바랍니다 (정해지지 않았다면 “공실 희망”)');return 1;}
     }
     if(step>=2){
       if(!val('m-type')||!val('m-manager')||!val('m-steward-name')||!val('m-steward-tel')||!val('m-people')||!val('m-purpose')){warn('필수 항목(*)을 모두 입력해 주시기 바랍니다');return 2;}

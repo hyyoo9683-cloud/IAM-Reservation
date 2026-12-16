@@ -104,6 +104,7 @@ const STR = {
     totalLabel: '합계금액 (공급가액+세액)',
     vatIncluded: 'VAT 포함',
     thDate: '날짜', thTime: '시간', thSpace: '공간', thItem: '항목',
+    catHall: '홀 대관', catSg: '5층 소그룹실', catStay: '숙박', catFee: '관리비·미화비', catSnack: '다과', catSub: '소계',
     thSupply: '공급가액', thVat: '세액', thRemarks: '비고',
     subtotal: '할인 전 합계', grandTotal: '최종&nbsp;예상&nbsp;금액',
     bankInfo: '계좌정보', contact: '문의',
@@ -138,6 +139,7 @@ const STR = {
     totalLabel: 'Total Amount (Supply + VAT)',
     vatIncluded: 'VAT Included',
     thDate: 'Date', thTime: 'Time', thSpace: 'Space', thItem: 'Item',
+    catHall: 'Hall Rental', catSg: '5F Small Group Rooms', catStay: 'Lodging', catFee: 'Management & Cleaning', catSnack: 'Refreshments', catSub: 'Subtotal',
     thSupply: 'Supply Amount', thVat: 'VAT', thRemarks: 'Remarks',
     subtotal: 'Subtotal (Before Discount)', grandTotal: 'Final Estimated Amount',
     bankInfo: 'Bank Account', contact: 'Contact',
@@ -180,6 +182,7 @@ const db   = getFirestore(app);
 let curUser   = null;
 let history   = [];
 let quoteDates = [];
+let viewOnlyPrint = false; // true이면 printQuote가 인쇄창을 자동으로 띄우지 않고, 발행 이력도 새로 저장하지 않음(발행 이력의 '열람')
 let editingQuoteId = null; // 발행 이력에서 "수정"으로 불러온 견적의 문서 id (null이면 새 견적 작성 모드)
 let refRequestId = null; // venue.html 대관 신청에서 넘어온 경우 그 신청 문서 id (venue_requests) — 저장 시 quotations 문서에 함께 기록해 신청 목록에서 견적서를 역추적할 수 있게 함
 
@@ -314,7 +317,7 @@ onAuthStateChanged(auth, async user => {
   await loadHistory();
   // venue.html 등에서 "?id=견적서문서ID"로 들어온 경우, 그 견적서를 바로 불러와서 보여줌
   const openId = new URLSearchParams(location.search).get('id');
-  if (openId && history.some(h => h.id === openId)) editQuote(openId);
+  if (openId && history.some(h => h.id === openId)) editQuote(openId);  // 조스테이블 견적이면 editQuote가 jostable-quote.html로 보냄
 });
 
 function showLogin() {
@@ -552,6 +555,7 @@ window.updateCalc = () => {
 
 // ── 인쇄 ─────────────────────────────────────────────────
 window.printQuote = async () => {
+  const viewOnly = viewOnlyPrint; viewOnlyPrint = false;   // 열람 모드는 이번 호출에만 적용(중간에 검증으로 끝나도 다음 발행에 남지 않게)
   const venue      = document.getElementById('q-venue').value;
   const vInfo      = VENUES[venue];
   const g          = id => document.getElementById(id);
@@ -631,7 +635,7 @@ window.printQuote = async () => {
         const listPrice = roomTotal;
         if (disc) roomTotal = applyRoomDisc(roomTotal, disc);
         subtotal += roomTotal;
-        rows.push({ date: dStr, time: (start && end) ? `${start}–${end}` : '', space: spaceNm, item: memo || purpose,
+        rows.push({ cat: 'hall', date: dStr, time: (start && end) ? `${start}–${end}` : '', space: spaceNm, item: memo || purpose,
           remarks: [packageRemarks(sp, type, extra, surcharge, base, extraAmt), disc ? L.roomDiscount(disc, listPrice, discNote) : ''].filter(Boolean).join(' / '), perDateCost: roomTotal });
       });
 
@@ -646,7 +650,7 @@ window.printQuote = async () => {
         const remarks = (lang === 'en'
           ? `${hours}hr×${comma(sp.ratePh)}=${comma(listPrice)}`
           : `${hours}시간×${comma(sp.ratePh)}원=${comma(listPrice)}원`) + (disc ? ' / ' + L.roomDiscount(disc, listPrice, discNote) : '');
-        rows.push({ date: dStr, time: (start && end) ? `${start}–${end}` : '', space: spaceNm, item: memo || purpose,
+        rows.push({ cat: 'sg', date: dStr, time: (start && end) ? `${start}–${end}` : '', space: spaceNm, item: memo || purpose,
           remarks, perDateCost: cost });
       });
     });
@@ -671,7 +675,7 @@ window.printQuote = async () => {
       const roomTotal = perNight * nights;
       subtotal += roomTotal;
       const roomDesc = lang === 'en' ? (ROOM_DESC_EN[room.desc] || room.desc) : room.desc;
-      rows.push({ date: dateRange, time:'', space: venueDisplay,
+      rows.push({ cat: 'stay', date: dateRange, time:'', space: venueDisplay,
         item: `${room.name} (${roomDesc}) ${L.nights(nights)}`,
         total: roomTotal,
         // 세금 포함 금액이라 클라이언트가 헷갈리지 않도록 1박당 단가와 총액을 함께 표기
@@ -684,9 +688,9 @@ window.printQuote = async () => {
     const anyRoomChecked = vInfo.rooms.some(room => g(`jH-${room.id}`)?.checked);
     if (anyRoomChecked) {
       const adminFeeTotal = vInfo.adminFee * nights;
-      rows.push({ date: dateRange, time:'', space: venueDisplay, item:`${L.adminFee} ${L.nights(nights)}`, total: adminFeeTotal, remarks:L.adminFeeRemark(vInfo.adminFee) });
+      rows.push({ cat: 'fee', date: dateRange, time:'', space: venueDisplay, item:`${L.adminFee} ${L.nights(nights)}`, total: adminFeeTotal, remarks:L.adminFeeRemark(vInfo.adminFee) });
       subtotal += adminFeeTotal;
-      rows.push({ date: dateRange, time:'', space: venueDisplay, item:L.cleanFee, total: vInfo.cleanFee, remarks:L.cleanFeeNote });
+      rows.push({ cat: 'fee', date: dateRange, time:'', space: venueDisplay, item:L.cleanFee, total: vInfo.cleanFee, remarks:L.cleanFeeNote });
       subtotal += vInfo.cleanFee;
     }
     // 다과비
@@ -694,7 +698,7 @@ window.printQuote = async () => {
     const snackAmt = snackOn ? (parseInt(g('jH-snack-amt')?.value) || 0) : 0;
     if (snackAmt > 0) {
       // 룸을 선택하지 않은 다과비만 견적에서도 일자·공간이 표시되도록 항상 채워줌
-      rows.push({ date: dateRange, time:'', space: venueDisplay, item:L.snackFee, total: snackAmt, remarks:L.snackFeeNote });
+      rows.push({ cat: 'snack', date: dateRange, time:'', space: venueDisplay, item:L.snackFee, total: snackAmt, remarks:L.snackFeeNote });
       subtotal += snackAmt;
     }
   }
@@ -711,51 +715,39 @@ window.printQuote = async () => {
   // ── 인쇄 HTML ──
   const issueDateFmt = L.validity(issueDate);
 
-  // 같은 날짜가 연달아 나오면 위에서 한 번만 쓰고(세로 병합), 그 아래 행들은 날짜 칸을 비움
-  const dateCellHtml = (i) => {
-    const r = rows[i];
-    if (r.date && i > 0 && rows[i-1].date === r.date) return '';
-    if (!r.date) return `<td>${r.date}</td>`;
+  // 항목별 분류(홀 대관 / 5층 소그룹실 / 숙박 / 관리비·미화비 / 다과) — 분류마다 제목 줄 + 행들 + 소계. 같은 날짜·공간은 분류 안에서 세로 병합
+  const rowAmt = (r) => (r.perDateCost != null ? r.perDateCost : (r.total || 0));
+  const GROUPS = [['hall', L.catHall], ['sg', L.catSg], ['stay', L.catStay], ['fee', L.catFee], ['snack', L.catSnack]];
+  const mergeCell = (list, i, key) => {
+    const r = list[i];
+    if (r[key] && i > 0 && list[i-1][key] === r[key]) return '';
+    if (!r[key]) return `<td>${r[key] || ''}</td>`;
     let span = 1;
-    for (let j = i+1; j < rows.length && rows[j].date === r.date; j++) span++;
-    return span > 1 ? `<td rowspan="${span}">${r.date}</td>` : `<td>${r.date}</td>`;
+    for (let j = i+1; j < list.length && list[j][key] === r[key]; j++) span++;
+    return span > 1 ? `<td rowspan="${span}">${r[key]}</td>` : `<td>${r[key]}</td>`;
   };
-  // 같은 공간이 연달아 나오면 위에서 한 번만 쓰고(세로 병합), 그 아래 행들은 공간 칸을 비움
-  const spaceCellHtml = (i) => {
-    const r = rows[i];
-    if (r.space && i > 0 && rows[i-1].space === r.space) return '';
-    if (!r.space) return `<td>${r.space || ''}</td>`;
-    let span = 1;
-    for (let j = i+1; j < rows.length && rows[j].space === r.space; j++) span++;
-    return span > 1 ? `<td rowspan="${span}">${r.space}</td>` : `<td>${r.space}</td>`;
-  };
-
   const buildRows = () => {
-    if (vInfo.type === 'combo') {
-      return rows.map((r, i) => {
-        const s = Math.round(r.perDateCost/1.1), v = r.perDateCost - s;
-        return `<tr>
-          ${dateCellHtml(i)}<td>${r.time}</td>${spaceCellHtml(i)}
+    const known = GROUPS.map(g => g[0]);
+    const groups = GROUPS.map(([k, label]) => ({ label, list: rows.filter(r => r.cat === k) }))
+      .concat([{ label: '', list: rows.filter(r => !known.includes(r.cat)) }])
+      .filter(g => g.list.length);
+    const showSec = groups.length > 1 || (groups[0] && groups[0].label);
+    let html = '';
+    groups.forEach(g => {
+      if (showSec && g.label) html += `<tr class="sec"><td colspan="7">${g.label}</td></tr>`;
+      let gs = 0, gv = 0;
+      g.list.forEach((r, i) => {
+        const amt = rowAmt(r);
+        const sp = amt ? Math.round(amt/1.1) : 0, vt = amt ? amt - sp : 0;
+        gs += sp; gv += vt;
+        html += `<tr>${mergeCell(g.list, i, 'date')}${r.time ? `<td>${r.time}</td>` : '<td></td>'}${mergeCell(g.list, i, 'space')}
           <td class="left">${r.item}</td>
-          <td class="num">${comma(s)}</td><td class="num">${comma(v)}</td>
-          <td class="left sm">${r.remarks}</td>
-        </tr>`;
-      }).join('');
-    } else {
-      let html = '';
-      rows.forEach((r, i) => {
-        const s = r.total ? Math.round(r.total/1.1) : 0;
-        const v = r.total ? r.total - s : 0;
-        html += `<tr>
-          ${dateCellHtml(i)}<td>${r.time||''}</td>${spaceCellHtml(i)}
-          <td class="left">${r.item}</td>
-          <td class="num">${r.total ? comma(s) : ''}</td>
-          <td class="num">${r.total ? comma(v) : ''}</td>
-          <td class="left sm">${r.remarks||''}</td>
-        </tr>`;
+          <td class="num">${amt ? comma(sp) : ''}</td><td class="num">${amt ? comma(vt) : ''}</td>
+          <td class="left sm">${r.remarks||''}</td></tr>`;
       });
-      return html;
-    }
+      if (showSec && g.label) html += `<tr class="sub"><td colspan="4">${g.label} ${L.catSub}</td><td class="num">${comma(gs)}</td><td class="num">${comma(gv)}</td><td></td></tr>`;
+    });
+    return html;
   };
 
   // 할인 내역 — "할인 전 합계" 행과 "최종 예상 금액" 행 사이에 표시
@@ -782,41 +774,44 @@ window.printQuote = async () => {
   const html = `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8">
 <title>${L.docTitle.replace(/&nbsp;/g,'')} — ${clientNm}</title>
 <style>
-@page { size:A4; margin:18mm 16mm 16mm; }
+@page { size:A4; margin:16mm 14mm 14mm; }
 *{box-sizing:border-box;margin:0;padding:0;}
-body{font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:14px;color:#111;}
-/* ── 헤더 ── */
-.doc-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:14px;border-bottom:2.5px solid #185FA5;}
+body{font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:15px;color:#111;letter-spacing:-0.01em;}
+/* ── 헤더(조스테이블 견적서와 같은 미니멀 흑백, 글씨는 크게) ── */
+.doc-header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid #111;}
 .logo-block{display:flex;align-items:center;gap:10px;}
-.doc-title{font-size:31px;font-weight:900;letter-spacing:6px;color:#1a2533;}
-/* ── 정보 박스 ── */
-.info-grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #bbb;margin-bottom:10px;}
-.info-cell{padding:9px 12px;border-right:1px solid #bbb;border-bottom:1px solid #bbb;}
-.info-cell:nth-child(2n){border-right:none;}
-.info-cell:nth-last-child(-n+2){border-bottom:none;}
-.info-label{font-size:12px;font-weight:700;color:#777;margin-bottom:3px;letter-spacing:.5px;text-transform:uppercase;}
-.info-val{font-weight:700;font-size:15px;color:#111;}
-.info-sub{font-size:12px;color:#555;margin-top:2px;line-height:1.5;}
+.doc-title{font-size:34px;font-weight:800;letter-spacing:7px;color:#111;line-height:1;}
+.doc-cat{display:inline-block;font-size:13px;font-weight:700;letter-spacing:2px;border:1px solid #111;padding:2px 10px;margin-bottom:8px;}
+/* ── 정보 ── */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:30px;margin-bottom:14px;}
+.info-cell{padding:9px 0;border-bottom:.6px solid #cfcfcf;}
+.info-label{font-size:12.5px;font-weight:600;color:#777;margin-bottom:4px;}
+.info-val{font-weight:700;font-size:17px;color:#111;}
+.info-sub{font-size:13.5px;color:#444;margin-top:3px;line-height:1.65;}
+.ceo-line{margin:8px 0 6px;display:flex;align-items:center;gap:6px;font-size:14.5px;color:#111;}
+.seal-wrap{position:relative;display:inline-block;min-width:34px;height:34px;line-height:34px;text-align:center;}
+.seal-wrap img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:48px;width:auto;opacity:.9;}
 /* ── 합계 ── */
-.total-banner{background:#f5f8fc;border:1px solid #ccddf0;border-radius:5px;
-  padding:10px 16px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;}
-.total-label{font-size:14px;color:#444;}
-.total-amt{font-size:18px;font-weight:900;color:#185FA5;}
+.total-banner{background:#f2f2f2;padding:14px 18px;margin:12px 0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.total-label{font-size:15px;font-weight:700;color:#111;}
+.total-amt{font-size:23px;font-weight:800;color:#111;text-align:right;}
+.total-amt small{font-size:13.5px;font-weight:500;color:#666;}
 /* ── 표 ── */
 table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:4px;}
-th{background:#1a2533;color:#fff;padding:7px 6px;font-size:13px;font-weight:700;text-align:center;border:1px solid #1a2533;}
-td{padding:7px 6px;border:1px solid #ddd;font-size:13px;vertical-align:top;text-align:center;word-break:keep-all;white-space:nowrap;}
-td.left{text-align:left;white-space:normal;}
-td:first-child{white-space:normal;}
-td:nth-child(3){white-space:normal;overflow-wrap:anywhere;}
-td.num{text-align:right;font-variant-numeric:tabular-nums;}
-td.sm{font-size:13px;color:#333;line-height:1.6;word-break:keep-all;}
-/* 방 목록이 많아 비고 칸이 여러 줄로 길어져도, 인쇄 시 그 행이 페이지 경계에서 잘리지 않도록 함 */
+th{padding:0 6px 9px;font-size:13px;font-weight:700;color:#555;text-align:center;border-bottom:1.5px solid #111;}
+td{padding:9px 6px;border-bottom:.6px solid #dcdcdc;font-size:14px;vertical-align:top;text-align:center;word-break:keep-all;}
+td.left{text-align:left;}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+td.sm{font-size:13px;color:#333;line-height:1.6;}
 tr{page-break-inside:avoid;break-inside:avoid;}
-tfoot tr.sub-total td{background:#f5f5f5;font-weight:700;border-top:2px solid #aaa;}
-tfoot tr.grand-total td{background:#1a2533;color:#fff;font-weight:900;font-size:15px;border-color:#1a2533;}
+tr.sec td{padding:14px 6px 6px;font-size:14.5px;font-weight:800;text-align:left;border-bottom:.8px solid #999;letter-spacing:.02em;}
+tr.sub td{font-size:13.5px;color:#444;font-weight:600;border-bottom:none;padding:7px 6px 3px;}
+tr.sub td:first-child{text-align:right;}
+tfoot tr.sub-total td{font-weight:700;border-top:1.5px solid #111;border-bottom:none;padding-top:11px;}
+tfoot tr.sub-total td:first-child{text-align:right;}
+tfoot tr.grand-total td{background:#111;color:#fff;font-weight:800;font-size:17px;border:none;padding:11px 8px;}
 /* ── 푸터 ── */
-.doc-footer{margin-top:16px;font-size:12px;color:#555;line-height:1.9;border-top:1px solid #ddd;padding-top:10px;}
+.doc-footer{margin-top:18px;font-size:13.5px;color:#444;line-height:1.9;border-top:.6px solid #bbb;padding-top:10px;}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 </style></head><body>
 
@@ -825,7 +820,7 @@ tfoot tr.grand-total td{background:#1a2533;color:#fff;font-weight:900;font-size:
     ${logoImg}
   </div>
   <div style="text-align:right">
-    <div style="font-size:12px;letter-spacing:2px;font-weight:700;margin-bottom:4px;color:${quoteCategory==='취소'?'#a32d2d':quoteCategory==='변경'?'#854f0b':'#185fa5'}">${L.category[quoteCategory]}</div>
+    <div class="doc-cat">${L.category[quoteCategory]}</div>
     <div class="doc-title">${L.docTitle}</div>
   </div>
 </div>
@@ -844,31 +839,31 @@ tfoot tr.grand-total td{background:#1a2533;color:#fff;font-weight:900;font-size:
     <div class="info-label">${L.supplier}</div>
     <div class="info-val">${lang === 'en' ? ISSUER.nameEn : ISSUER.name}</div>
     <div class="info-sub">
-      <div style="margin:14px 0">${L.ceo} ${ISSUER.ceo}&nbsp;&nbsp;<span style="position:relative;display:inline-block">${L.seal}<img src="data:image/png;base64,${ISSUER_STAMP_B64}" alt="" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:34px;width:auto;opacity:.85;pointer-events:none"></span></div>
+      <div class="ceo-line">${L.ceo} ${ISSUER.ceo}&nbsp;<span class="seal-wrap">${L.seal}<img src="data:image/png;base64,${ISSUER_STAMP_B64}" alt=""></span></div>
       ${lang === 'en' ? ISSUER.addressEn : ISSUER.address}<br>
       ${ISSUER.phone}
     </div>
   </div>
   <div class="info-cell" style="display:flex;align-items:center;">
-    <span style="font-size:14px;color:#555;font-style:italic">${L.asBelow}</span>
+    <span style="font-size:16px;color:#333">${L.asBelow}</span>
   </div>
 </div>
 
 <div class="total-banner">
   <span class="total-label">${L.totalLabel}${lang==='en' ? '<br><span style="font-size:12px;color:#888;font-weight:400">(All amounts are in Korean Won, KRW)</span>' : ''}</span>
-  <span class="total-amt">${lang==='ko' ? `${numToKor(total)}원정&nbsp;&nbsp;` : ''}(₩&nbsp;${comma(total)})&nbsp;&nbsp;<span style="font-size:14px;font-weight:400;color:#666">${L.vatIncluded}</span></span>
+  <span class="total-amt">${lang==='ko' ? `${numToKor(total)}원정&nbsp;&nbsp;` : ''}(₩&nbsp;${comma(total)})&nbsp;&nbsp;<small>${L.vatIncluded}</small></span>
 </div>
 
 <table>
   <thead>
     <tr>
-      <th style="width:11%">${L.thDate}</th>
-      <th style="width:13%">${L.thTime}</th>
+      <th style="width:12%">${L.thDate}</th>
+      <th style="width:14%">${L.thTime}</th>
       <th style="width:11%">${L.thSpace}</th>
-      <th style="width:12%">${L.thItem}</th>
+      <th style="width:14%">${L.thItem}</th>
       <th style="width:12%">${L.thSupply}</th>
-      <th style="width:10%">${L.thVat}</th>
-      <th style="width:31%">${L.thRemarks}</th>
+      <th style="width:9%">${L.thVat}</th>
+      <th style="width:28%">${L.thRemarks}</th>
     </tr>
   </thead>
   <tbody>
@@ -898,6 +893,10 @@ tfoot tr.grand-total td{background:#1a2533;color:#fff;font-weight:900;font-size:
   const win = window.open('', '_blank', 'width=900,height:1100');
   win.document.write(html);
   win.document.close();
+  if (viewOnly) {
+    // 열람 — 저장된 견적서를 인쇄 양식 그대로 새 창으로 보여주기만 함(인쇄는 창에서 Ctrl+P). 발행 이력은 건드리지 않음
+    return;
+  }
   win.onload = () => win.print();
 
   try {
@@ -993,6 +992,7 @@ function renderHistory(q = '') {
     return `<div class="hist-row">
       <div style="flex:1;min-width:0">
         <div style="display:flex;align-items:center;gap:7px;margin-bottom:4px">
+          ${h.venue === '조스테이블' ? '<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;background:#3a2a1e;color:#fff">☕ 조스테이블</span>' : ''}
           ${h.docType === 'invoice' ? '<span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;background:var(--text);color:#fff">청구서</span>' : ''}
           <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:5px;background:${catBg};color:${catColor};border:1px solid ${catColor}">${cat}</span>
           <span style="font-size:15px;font-weight:700;color:var(--text)">${h.client||'–'}</span>
@@ -1002,7 +1002,8 @@ function renderHistory(q = '') {
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0">
         <div style="font-size:15px;font-weight:700;color:var(--blue)">₩${(h.total||0).toLocaleString()}</div>
         <div style="font-size:12px;color:var(--text3)">${ds}</div>
-        <div style="display:flex;gap:5px">
+        <div class="hist-btns">
+          <button class="hist-edit-btn" onclick="viewQuote('${h.id}')">열람</button>
           <button class="hist-reissue-btn" onclick="reissue('${h.id}')">재발행</button>
           <button class="hist-edit-btn" onclick="editQuote('${h.id}')">수정</button>
           <button class="hist-delete-btn" onclick="deleteQuote('${h.id}')">삭제</button>
@@ -1145,9 +1146,26 @@ function loadQuoteIntoForm(h) {
 }
 
 // 재발행 — 기존 내용을 불러와 새로운 견적서로 발행 (원본 이력은 그대로 남음)
+// 조스테이블 견적(jostable-quote.html에서 발행, venue:'조스테이블')은 그 페이지에서 불러옴
+const JT_VENUE = '조스테이블';
+function openJostable(id) { location.href = `jostable-quote.html?id=${encodeURIComponent(id)}`; }
+
+// 열람 — 발행된 견적서를 인쇄 양식 그대로 보기만 함(새로 발행·저장하지 않음)
+// 인쇄 양식은 입력 폼 값으로 만들어지므로 폼에 불러온 뒤 새 창으로 띄움(지금 작성 중이던 내용은 이 견적서 내용으로 바뀜)
+window.viewQuote = id => {
+  const h = history.find(x => x.id === id);
+  if (!h) return;
+  if (h.venue === JT_VENUE) { openJostable(id); return; }
+  editingQuoteId = null;
+  updateEditBanner();
+  loadQuoteIntoForm(h);
+  setTimeout(() => { viewOnlyPrint = true; printQuote(); }, 250);
+};
+
 window.reissue = id => {
   const h = history.find(x => x.id === id);
   if (!h) return;
+  if (h.venue === JT_VENUE) { openJostable(id); return; }
   editingQuoteId = null;
   updateEditBanner();
   loadQuoteIntoForm(h);
@@ -1157,6 +1175,7 @@ window.reissue = id => {
 window.editQuote = id => {
   const h = history.find(x => x.id === id);
   if (!h) return;
+  if (h.venue === JT_VENUE) { openJostable(id); return; }
   editingQuoteId = id;
   updateEditBanner();
   loadQuoteIntoForm(h);
@@ -1247,6 +1266,10 @@ body{font-family:var(--font);background:var(--bg2);color:var(--text);min-height:
 
 #app-wrap{display:none;flex-direction:column;min-height:100vh;}
 
+.q-tabs{display:flex;gap:4px;background:#f0f0f2;border-radius:10px;padding:4px;margin-bottom:18px;}
+.q-tabs a{flex:1;text-align:center;padding:9px 0;border-radius:7px;font-size:14px;font-weight:600;color:#666;text-decoration:none;}
+.q-tabs a.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.q-tabs a:not(.on):hover{color:#111;}
 .topbar{background:#fff;border-bottom:1px solid var(--border2);height:56px;padding:0 24px;
   display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;
   box-shadow:0 1px 6px rgba(24,95,165,.07);}
@@ -1352,6 +1375,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
 .hist-title{font-size:16px;font-weight:700;margin-bottom:14px;}
 .hist-row{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border2);}
 .hist-row:last-child{border-bottom:none;}
+.hist-row{flex-wrap:wrap;}
+.hist-row > div:last-child{margin-left:auto;}
+.hist-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;}
+.hist-btns button{white-space:nowrap;}
 .hist-reissue-btn{font-size:13px;font-weight:700;color:var(--blue);background:var(--blue-lt);
   border:1px solid var(--border);border-radius:7px;padding:4px 10px;cursor:pointer;font-family:var(--font);transition:all .15s;}
 .hist-reissue-btn:hover{background:var(--blue);color:#fff;border-color:var(--blue);}
@@ -1453,6 +1480,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
   <div class="layout">
     <!-- ── 입력 폼 ── -->
     <div class="form-panel">
+      <div class="q-tabs">
+        <a href="quotation.html" class="on">아이엠센터 견적</a>
+        <a href="jostable-quote.html">☕ 조스테이블 견적</a>
+        <a href="expense-resolution.html">🧾 지출 결의서</a>
+      </div>
 
       <div class="sec-title" style="margin-top:0">문서 종류</div>
       <div class="fg" style="margin-bottom:16px">
