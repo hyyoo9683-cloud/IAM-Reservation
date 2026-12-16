@@ -964,7 +964,6 @@ const factsEquip = id => (c(`pages.${id}.facts`) || []).filter(r => !/면적|수
 // 기본 장비: 신청서에서 직접 쓴 목록(std.<홀>)이 있으면 그것, 아론홀·샤론홀은 아직 안 썼으면 시설 안내 표에서 가져옴
 const applyStd = sp => { const k = APPLY_KEY[sp], own = linesOf(c(`pages.rental.apply.std.${k}`)); return own.length || k === 'hall' ? own : factsEquip(k); };
 const applyPaid = sp => linesOf(c(`pages.rental.apply.paid.${APPLY_KEY[sp]}`));
-const APPLY_SUB = { '아론홀': '2F · 최대 50명', '샤론홀': '6F · 최대 140명', '아이엠홀': 'B1–B2 · 785석' };
 const APPLY_GROUPS = [['세미나실', ['아론홀', '샤론홀']], ['공연장', ['아이엠홀']]];   // 공간 선택 묶음(2026-12-16)
 const HALL_ROOMS = ['VIP 대기실', '니고데모홀'];   // 아이엠홀 신청서의 '사용할 대기실'
 const applyForm = { space: '아론홀', dates: [{ date: '', start: '', end: '' }], f: {}, paid: [], rooms: [], file: null, done: false, sending: false, err: '' };
@@ -1076,8 +1075,8 @@ function hallRows(row) {
         <div class="ap-cast">${HALL_CAST.map(([k, l]) => hNum('cast_' + k, l)).join('')}
           <div class="ap-f"><span>총인원</span><b class="ap-total" data-hsum>${hallCastTotal()}명</b></div></div>`)}
       ${row('6. 시설 및 서비스 이용 신청', 'Facilities', `
-        ${std.length ? `<div class="ap-f"><span>기본 제공 장비</span><div class="ap-tags">${std.map(e => `<span>${esc(e)}</span>`).join('')}</div></div>` : ''}
-        ${hChk('fac', [...fac, '기타'], '이용할 시설·서비스', 'facEtc')}`)}
+        ${state.editing ? applyServicesEdit() : `${std.length ? `<div class="ap-f"><span>기본 제공 장비</span><div class="ap-tags">${std.map(e => `<span>${esc(e)}</span>`).join('')}</div></div>` : ''}
+        ${hChk('fac', [...fac, '기타'], '이용할 시설·서비스', 'facEtc')}`}`)}
       ${row('7. 기술 요구사항', 'Technical', `
         ${hSub('무대')}
         <div class="ap-grid">${hRad('stagePlan', '무대배치도 첨부')}${hRad('stageBoard', '무대판 설치')}</div>
@@ -1145,6 +1144,8 @@ function hallPayload() {
 }
 function applyPanel() {
   const A = 'pages.rental.apply', V = { std: applyStd(applyForm.space), paid: applyPaid(applyForm.space) };
+  // 홀마다 따로 쓰는 안내 문구(아이엠홀은 예전 hallNote 그대로)
+  const noteKey = applyForm.space === '아이엠홀' ? `${A}.hallNote` : `${A}.note.${APPLY_KEY[applyForm.space]}`;
   if (applyForm.done && !state.editing) return `
 <section class="g-sec" data-sec="page"><div class="wrap narrow">
   <div class="ap-done rv in">
@@ -1162,9 +1163,11 @@ function applyPanel() {
     ${rich(`${A}.intro`, 'p', 'ap-intro rv')}
     <form class="ap-form" novalidate>
       ${row('공간 선택', 'Space', `
-        ${APPLY_GROUPS.map(([g, list]) => `<div class="ap-sgroup"><span class="ap-sg-t">${g}</span><div class="ap-spaces">${list.map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b><span>${APPLY_SUB[s] || ''}</span></button>`).join('')}</div></div>`).join('')}
-        ${applyForm.space === '아이엠홀' || state.editing ? m(`${A}.hallNote`, 'p', 'ap-note') : ''}`)}
-      ${applyForm.space === '아이엠홀' && !state.editing ? hallRows(row) : `
+        ${APPLY_GROUPS.map(([g, list]) => `<div class="ap-sgroup"><span class="ap-sg-t">${g}</span><div class="ap-spaces">${list.map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b>${c(`${A}.sub.${APPLY_KEY[s]}`) ? `<span>${esc(c(`${A}.sub.${APPLY_KEY[s]}`))}</span>` : ''}</button>`).join('')}</div></div>`).join('')}
+        ${state.editing ? `<div class="ap-ebox ap-hallsel"><p class="ap-ehint">편집할 신청서를 위 버튼으로 고르세요 — 지금은 <b>${applyForm.space}</b> 신청서입니다. 아래 내용과 장비·서비스는 홀마다 따로 저장됩니다.</p>
+          <div class="ap-f"><span>버튼 아래 작은 글씨</span>${t(`${A}.sub.${APPLY_KEY[applyForm.space]}`, 'p', 'ap-elist')}</div>
+          <div class="ap-f"><span>안내 문구 <em>비우면 방문자에게 안 보임</em></span>${m(noteKey, 'p', 'ap-note')}</div></div>` : c(noteKey) ? m(noteKey, 'p', 'ap-note') : ''}`)}
+      ${applyForm.space === '아이엠홀' ? hallRows(row) : `
       ${row('신청 단체 정보', 'Applicant', `
         <div class="ap-grid">
           <label class="ap-f"><span>단체·기관명 <i>*</i></span><input data-af="org" value="${fv('org')}" autocomplete="organization"></label>
@@ -1203,7 +1206,7 @@ function applyPanel() {
 // 편집 모드: 세 홀의 장비·서비스 목록을 한꺼번에 보여 주고 고치게 함(한 줄에 하나씩)
 function applyServicesEdit() {
   const P = 'pages.rental.apply', plain = p => `<p class="ap-elist" data-k="${p}" data-ml="1">${ml(c(p))}</p>`;
-  return Object.keys(APPLY_KEY).map(sp => {
+  return [applyForm.space].map(sp => {
     const k = APPLY_KEY[sp];
     const std = plain(`${P}.std.${k}`);
     return `<div class="ap-ebox"><b>${sp}</b>
@@ -1348,7 +1351,12 @@ async function submitApply() {
 function bindApply() {
   const form = document.querySelector('.ap-form');
   if (!form) return;
-  if (state.editing) { form.querySelectorAll('input,select,textarea,button').forEach(el => { if (!el.closest('[data-k]')) el.disabled = true; }); return; }
+  if (state.editing) {
+    form.querySelectorAll('input,select,textarea,button').forEach(el => { if (!el.closest('[data-k]') && !el.hasAttribute('data-ap-space')) el.disabled = true; });
+    // 편집 모드: 공간 버튼으로 홀별 신청서를 바꿔 가며 편집(다시 그리면 편집 기능도 다시 붙음)
+    form.querySelectorAll('[data-ap-space]').forEach(b => b.addEventListener('click', e => { if (e.target.closest('[data-k]')) return; applyForm.space = b.dataset.apSpace; render(); }));
+    return;
+  }
   form.addEventListener('submit', e => { e.preventDefault(); submitApply(); });
   form.querySelectorAll('[data-af]').forEach(el => el.addEventListener('input', () => {
     if (el.dataset.af === 'tel') { const v = el.value.replace(/\D/g, '').slice(0, 11); el.value = v.length <= 3 ? v : v.length <= 7 ? `${v.slice(0, 3)}-${v.slice(3)}` : `${v.slice(0, 3)}-${v.slice(3, v.length === 10 ? 6 : 7)}-${v.slice(v.length === 10 ? 6 : 7)}`; }
