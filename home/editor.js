@@ -102,6 +102,28 @@ function askLoginClick(signIn) {
 }
 
 // ── 하단 편집 도구 막대 ────────────────────────────────────────
+// 선택한 글자에 굵게/빨강 적용 — 포커스(activeElement)가 아니라 실제 선택 위치로 칸을 찾음
+// (예전엔 글자를 끌어 선택해도 포커스가 다른 곳에 있으면 '선택하라'는 안내만 나왔음)
+const RED = '#d23a2f';
+const isRedColor = v => { const x = String(v || '').replace(/\s/g, '').toLowerCase(); return x === RED || x === 'rgb(210,58,47)'; };
+function applyFormat(kind) {
+  const sel = getSelection();
+  const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
+  const host = node ? (node.nodeType === 1 ? node : node.parentElement)?.closest('[data-k]') : null;
+  if (!host || sel.isCollapsed) { toast('먼저 바꿀 글자를 끌어서 선택한 뒤 눌러 주십시오.'); return; }
+  if (host.dataset.rich !== '1') { toast('이 칸(제목·이름 등 한 줄 글)은 굵게·빨강을 쓸 수 없습니다. 본문·설명 글에서 써 주십시오.'); return; }
+  const range = sel.getRangeAt(0);
+  if (document.activeElement !== host) { host.focus({ preventScroll: true }); sel.removeAllRanges(); sel.addRange(range); }
+  if (kind === 'bold') { document.execCommand('bold'); return; }
+  document.execCommand('styleWithCSS', false, false);
+  // 선택한 곳이 이미 빨강이면 원래 색으로, 아니면 빨강으로
+  let n = node.nodeType === 1 ? node : node.parentElement, already = false;
+  for (; n && n !== host; n = n.parentElement) {
+    if (n.classList.contains('tx-red') || isRedColor(n.getAttribute('color')) || isRedColor(n.style.color)) { already = true; break; }
+  }
+  document.execCommand('foreColor', false, already ? getComputedStyle(host).color : RED);
+}
+
 function buildBar(signOut, auth) {
   bar = document.createElement('div');
   bar.className = 'ed-bar';
@@ -110,6 +132,7 @@ function buildBar(signOut, auth) {
     <span class="ed-status" id="ed-status">변경 없음</span>
     <select class="ed-page" aria-label="편집할 페이지">${EDIT_PAGES.map(([id, name]) => `<option value="${id}"${(state.page || '') === id ? ' selected' : ''}>${name}</option>`).join('')}</select>
     <button type="button" data-a="bold" title="선택한 글자 굵게 / 굵게 풀기 (Ctrl+B) — 본문 글에서 사용"><b>B</b> 굵게</button>
+    <button type="button" data-a="red" title="선택한 글자 빨간색 / 다시 누르면 원래 색 — 본문 글에서 사용"><b style="color:#d23a2f">A</b> 빨강</button>
     <button type="button" data-a="toggle">미리보기</button>
     <button type="button" data-a="discard">변경 취소</button>
     <button type="button" data-a="publish" class="primary">게시하기</button>
@@ -125,15 +148,11 @@ function buildBar(signOut, auth) {
     published = JSON.stringify(draft); // beforeunload 경고 방지
     location.href = `${location.pathname}?${id ? `page=${id}&` : ''}edit=1`;
   });
-  // 'B 굵게'를 눌러도 글자 선택이 풀리지 않게
-  bar.querySelector('[data-a=bold]').addEventListener('mousedown', e => e.preventDefault());
+  // 'B 굵게'·'빨강'을 눌러도 글자 선택이 풀리지 않게
+  bar.querySelectorAll('[data-a=bold],[data-a=red]').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
   bar.addEventListener('click', async e => {
-    if (e.target.closest('[data-a]')?.dataset.a === 'bold') {
-      const el = document.activeElement;
-      if (!el || !el.matches('[data-rich]')) { toast('굵게는 본문 글(텍스트 칸·소개 글)에서 글자를 선택한 뒤 쓸 수 있습니다.'); return; }
-      document.execCommand('bold');
-      return;
-    }
+    const fmt = e.target.closest('[data-a]')?.dataset.a;
+    if (fmt === 'bold' || fmt === 'red') { applyFormat(fmt); return; }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'toggle') setEditing(!state.editing);
     if (a === 'discard') {
@@ -205,33 +224,44 @@ async function publish() {
 // keepBold=false면 굵기는 무시하고 글자만 — 어느 쪽이든 편집용 단추(🔗 링크 등)의 글자는 빼고 읽음
 function richToText(el, keepBold = true) {
   const segs = [];
-  const walk = (n, bold) => {
-    if (n.nodeType === 3) { segs.push([n.nodeValue.replace(/\u00a0/g, ' '), bold]); return; }
+  const walk = (n, bold, red) => {
+    if (n.nodeType === 3) { segs.push([n.nodeValue.replace(/\u00a0/g, ' '), bold, red]); return; }
     if (n.nodeType !== 1 || n.matches('.ed-chip, .ed-img, .ed-link')) return;
-    if (n.tagName === 'BR') { segs.push(['\n', false]); return; }
-    let b = bold;
+    if (n.tagName === 'BR') { segs.push(['\n', false, false]); return; }
+    let b = bold, r = red;
     if (keepBold) {
       if (n.tagName === 'B' || n.tagName === 'STRONG') b = true;
       const fw = n.style && n.style.fontWeight;
       if (fw) b = fw === 'bold' || fw === 'bolder' || parseInt(fw, 10) >= 600;
+      if (n.classList.contains('tx-red')) r = true;
+      const col = n.getAttribute('color') || (n.style && n.style.color);
+      if (col) r = isRedColor(col);
     }
     const block = n.tagName === 'DIV' || n.tagName === 'P';
-    if (block && segs.length && !segs[segs.length - 1][0].endsWith('\n')) segs.push(['\n', false]);
-    n.childNodes.forEach(ch => walk(ch, b));
+    if (block && segs.length && !segs[segs.length - 1][0].endsWith('\n')) segs.push(['\n', false, false]);
+    n.childNodes.forEach(ch => walk(ch, b, r));
   };
-  el.childNodes.forEach(ch => walk(ch, false));
-  let out = '', cur = false;
-  for (const [txt, b] of segs) {
+  el.childNodes.forEach(ch => walk(ch, false, false));
+  // 굵게(**)가 늘 바깥, 빨강({{ }})이 안쪽 — 서로 엇갈리지 않게 바뀔 때마다 닫고 다시 엶
+  let out = '', cb = false, cr = false;
+  const set = (b, r) => {
+    if (b === cb && r === cr) return;
+    if (cr) out += '}}';
+    if (cb && b !== cb) out += '**';
+    if (b && b !== cb) out += '**';
+    if (r) out += '{{';
+    cb = b; cr = r;
+  };
+  for (const [txt, b, r] of segs) {
     if (!txt) continue;
     for (const part of txt.split(/(\n)/)) {
       if (!part) continue;
-      const want = part === '\n' ? false : b;
-      if (want !== cur) { out += '**'; cur = want; }
+      if (part === '\n') set(false, false); else set(b, r);
       out += part;
     }
   }
-  if (cur) out += '**';
-  return out.replace(/\*\*\*\*/g, '').replace(/\*\*([ \t]*)\*\*/g, '$1').replace(/\n+$/, '');
+  set(false, false);
+  return out.replace(/\{\{\}\}/g, '').replace(/\*\*\*\*/g, '').replace(/\*\*([ \t]*)\*\*/g, '$1').replace(/\{\{([ \t]*)\}\}/g, '$1').replace(/\n+$/, '');
 }
 
 function decorate() {

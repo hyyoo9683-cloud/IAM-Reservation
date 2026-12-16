@@ -41,7 +41,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-12-16a';
+const CSS_VER = '2026-12-16b';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -53,7 +53,8 @@ const ml = s => esc(s).replace(/\n/g, '<br>');            // 여러 줄 문구
 // 지도 검색어: 주소에서 도로명+번지까지만(뒤에 붙은 건물 이름은 빼야 구글이 위치를 정확히 찾음)
 const mapQuery = a => { const s = String(a || '').trim(); const m = s.match(/^.*?\d+(?:-\d+)?(?=\s|$)/); return m ? m[0] : s; };
 // **굵게** 표시: 방문자 화면에서는 굵은 글씨로, 편집 모드에서는 ** 표시를 그대로 보여 고칠 수 있게
-const mlStrong = s => ml(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+// {{빨간 글씨}} 표시: 방문자 화면에서 빨간 글씨로(편집 모드 막대 '빨강' 단추)
+const mlStrong = s => ml(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\{\{(.+?)\}\}/g, '<span class="tx-red">$1</span>');
 // 굵기 조절이 되는 여러 줄 글 (편집 모드에서 글자 선택 → 'B 굵게' 또는 Ctrl+B)
 const rich = (path, tag = 'p', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-k="${path}" data-ml="1" data-rich="1">${mlStrong(c(path))}</${tag}>`;
 // 공연 제목의 괄호 묶음(<부제>·(…)·[…]·《…》 등)은 한 덩어리로 — 줄 끝에 안 들어가면 괄호째 다음 줄로(괄호 안이 한 줄보다 길 때만 그 안에서 줄바꿈)
@@ -77,7 +78,8 @@ const cssUrl = u => esc(safeUrl(u).replace(/['"()\s\\]/g, ch => encodeURICompone
 // ── 편집 가능한 요소 표시 헬퍼 ─────────────────────────────────
 // t: 한 줄 문구, m: 여러 줄 문구, lnk: 링크 주소 편집 대상
 const t = (path, tag = 'span', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-k="${path}">${esc(c(path))}</${tag}>`;
-const m = (path, tag = 'p', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-k="${path}" data-ml="1">${ml(c(path))}</${tag}>`;
+// 여러 줄 글은 모두 굵게·빨강 가능(rich)
+const m = (path, tag = 'p', cls = '') => rich(path, tag, cls);
 const href = path => `href="${esc(safeUrl(c(path)))}" data-link="${path}"`;
 // 배경 사진은 바로 넣지 않고 data-bg에 두었다가 화면 가까이 왔을 때 넣음(setupBehaviors의 lazyBg) — 첫 화면이 빨리 뜨게
 const lazyImg = u => `data-bg="${cssUrl(u)}" data-hasimg="1"`;
