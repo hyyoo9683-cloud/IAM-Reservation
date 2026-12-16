@@ -49,18 +49,36 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
 .res-head h2{font-size:24px;font-weight:800;letter-spacing:-.03em;}
 .res-head button{font:inherit;font-size:13px;font-weight:700;color:var(--text2);background:none;border:0;cursor:pointer;text-decoration:underline;}
 .grp{font-size:12.5px;font-weight:800;letter-spacing:.14em;color:var(--text3);margin:22px 0 4px;}
-.card{border-bottom:1px solid var(--line);padding:16px 0;}
-.card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.card{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 0;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.card:hover .ttl{color:var(--brand);}
+.card:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+.card .top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .card .ttl{font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.35;word-break:break-all;}
-.card .meta{font-size:14px;color:var(--text2);margin-top:5px;line-height:1.6;}
+.card .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--text2);margin-top:4px;line-height:1.6;}
+.card .go{flex-shrink:0;color:var(--text3);font-size:18px;line-height:1;}
 .badge{flex-shrink:0;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--brand-lt);color:var(--brand);white-space:nowrap;}
 .badge.w{background:var(--orange-lt);color:var(--orange);}
 .badge.x{background:#EFEFEE;color:#777;}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
-.chip{font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;background:var(--brand-lt);color:#2f5a44;font-variant-numeric:tabular-nums;}
-.chip.past{background:#F1F2F1;color:#8a8d8b;}
-.chip.w{background:var(--orange-lt);color:var(--orange);}
-.chip.x{background:#F1F2F1;color:#9a9d9b;text-decoration:line-through;}
+/* 자세히 보기 팝업 */
+#pop{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(20,24,22,.45);padding:18px;}
+#pop.on{display:flex;}
+.sheet{background:#fff;border-radius:18px;width:100%;max-width:480px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.25);}
+.sheet .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 12px;}
+.sheet .hd h3{font-size:21px;font-weight:800;letter-spacing:-.03em;line-height:1.35;word-break:break-all;}
+.sheet .close{flex-shrink:0;width:34px;height:34px;border-radius:50%;border:0;background:#F1F2F1;font-size:20px;line-height:1;color:var(--text2);cursor:pointer;}
+.sheet .bd{padding:0 22px 6px;overflow-y:auto;}
+.sheet dl{display:grid;grid-template-columns:72px 1fr;gap:9px 10px;font-size:15px;padding:10px 0 14px;border-bottom:1px solid var(--line);}
+.sheet dt{color:var(--text3);font-weight:700;font-size:13px;padding-top:2px;}
+.sheet dd{color:var(--ink);font-weight:600;line-height:1.5;}
+.sheet .dl-h{font-size:12.5px;font-weight:800;letter-spacing:.12em;color:var(--text3);margin:16px 0 4px;}
+.drow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #EEF0EE;font-size:15px;font-variant-numeric:tabular-nums;}
+.drow.past{color:#8a8d8b;}
+.drow.cancel{color:#9a9d9b;}
+.drow.cancel>span:first-child{text-decoration:line-through;}
+.sheet .ft{padding:12px 22px 20px;border-top:1px solid var(--line);font-size:13.5px;color:var(--text2);line-height:1.7;}
+.sheet .ft a{color:var(--brand);font-weight:800;text-decoration:none;border-bottom:1px solid var(--brand);}
+@media (max-width:640px){#pop{align-items:flex-end;padding:0;}.sheet{max-width:none;border-radius:18px 18px 0 0;max-height:88vh;}}
+.tap-hint{font-size:13px;color:var(--text3);margin-top:2px;}
 .none{font-size:14px;color:var(--text3);padding:14px 0;}
 .next{margin-top:26px;padding:16px 18px;background:var(--brand-lt);border-radius:14px;font-size:14px;line-height:1.75;color:var(--text2);}
 .next a{color:var(--brand);font-weight:800;text-decoration:none;border-bottom:1px solid var(--brand);}
@@ -105,6 +123,7 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
 
   <div id="res-wrap">
     <div class="res-head"><h2 id="res-title">예약 내역</h2><button type="button" id="btn-clear">화면 지우기</button></div>
+    <div class="tap-hint">예약을 누르면 자세한 내용을 볼 수 있습니다.</div>
     <div id="res-body"></div>
     <div class="next">
       예약을 바꾸거나 취소하시려면 <a href="reservation-change.html">예약 변경·취소 신청</a>을, 새로 예약하시려면 <a href="guide.html">예약 신청</a>을 이용해 주시기 바랍니다.<br>
@@ -112,6 +131,8 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
     </div>
   </div>
 </div>
+
+<div id="pop" role="dialog" aria-modal="true" aria-labelledby="pop-title"><div class="sheet"><div class="hd"><h3 id="pop-title"></h3><button type="button" class="close" id="pop-x" aria-label="닫기">×</button></div><div class="bd" id="pop-body"></div><div class="ft">예약을 바꾸거나 취소하시려면 <a href="reservation-change.html">예약 변경·취소 신청</a>을 이용해 주시기 바랍니다.</div></div></div>
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
@@ -147,13 +168,17 @@ function friendly(e) {
 }
 
 function clearResults() {
-  clearTimeout(clearTimer);
+  clearTimeout(clearTimer); closePop(); cardList = [];
   $('res-wrap').style.display = 'none'; $('res-body').innerHTML = '';
   $('in-name').value = ''; $('in-last4').value = ''; $('in-email').value = '';
   $('help-box').hidden = true; $('btn-help').setAttribute('aria-expanded', 'false');
 }
 
-// 같은 정기 묶음은 한 카드로 — 이용 예정(오늘 이후 대기·확정이 하나라도 있음) / 지난·종료 예약
+// 같은 정기 묶음은 한 카드로 — 목록에는 한 줄 요약만, 누르면 팝업에서 자세히(정기는 모든 날짜)
+let cardList = [];
+const timeOf = (x) => (x.start && x.end ? `${x.start}–${x.end}` : '');
+const badgeCls = (st, past) => (st === '대기' ? ' w' : (isActive(st) && !past ? '' : (isActive(st) ? '' : ' x')));
+
 function render(items, today) {
   const cards = new Map();
   items.forEach((it, i) => {
@@ -169,26 +194,21 @@ function render(items, today) {
   });
   upcoming.sort((a, b) => a.next.date.localeCompare(b.next.date) || String(a.next.start || '').localeCompare(String(b.next.start || '')));
   past.sort((a, b) => b.items[b.items.length - 1].date.localeCompare(a.items[a.items.length - 1].date));
+  cardList = []; const today_ = today;
 
   const cardHtml = (c) => {
+    const idx = cardList.push({ c, today: today_ }) - 1;
     const first = c.next || c.items[c.items.length - 1];
     const rooms = Array.from(new Set(c.items.map((x) => x.room).filter(Boolean)));
-    const times = Array.from(new Set(c.items.map((x) => (x.start && x.end ? `${x.start}–${x.end}` : '')).filter(Boolean)));
-    const st = first.status;
-    const badge = c.recur
-      ? (c.next ? `<span class="badge${c.next.status === '대기' ? ' w' : ''}">${esc(c.next.status)}</span>` : `<span class="badge x">종료</span>`)
-      : `<span class="badge${st === '대기' ? ' w' : (isActive(st) ? '' : ' x')}">${esc(st || '')}${!isActive(st) ? '' : (first.date < today ? ' · 지남' : '')}</span>`;
-    let meta, chips = '';
+    let badge, meta;
     if (c.recur) {
-      meta = `${esc(rooms.join(', '))}${times.length ? ' · ' + esc(times.join(', ')) : ''}${first.recurType ? ' · ' + esc(first.recurType) : ''} · 총 ${c.items.length}회`;
-      chips = `<div class="chips">${c.items.map((x) => {
-        const cls = !isActive(x.status) ? 'x' : (x.date < today ? 'past' : (x.status === '대기' ? 'w' : ''));
-        return `<span class="chip ${cls}" title="${esc(x.status || '')}">${esc(dayLabel(x.date))}</span>`;
-      }).join('')}</div>`;
+      badge = c.next ? `<span class="badge${c.next.status === '대기' ? ' w' : ''}">${esc(c.next.status)}</span>` : `<span class="badge x">종료</span>`;
+      meta = `${c.next ? '다음 ' : '마지막 '}${esc(dayLabel(first.date))} · ${esc(rooms.join(', '))} · 총 ${c.items.length}회`;
     } else {
-      meta = `${esc(dayLabel(first.date))}${times.length ? ' ' + esc(times.join(', ')) : ''} · ${esc(rooms.join(', '))}`;
+      badge = `<span class="badge${badgeCls(first.status, first.date < today_)}">${esc(first.status || '')}</span>`;
+      meta = `${esc(dayLabel(first.date))} ${esc(timeOf(first))} · ${esc(rooms.join(', '))}`;
     }
-    return `<div class="card"><div class="top"><div class="ttl">${esc(first.title)}</div>${badge}</div><div class="meta">${meta}</div>${chips}</div>`;
+    return `<button type="button" class="card" data-i="${idx}"><div class="top"><div class="ttl">${esc(first.title)}</div>${badge}</div><div class="meta"><span>${meta}</span><span class="go" aria-hidden="true">›</span></div></button>`;
   };
   const sec = (label, list) => list.length ? `<div class="grp">${label}</div>${list.map(cardHtml).join('')}` : '';
   $('res-title').textContent = `예약 내역 (${cards.size}건)`;
@@ -198,6 +218,36 @@ function render(items, today) {
   // 공용 컴퓨터를 위해 10분 뒤 자동으로 지움
   clearTimeout(clearTimer); clearTimer = setTimeout(clearResults, 10 * 60 * 1000);
 }
+
+// 자세히 보기 팝업
+function openPop(i) {
+  const { c, today } = cardList[i] || {};
+  if (!c) return;
+  const first = c.next || c.items[c.items.length - 1];
+  const rooms = Array.from(new Set(c.items.map((x) => x.room).filter(Boolean)));
+  const times = Array.from(new Set(c.items.map(timeOf).filter(Boolean)));
+  const rows = [['공간', rooms.join(', ')], ['시간', times.join(', ')]];
+  if (c.recur) rows.push(['반복', `${first.recurType || '정기'} · 총 ${c.items.length}회`]);
+  else rows.push(['날짜', dayLabel(first.date)], ['상태', first.status || '']);
+  let html = `<dl>${rows.filter((r) => r[1]).map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`;
+  if (c.recur) {
+    html += `<div class="dl-h">날짜별 일정</div>` + c.items.map((x) => {
+      const cls = !isActive(x.status) ? ' cancel' : (x.date < today ? ' past' : '');
+      const label = !isActive(x.status) ? x.status : (x.date < today ? '지남' : x.status);
+      const bc = x.status === '대기' ? ' w' : (isActive(x.status) && x.date >= today ? '' : ' x');
+      return `<div class="drow${cls}"><span>${esc(dayLabel(x.date))}${times.length > 1 ? ' ' + esc(timeOf(x)) : ''}</span><span class="badge${bc}">${esc(label)}</span></div>`;
+    }).join('');
+  }
+  $('pop-title').textContent = first.title;
+  $('pop-body').innerHTML = html;
+  $('pop').classList.add('on'); document.body.style.overflow = 'hidden';
+  $('pop-x').focus();
+}
+function closePop() { $('pop').classList.remove('on'); document.body.style.overflow = ''; }
+$('res-body').addEventListener('click', (e) => { const b = e.target.closest('.card'); if (b) openPop(Number(b.dataset.i)); });
+$('pop-x').addEventListener('click', closePop);
+$('pop').addEventListener('click', (e) => { if (e.target === $('pop')) closePop(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 
 async function search(which, payload) {
   const btn = $('btn-' + which); const label = btn.textContent;
