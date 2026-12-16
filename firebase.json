@@ -131,6 +131,19 @@
             }
           ]
         }
+      ],
+      "redirects": [
+        {
+          "source": "/rental/",
+          "destination": "/rental",
+          "type": 301
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "/rental",
+          "destination": "/index.html"
+        }
       ]
     }
   ],

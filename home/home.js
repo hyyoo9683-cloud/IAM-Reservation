@@ -17,8 +17,12 @@ export const state = {
 
 // 주소 → 화면: ?page=…&tab=… . 예전 '대관 일정' 페이지(?page=schedule&tab=aaron|sharon)는 2026-11-02부터
 // 대관 안내(?page=rental)의 '대관 일정' 탭으로 열림(예전에 공유된 링크도 그대로 동작)
+// 대관 안내 전용 주소(2026-12-16): https://iamcenter.web.app/rental — 카카오톡 채널 등에 걸 링크.
+// 홈페이지가 아직 다 만들어지지 않아 대관 안내만 보이게 함: 상단 메뉴·푸터 메뉴를 숨기고, 다른 페이지로 가는 홈페이지 안 링크는 막음
+export const SOLO = /^\/rental\/?$/.test(location.pathname);
+if (SOLO) document.documentElement.classList.add('solo');
 function applyRoute(search) {
-  const q = new URLSearchParams(search), p = q.get('page'), tab = q.get('tab') || '';
+  const q = new URLSearchParams(search), p = SOLO ? 'rental' : q.get('page'), tab = q.get('tab') || '';
   if (p === 'schedule' || (p === 'rental' && tab === 'schedule')) {   // 2026-11-03 '대관 일정' 탭은 없애고 달력을 아론홀·샤론홀 탭 안에 넣음
     if (p === 'schedule' && (tab === 'aaron' || tab === 'sharon')) state.sched.room = tab;
     state.page = 'rental'; state.tab = state.sched.room === 'sharon' ? 'sharon' : 'aaron';
@@ -29,7 +33,7 @@ function applyRoute(search) {
 }
 applyRoute(location.search);
 // 예전 대관 일정 주소로 들어오면 주소창도 새 주소로 바꿔 둠(탭을 눌러도 대관 안내 기준으로 바뀌게)
-if (new URLSearchParams(location.search).get('page') === 'schedule' || (state.page === 'rental' && new URLSearchParams(location.search).get('tab') === 'schedule')) {
+if (!SOLO && (new URLSearchParams(location.search).get('page') === 'schedule' || (state.page === 'rental' && new URLSearchParams(location.search).get('tab') === 'schedule'))) {
   history.replaceState(history.state, '', `${location.pathname}?page=rental&tab=${state.tab}${location.hash}`);
 }
 
@@ -37,7 +41,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-12-01a';
+const CSS_VER = '2026-12-16b';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -49,7 +53,8 @@ const ml = s => esc(s).replace(/\n/g, '<br>');            // 여러 줄 문구
 // 지도 검색어: 주소에서 도로명+번지까지만(뒤에 붙은 건물 이름은 빼야 구글이 위치를 정확히 찾음)
 const mapQuery = a => { const s = String(a || '').trim(); const m = s.match(/^.*?\d+(?:-\d+)?(?=\s|$)/); return m ? m[0] : s; };
 // **굵게** 표시: 방문자 화면에서는 굵은 글씨로, 편집 모드에서는 ** 표시를 그대로 보여 고칠 수 있게
-const mlStrong = s => ml(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+// {{빨간 글씨}} 표시: 방문자 화면에서 빨간 글씨로(편집 모드 막대 '빨강' 단추)
+const mlStrong = s => ml(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\{\{(.+?)\}\}/g, '<span class="tx-red">$1</span>');
 // 굵기 조절이 되는 여러 줄 글 (편집 모드에서 글자 선택 → 'B 굵게' 또는 Ctrl+B)
 const rich = (path, tag = 'p', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-k="${path}" data-ml="1" data-rich="1">${mlStrong(c(path))}</${tag}>`;
 // 공연 제목의 괄호 묶음(<부제>·(…)·[…]·《…》 등)은 한 덩어리로 — 줄 끝에 안 들어가면 괄호째 다음 줄로(괄호 안이 한 줄보다 길 때만 그 안에서 줄바꿈)
@@ -73,7 +78,8 @@ const cssUrl = u => esc(safeUrl(u).replace(/['"()\s\\]/g, ch => encodeURICompone
 // ── 편집 가능한 요소 표시 헬퍼 ─────────────────────────────────
 // t: 한 줄 문구, m: 여러 줄 문구, lnk: 링크 주소 편집 대상
 const t = (path, tag = 'span', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-k="${path}">${esc(c(path))}</${tag}>`;
-const m = (path, tag = 'p', cls = '') => `<${tag}${cls ? ` class="${cls}"` : ''} data-k="${path}" data-ml="1">${ml(c(path))}</${tag}>`;
+// 여러 줄 글은 모두 굵게·빨강 가능(rich)
+const m = (path, tag = 'p', cls = '') => rich(path, tag, cls);
 const href = path => `href="${esc(safeUrl(c(path)))}" data-link="${path}"`;
 // 배경 사진은 바로 넣지 않고 data-bg에 두었다가 화면 가까이 왔을 때 넣음(setupBehaviors의 lazyBg) — 첫 화면이 빨리 뜨게
 const lazyImg = u => `data-bg="${cssUrl(u)}" data-hasimg="1"`;
@@ -813,17 +819,20 @@ function hallFacts() {
     ${c(`${H}.note`) || state.editing ? m(`${H}.note`, 'p', 'hall-note rv') : ''}
     ${hallB1()}`;
 }
-// 대관 안내 > 아이엠홀: 지하 1층 안내(사진 여러 장·설명·첨부 파일) — 셋 다 비어 있으면 방문자에게 숨김
-function hallB1() {
-  const P = `${R}.hall`, files = c(`${P}.files`) || [];
-  const imgs = (c(`${P}.b1Imgs`) || []).filter(Boolean);
+// 대관 안내 > 아이엠홀: 지하 1층·지하 2층(로비) 안내(사진 여러 장·설명·첨부 파일) — 셋 다 비어 있으면 방문자에게 숨김
+// 데이터: pages.rental.hall.b1Imgs/b1Text/files(지하 1층 — 처음 만든 이름 그대로), b2Imgs/b2Text/b2Files(지하 2층, 2026-12-16)
+function hallB1() { return hallFloorBlock('b1', 'files', 'B1 Floor', '지하 1층') + hallFloorBlock('b2', 'b2Files', 'B2 Floor', '지하 2층 로비'); }
+function hallFloorBlock(k, fileKey, enFb, label) {
+  const P = `${R}.hall`, files = c(`${P}.${fileKey}`) || [];
+  const imgs = (c(`${P}.${k}Imgs`) || []).filter(Boolean);
   const shownFiles = files.map((f, i) => [f, i]).filter(([f]) => state.editing || filled(f.link));
-  if (!state.editing && !imgs.length && !filled(c(`${P}.b1Text`)) && !shownFiles.length) return '';
+  if (!state.editing && !imgs.length && !filled(c(`${P}.${k}Text`)) && !shownFiles.length) return '';
+  const F = `${P}.${fileKey}`;
   return `
-    <div class="kv rv">${kvHead(`${P}.b1Title`, `${P}.b1En`, 'B1 Floor')}<div>
-      ${imgs.length || state.editing ? `<div class="zoomable plan-set">${photoSet(`${P}.b1Imgs`, '', { label: '지하 1층' })}</div>` : ''}
-      ${filled(c(`${P}.b1Text`)) || state.editing ? rich(`${P}.b1Text`, 'p', 'b1-text') : ''}
-      ${shownFiles.length || state.editing ? `<div class="b1-files">${shownFiles.map(([f, i]) => `<span class="rc-form"><a ${href(`${P}.files.${i}.link`)} target="_blank" rel="noopener" class="btn line sm" data-file="${P}.files.${i}.link"><span data-k="${P}.files.${i}.label">${esc(f.label)}</span> <span aria-hidden="true">↓</span></a>${arrCtl(`${P}.files`, i, files.length)}</span>`).join('')}${arrAdd(`${P}.files`, { label: '자료 이름', link: '' }, '+ 파일 추가')}</div>` : ''}
+    <div class="kv rv">${kvHead(`${P}.${k}Title`, `${P}.${k}En`, enFb)}<div>
+      ${imgs.length || state.editing ? `<div class="zoomable plan-set">${photoSet(`${P}.${k}Imgs`, '', { label })}</div>` : ''}
+      ${filled(c(`${P}.${k}Text`)) || state.editing ? rich(`${P}.${k}Text`, 'p', 'b1-text') : ''}
+      ${shownFiles.length || state.editing ? `<div class="b1-files">${shownFiles.map(([f, i]) => `<span class="rc-form"><a ${href(`${F}.${i}.link`)} target="_blank" rel="noopener" class="btn line sm" data-file="${F}.${i}.link"><span data-k="${F}.${i}.label">${esc(f.label)}</span> <span aria-hidden="true">↓</span></a>${arrCtl(F, i, files.length)}</span>`).join('')}${arrAdd(F, { label: '자료 이름', link: '' }, '+ 파일 추가')}</div>` : ''}
     </div></div>`;
 }
 
@@ -1402,6 +1411,7 @@ function posterGradient(i) {
 
 // ── 상단 메뉴의 세부 메뉴 (아이엠센터·세미나실) ───────────────────
 function renderNav() {
+  if (SOLO) document.querySelectorAll('a.logo').forEach(a => { a.href = location.pathname; a.setAttribute('aria-label', '대관 안내 처음으로'); });
   for (const key of ['center', 'seminar']) {
     const items = c(`nav.${key}`) || [];
     const links = items.map((it, i) => `<a ${href(`nav.${key}.${i}.link`)}>${t(`nav.${key}.${i}.label`)}</a>`).join('');
@@ -1595,6 +1605,7 @@ async function navigate(href, push = true) {
     if (room === 'aaron' || room === 'sharon') state.sched.room = room;
     u.search = `?page=rental&tab=${state.sched.room === 'sharon' ? 'sharon' : 'aaron'}`;
   }
+  if (SOLO) { const tab = u.searchParams.get('tab'); u.search = tab ? `?tab=${tab}` : ''; }
   if (push) {
     history.replaceState({ ...(history.state || {}), y: scrollY }, '');
     history.pushState({ y: 0 }, '', u.pathname + u.search + u.hash);
@@ -1621,6 +1632,17 @@ function setupNavigation() {
     if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     let u;
     try { u = new URL(a.href, location.href); } catch (_) { return; }
+    if (SOLO && u.origin === location.origin && !/\.(pdf|png|jpe?g|svg|hwp|docx?|xlsx?)$/i.test(u.pathname)) {
+      // 대관 안내 전용 주소: 대관 안내(?page=rental)로 가는 링크만 이 주소 안에서 열고, 다른 홈페이지 페이지로 가는 링크는 막음
+      const pg = u.searchParams.get('page');
+      if (u.pathname === location.pathname && !u.search && u.hash) return;
+      e.preventDefault();
+      if (pg === 'rental' || pg === 'schedule' || u.pathname === location.pathname) {
+        const tab = u.searchParams.get('tab');
+        navigate(`${location.pathname}${tab ? `?tab=${encodeURIComponent(tab)}` : ''}${u.hash}`);
+      }
+      return;
+    }
     if (u.origin !== location.origin || u.pathname !== location.pathname) return;   // 다른 사이트·다른 파일(admin.html 등)은 그대로
     if (u.search === location.search && u.hash) return;   // 같은 화면 안의 #위치 이동은 브라우저 기본 동작
     e.preventDefault();

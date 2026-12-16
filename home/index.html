@@ -26,7 +26,7 @@
   --pad:clamp(20px,4vw,64px);
   --max:1440px;
   --ease:cubic-bezier(.2,.7,.1,1);
-  --css-ver:"2026-12-01a";  /* home.js의 CSS_VER와 같게 — 스타일을 바꾸면 둘 다 올릴 것 */
+  --css-ver:"2026-12-16b";  /* home.js의 CSS_VER와 같게 — 스타일을 바꾸면 둘 다 올릴 것 */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -985,6 +985,11 @@ html.zoom-lock{overflow:hidden}
 .zoom-x:hover{background:rgba(255,255,255,.26)}
 .zoom-tip{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:rgba(255,255,255,.6);font-size:12.5px;pointer-events:none}
 @media (max-width:640px){.mp-grid{grid-template-columns:1fr}}
+
+/* 대관 안내 전용 주소(/rental, 2026-12-16): 메뉴·푸터 메뉴를 숨겨 대관 안내만 보이게 */
+.solo .gnb,.solo .hd .cta-dd,.solo .burger,.solo .mnav,.solo .ft .top>div:not(:first-child),.solo #admin-link{display:none!important}
+.solo .ft .top{grid-template-columns:1fr!important}
+.tx-red{color:#d23a2f}
 </style>
 </head>
 <body class="booting">
