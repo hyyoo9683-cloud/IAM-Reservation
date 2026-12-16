@@ -23,7 +23,6 @@ body{font-family:var(--font);background:#fff;color:var(--ink);min-height:100vh;w
 .wrap{max-width:760px;margin:0 auto;padding:34px 24px 100px;}
 .eb{font-size:12px;font-weight:700;letter-spacing:.2em;color:var(--text3);}
 h1{font-size:46px;font-weight:800;letter-spacing:-.045em;line-height:1.05;margin:8px 0 8px;}
-.lead{font-size:15px;color:var(--text2);line-height:1.6;margin-bottom:22px;}
 .sec-label{font-size:12.5px;font-weight:800;color:var(--text3);letter-spacing:.14em;margin:26px 0 10px;padding-top:12px;border-top:2px solid var(--ink);}
 .fl{display:flex;gap:12px;flex-wrap:wrap;}.fl>.field{flex:1;min-width:150px;}
 .field{margin-bottom:12px;}
@@ -41,47 +40,20 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
 .help-toggle .arr{font-size:13px;color:var(--text3);transition:transform .15s;}
 .help-toggle[aria-expanded=true] .arr{transform:rotate(180deg);}
 #help-box[hidden]{display:none;}
-.help{font-size:14px;color:var(--text2);line-height:1.7;margin:12px 0 14px;}
-.hint{font-size:12.5px;color:var(--text3);line-height:1.6;margin:-4px 0 12px;}
 .err{font-size:13.5px;color:var(--red);margin-top:12px;display:none;padding:11px 13px;background:var(--red-lt);border-radius:10px;line-height:1.6;}
 #res-wrap{display:none;margin-top:34px;}
 .res-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:2px solid var(--ink);padding-top:14px;margin-bottom:6px;}
 .res-head h2{font-size:24px;font-weight:800;letter-spacing:-.03em;}
 .res-head button{font:inherit;font-size:13px;font-weight:700;color:var(--text2);background:none;border:0;cursor:pointer;text-decoration:underline;}
 .grp{font-size:12.5px;font-weight:800;letter-spacing:.14em;color:var(--text3);margin:22px 0 4px;}
-.card{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 0;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-.card:hover .ttl{color:var(--brand);}
-.card:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+.card{border-bottom:1px solid var(--line);padding:15px 0;}
 .card .top{display:flex;align-items:center;justify-content:space-between;gap:10px;}
 .card .ttl{font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.35;word-break:break-all;}
-.card .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--text2);margin-top:4px;line-height:1.6;}
-.card .go{flex-shrink:0;color:var(--text3);font-size:18px;line-height:1;}
+.card .meta{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text2);margin-top:4px;line-height:1.6;}
 .badge{flex-shrink:0;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--brand-lt);color:var(--brand);white-space:nowrap;}
 .badge.w{background:var(--orange-lt);color:var(--orange);}
 .badge.x{background:#EFEFEE;color:#777;}
-/* 자세히 보기 팝업 */
-#pop{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(20,24,22,.45);padding:18px;}
-#pop.on{display:flex;}
-.sheet{background:#fff;border-radius:18px;width:100%;max-width:480px;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.25);}
-.sheet .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 22px 12px;}
-.sheet .hd h3{font-size:21px;font-weight:800;letter-spacing:-.03em;line-height:1.35;word-break:break-all;}
-.sheet .close{flex-shrink:0;width:34px;height:34px;border-radius:50%;border:0;background:#F1F2F1;font-size:20px;line-height:1;color:var(--text2);cursor:pointer;}
-.sheet .bd{padding:0 22px 6px;overflow-y:auto;}
-.sheet dl{display:grid;grid-template-columns:72px 1fr;gap:9px 10px;font-size:15px;padding:10px 0 14px;border-bottom:1px solid var(--line);}
-.sheet dt{color:var(--text3);font-weight:700;font-size:13px;padding-top:2px;}
-.sheet dd{color:var(--ink);font-weight:600;line-height:1.5;}
-.sheet .dl-h{font-size:12.5px;font-weight:800;letter-spacing:.12em;color:var(--text3);margin:16px 0 4px;}
-.drow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #EEF0EE;font-size:15px;font-variant-numeric:tabular-nums;}
-.drow.past{color:#8a8d8b;}
-.drow.cancel{color:#9a9d9b;}
-.drow.cancel>span:first-child{text-decoration:line-through;}
-.sheet .ft{padding:12px 22px 20px;border-top:1px solid var(--line);font-size:13.5px;color:var(--text2);line-height:1.7;}
-.sheet .ft a{color:var(--brand);font-weight:800;text-decoration:none;border-bottom:1px solid var(--brand);}
-@media (max-width:640px){#pop{align-items:flex-end;padding:0;}.sheet{max-width:none;border-radius:18px 18px 0 0;max-height:88vh;}}
-.tap-hint{font-size:13px;color:var(--text3);margin-top:2px;}
 .none{font-size:14px;color:var(--text3);padding:14px 0;}
-.next{margin-top:26px;padding:16px 18px;background:var(--brand-lt);border-radius:14px;font-size:14px;line-height:1.75;color:var(--text2);}
-.next a{color:var(--brand);font-weight:800;text-decoration:none;border-bottom:1px solid var(--brand);}
 @media (max-width:640px){
   .topbar{padding-left:18px;padding-right:18px;}
   .wrap{padding:26px 18px 90px;}
@@ -98,7 +70,6 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
 <div class="wrap">
   <div class="eb">MY RESERVATION</div>
   <h1>내 예약 확인</h1>
-  <p class="lead">청지기는 성함과 휴대전화 뒤 4자리로, 예약 책임자는 이메일로 예약 내역을 확인할 수 있습니다.</p>
 
   <form id="f-name" autocomplete="off">
     <div class="sec-label">청지기 · 성함과 연락처로 찾기</div>
@@ -106,14 +77,12 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
       <div class="field"><div class="lbl">청지기 성함</div><input id="in-name" type="text" maxlength="20" placeholder="예) 홍길동" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="field"><div class="lbl">휴대전화 뒤 4자리</div><input id="in-last4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="예) 5678" autocomplete="off"></div>
     </div>
-    <div class="hint">예약을 신청할 때 적은 청지기 연락처의 뒤 4자리입니다. 예약 책임자는 아래 “검색이 안 되시나요?”에서 이메일로 찾아 주시기 바랍니다.</div>
     <button class="btn" id="btn-name" type="submit">예약 확인</button>
     <div class="err" id="err-name" role="alert"></div>
   </form>
 
   <button type="button" class="help-toggle" id="btn-help" aria-expanded="false" aria-controls="help-box">검색이 안 되시나요? <span class="arr" aria-hidden="true">▾</span></button>
   <div id="help-box" hidden>
-    <p class="help">예약 책임자는 예약을 신청할 때 로그인한 이메일(@suwoncca.org)로 찾을 수 있습니다. 청지기로 검색이 되지 않을 때도 이메일로 검색해 보시기 바랍니다.</p>
     <form id="f-email" autocomplete="off">
       <div class="field"><div class="lbl">이메일</div><input id="in-email" type="email" maxlength="120" placeholder="예) honggildong@suwoncca.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <button class="btn sub" id="btn-email" type="submit">이메일로 검색</button>
@@ -123,16 +92,10 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
 
   <div id="res-wrap">
     <div class="res-head"><h2 id="res-title">예약 내역</h2><button type="button" id="btn-clear">화면 지우기</button></div>
-    <div class="tap-hint">예약을 누르면 자세한 내용을 볼 수 있습니다.</div>
     <div id="res-body"></div>
-    <div class="next">
-      예약을 바꾸거나 취소하시려면 <a href="reservation-change.html">예약 변경·취소 신청</a>을, 새로 예약하시려면 <a href="guide.html">예약 신청</a>을 이용해 주시기 바랍니다.<br>
-      문의: 070-7018-1439 (아이엠센터 공간예약)
-    </div>
   </div>
 </div>
 
-<div id="pop" role="dialog" aria-modal="true" aria-labelledby="pop-title"><div class="sheet"><div class="hd"><h3 id="pop-title"></h3><button type="button" class="close" id="pop-x" aria-label="닫기">×</button></div><div class="bd" id="pop-body"></div><div class="ft">예약을 바꾸거나 취소하시려면 <a href="reservation-change.html">예약 변경·취소 신청</a>을 이용해 주시기 바랍니다.</div></div></div>
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
@@ -168,14 +131,13 @@ function friendly(e) {
 }
 
 function clearResults() {
-  clearTimeout(clearTimer); closePop(); cardList = [];
+  clearTimeout(clearTimer);
   $('res-wrap').style.display = 'none'; $('res-body').innerHTML = '';
   $('in-name').value = ''; $('in-last4').value = ''; $('in-email').value = '';
   $('help-box').hidden = true; $('btn-help').setAttribute('aria-expanded', 'false');
 }
 
-// 같은 정기 묶음은 한 카드로 — 목록에는 한 줄 요약만, 누르면 팝업에서 자세히(정기는 모든 날짜)
-let cardList = [];
+// 같은 정기 묶음은 한 줄로 — 한 줄 요약만
 const timeOf = (x) => (x.start && x.end ? `${x.start}–${x.end}` : '');
 const badgeCls = (st, past) => (st === '대기' ? ' w' : (isActive(st) && !past ? '' : (isActive(st) ? '' : ' x')));
 
@@ -194,10 +156,9 @@ function render(items, today) {
   });
   upcoming.sort((a, b) => a.next.date.localeCompare(b.next.date) || String(a.next.start || '').localeCompare(String(b.next.start || '')));
   past.sort((a, b) => b.items[b.items.length - 1].date.localeCompare(a.items[a.items.length - 1].date));
-  cardList = []; const today_ = today;
+  const today_ = today;
 
   const cardHtml = (c) => {
-    const idx = cardList.push({ c, today: today_ }) - 1;
     const first = c.next || c.items[c.items.length - 1];
     const rooms = Array.from(new Set(c.items.map((x) => x.room).filter(Boolean)));
     let badge, meta;
@@ -208,7 +169,7 @@ function render(items, today) {
       badge = `<span class="badge${badgeCls(first.status, first.date < today_)}">${esc(first.status || '')}</span>`;
       meta = `${esc(dayLabel(first.date))} ${esc(timeOf(first))} · ${esc(rooms.join(', '))}`;
     }
-    return `<button type="button" class="card" data-i="${idx}"><div class="top"><div class="ttl">${esc(first.title)}</div>${badge}</div><div class="meta"><span>${meta}</span><span class="go" aria-hidden="true">›</span></div></button>`;
+    return `<div class="card"><div class="top"><div class="ttl">${esc(first.title)}</div>${badge}</div><div class="meta"><span>${meta}</span></div></div>`;
   };
   const sec = (label, list) => list.length ? `<div class="grp">${label}</div>${list.map(cardHtml).join('')}` : '';
   $('res-title').textContent = `예약 내역 (${cards.size}건)`;
@@ -219,35 +180,6 @@ function render(items, today) {
   clearTimeout(clearTimer); clearTimer = setTimeout(clearResults, 10 * 60 * 1000);
 }
 
-// 자세히 보기 팝업
-function openPop(i) {
-  const { c, today } = cardList[i] || {};
-  if (!c) return;
-  const first = c.next || c.items[c.items.length - 1];
-  const rooms = Array.from(new Set(c.items.map((x) => x.room).filter(Boolean)));
-  const times = Array.from(new Set(c.items.map(timeOf).filter(Boolean)));
-  const rows = [['공간', rooms.join(', ')], ['시간', times.join(', ')]];
-  if (c.recur) rows.push(['반복', `${first.recurType || '정기'} · 총 ${c.items.length}회`]);
-  else rows.push(['날짜', dayLabel(first.date)], ['상태', first.status || '']);
-  let html = `<dl>${rows.filter((r) => r[1]).map((r) => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>`;
-  if (c.recur) {
-    html += `<div class="dl-h">날짜별 일정</div>` + c.items.map((x) => {
-      const cls = !isActive(x.status) ? ' cancel' : (x.date < today ? ' past' : '');
-      const label = !isActive(x.status) ? x.status : (x.date < today ? '지남' : x.status);
-      const bc = x.status === '대기' ? ' w' : (isActive(x.status) && x.date >= today ? '' : ' x');
-      return `<div class="drow${cls}"><span>${esc(dayLabel(x.date))}${times.length > 1 ? ' ' + esc(timeOf(x)) : ''}</span><span class="badge${bc}">${esc(label)}</span></div>`;
-    }).join('');
-  }
-  $('pop-title').textContent = first.title;
-  $('pop-body').innerHTML = html;
-  $('pop').classList.add('on'); document.body.style.overflow = 'hidden';
-  $('pop-x').focus();
-}
-function closePop() { $('pop').classList.remove('on'); document.body.style.overflow = ''; }
-$('res-body').addEventListener('click', (e) => { const b = e.target.closest('.card'); if (b) openPop(Number(b.dataset.i)); });
-$('pop-x').addEventListener('click', closePop);
-$('pop').addEventListener('click', (e) => { if (e.target === $('pop')) closePop(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 
 async function search(which, payload) {
   const btn = $('btn-' + which); const label = btn.textContent;
