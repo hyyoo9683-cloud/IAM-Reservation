@@ -961,7 +961,8 @@ const APPLY_VENUES = {
 const APPLY_KEY = { '아론홀': 'aaron', '샤론홀': 'sharon', '아이엠홀': 'hall' };
 const linesOf = v => String(v || '').split('\n').map(x => x.replace(/\*\*|\{\{|\}\}/g, '').trim()).filter(Boolean);
 const factsEquip = id => (c(`pages.${id}.facts`) || []).filter(r => !/면적|수용|인원/.test(r.k || '')).flatMap(r => linesOf(r.v));
-const applyStd = sp => APPLY_KEY[sp] === 'hall' ? linesOf(c('pages.rental.apply.std.hall')) : factsEquip(APPLY_KEY[sp]);
+// 기본 장비: 신청서에서 직접 쓴 목록(std.<홀>)이 있으면 그것, 아론홀·샤론홀은 아직 안 썼으면 시설 안내 표에서 가져옴
+const applyStd = sp => { const k = APPLY_KEY[sp], own = linesOf(c(`pages.rental.apply.std.${k}`)); return own.length || k === 'hall' ? own : factsEquip(k); };
 const applyPaid = sp => linesOf(c(`pages.rental.apply.paid.${APPLY_KEY[sp]}`));
 const APPLY_SUB = { '아론홀': '2F · 최대 50명', '샤론홀': '6F · 최대 140명', '아이엠홀': 'B1–B2 · 785석' };
 const HALL_ROOMS = ['VIP 대기실', '니고데모홀'];   // 아이엠홀 신청서의 '사용할 대기실'
@@ -1051,10 +1052,9 @@ function applyServicesEdit() {
   const P = 'pages.rental.apply', plain = p => `<p class="ap-elist" data-k="${p}" data-ml="1">${ml(c(p))}</p>`;
   return Object.keys(APPLY_KEY).map(sp => {
     const k = APPLY_KEY[sp];
-    const std = k === 'hall' ? plain(`${P}.std.hall`)
-      : `<div class="ap-tags">${factsEquip(k).map(e => `<span>${esc(e)}</span>`).join('')}</div><p class="ap-ehint">대관 안내 › ${sp} 탭의 시설 안내 표(테이블·의자·음향·영상 등)를 고치면 여기도 같이 바뀝니다.</p>`;
+    const std = plain(`${P}.std.${k}`);
     return `<div class="ap-ebox"><b>${sp}</b>
-      <div class="ap-f"><span>기본 제공 장비${k === 'hall' ? ' <em>한 줄에 하나씩</em>' : ''}</span>${std}</div>
+      <div class="ap-f"><span>기본 제공 장비 <em>한 줄에 하나씩</em></span>${std}</div>
       <div class="ap-f"><span>추가 서비스 <em>유료 · 한 줄에 하나씩</em></span>${plain(`${P}.paid.${k}`)}</div></div>`;
   }).join('');
 }

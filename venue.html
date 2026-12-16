@@ -337,6 +337,7 @@ function buildFormHTML(r) {
     <div class="detail-title">${isEdit?'신청서 수정':'새 대관 신청 접수'}</div>
     <div style="display:flex;gap:8px">
       ${quoteBtnHtml}
+      ${isEdit?`<button class="btn-ghost" onclick="printRequest('${r.id}')" title="신청서를 인쇄하거나 PDF로 저장합니다">🖨 인쇄·PDF</button>`:''}
       ${isEdit?`<button class="btn-ghost" onclick="showNewForm()">+ 새 접수</button>`:''}
       ${isEdit?`<button class="btn-ghost" style="color:var(--red)" onclick="deleteRequest('${r.id}')">🗑 삭제</button>`:''}
     </div>
@@ -583,6 +584,64 @@ window.deleteRequest = async id => {
     await loadRequests();
     showNewForm();
   } catch(e) { alert('삭제 실패: ' + e.message); }
+};
+
+// 신청서 인쇄·PDF 저장 — 저장된 신청 내용을 A4 양식으로 새 창에 그린 뒤 인쇄창을 띄움
+// (인쇄창에서 '대상: PDF로 저장'을 고르면 PDF 파일). 내부 메모(관리·미디어 등)는 넣지 않음
+window.printRequest = id => {
+  const r = requests.find(x => x.id === id);
+  if (!r) return;
+  const E = s => window.esc(s), nl = s => E(s).replace(/\n/g, '<br>');
+  const DOW = ['일','월','화','수','목','금','토'];
+  const dstr = d => { if (!d) return ''; const t = new Date(d + 'T00:00:00'); return isNaN(t) ? d : `${d.replace(/-/g, '.')} (${DOW[t.getDay()]})`; };
+  const spaces = (r.spaces?.length ? r.spaces : [r.space]).filter(Boolean).join(', ');
+  const lodging = !!r.dateIn && !(r.dates?.length);
+  const when = lodging
+    ? `${dstr(r.dateIn)} 체크인 · ${r.nights || 0}박${r.rooms?.length ? ' · ' + r.rooms.join(', ') : ''}`
+    : (r.dates?.length ? r.dates : [{ date: r.eventDate, timeStart: r.timeStart, timeEnd: r.timeEnd }])
+        .filter(d => d.date).map(d => `${dstr(d.date)} ${d.timeStart || ''}${d.timeEnd ? ' ~ ' + d.timeEnd : ''}`).map(E).join('<br>');
+  const ts = r.createdAt?.toDate ? r.createdAt.toDate() : null;
+  const created = ts ? `${ts.getFullYear()}.${String(ts.getMonth()+1).padStart(2,'0')}.${String(ts.getDate()).padStart(2,'0')} ${String(ts.getHours()).padStart(2,'0')}:${String(ts.getMinutes()).padStart(2,'0')}` : '';
+  const src = { homepage: '홈페이지 온라인 신청', public: '온라인 신청서' }[r.source] || '직접 접수';
+  const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>대관 신청서 - ${E(r.orgName || '')} ${E(r.eventName || '')}</title>
+<style>
+@page{size:A4;margin:16mm 15mm}
+*{box-sizing:border-box}body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#222;margin:0;padding:24px;font-size:14px;line-height:1.6}
+.doc{max-width:720px;margin:0 auto}
+h1{text-align:center;font-size:26px;letter-spacing:.3em;margin:0 0 6px}
+.meta{text-align:right;color:#666;font-size:12px;margin-bottom:18px}
+h2{font-size:15px;margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid #222}
+table{width:100%;border-collapse:collapse}
+th,td{border-bottom:1px solid #ccc;padding:8px 10px;text-align:left;vertical-align:top}
+th{width:130px;background:#f4f4f2;font-weight:600;white-space:nowrap}
+.foot{margin-top:28px;text-align:center;color:#444}
+.bar{text-align:center;margin:0 0 20px}
+.bar button{font:inherit;padding:9px 22px;border-radius:8px;border:1px solid #4C7660;background:#4C7660;color:#fff;cursor:pointer}
+@media print{.bar{display:none}body{padding:0}}
+</style></head><body><div class="doc">
+<div class="bar"><button onclick="print()">🖨 인쇄 / PDF로 저장</button></div>
+<h1>대관 신청서</h1>
+<div class="meta">접수 ${E(created)} · ${E(src)} · 상태: ${E(r.status || '접수')}</div>
+<h2>신청 공간 · 일정</h2><table>
+${row('공간', E(spaces))}${row(lodging ? '숙박' : '일시', when)}
+</table>
+<h2>신청자</h2><table>
+${row('단체명', E(r.orgName))}${row('담당자', E(r.managerName))}${row('연락처', E(r.tel))}${row('이메일', E(r.email))}
+</table>
+<h2>행사</h2><table>
+${row('행사명', E(r.eventName))}${row('인원', r.headcount ? E(r.headcount) + '명' : '')}${row('사용 목적', nl(r.purpose))}
+${row('행사 형태', E(r.showType))}${row('리허설', E(r.rehearsal))}${row('대기실', E(r.roomsUsed))}
+</table>
+<h2>추가 요청</h2><table>
+${row('유료 서비스', E((r.paidServices || []).join(', ')) || '없음')}${row('케이터링 업체', E(r.cateringVendor))}
+${row('기타 요청', nl(r.showType || r.rehearsal || r.roomsUsed ? String(r.etcRequest || '').replace(/^\[아이엠홀\].*\n?/, '') : r.etcRequest))}${row('큐시트', E(r.cueSheetName || (r.cueSheetUrl ? '첨부됨' : '')))}
+</table>
+<div class="foot">위와 같이 대관을 신청합니다.<br><br><b>신청자 ${E(r.orgName || '')} ${E(r.managerName || '')}</b></div>
+</div><script>setTimeout(function(){print()},400)<\/script></body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) { alert('팝업이 막혀 인쇄 창을 열 수 없습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주십시오.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
 };
 
 window.openRequest = id => {

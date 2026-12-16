@@ -52,6 +52,7 @@ export async function start() {
   // 층별 바로가기: 홈페이지에서 아직 손대지 않은 층은 관리자 층별 안내의 링크를 복사해 와서 편집 가능하게
   // (기준본에도 똑같이 넣어 두어, 손대지 않으면 '변경 없음'으로 보이게)
   seedFloorBtns(draft); seedFloorBtns(base);
+  seedApplyStd(draft); seedApplyStd(base);
   published = JSON.stringify(base);
   buildBar(signOut, auth);
   document.body.classList.add('has-editor');
@@ -62,6 +63,20 @@ export async function start() {
   // 예전에 올린 사진들도 브라우저가 저장해 두고 다시 받지 않게(사진 로딩 속도) — 뒤에서 조용히 처리
   const urls = JSON.stringify([base, state.programs, state.space]).match(/https:\/\/firebasestorage\.googleapis\.com\/[^"\\\s]+/g) || [];
   fixImageCache(urls).then(n => { if (n) console.info(`사진 ${n}장 저장 설정 완료`); }).catch(() => {});
+}
+
+// 온라인 신청서 기본 장비: 아론홀·샤론홀을 아직 직접 쓰지 않았으면 시설 안내 표 내용을 처음 값으로 넣어 두고 고치게 함
+// (한 번 게시하면 그 뒤로는 시설 안내 표와 따로 관리됨)
+function seedApplyStd(content) {
+  if (state.page !== 'rental') return;
+  const ap = content.pages?.rental?.apply; if (!ap) return;
+  if (!ap.std || typeof ap.std !== 'object') ap.std = {};
+  const lines = v => String(v || '').split('\n').map(x => x.replace(/\*\*|\{\{|\}\}/g, '').trim()).filter(Boolean);
+  for (const k of ['aaron', 'sharon']) {
+    if (lines(ap.std[k]).length) continue;
+    const facts = Array.isArray(content.pages?.[k]?.facts) ? content.pages[k].facts : [];
+    ap.std[k] = facts.filter(r => !/면적|수용|인원/.test(r?.k || '')).flatMap(r => lines(r?.v)).join('\n');
+  }
 }
 
 function seedFloorBtns(content) {
