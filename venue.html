@@ -653,7 +653,7 @@ const HALL_PRINT = {
   promo: ['포스터', '현수막', 'SNS', '홈페이지', '보도자료', '언론홍보', '기타'],
   docs: ['공연 계획서 및 세부 프로그램 일정표', '사업자등록증 사본 (개인은 주민등록등본 또는 신분증 사본)', '출연진/단체 주요 활동 실적 및 소개서', '무대/음향/조명 관련 셋업 계획서 (해당 시)', '무대배치도', '카메라 워킹 리스트 (해당 시)', '통합송폼(song form) 리스트', '포스터(초안)', '대여악기 및 장비', '기타'],
   tt: [['공연 시작 2시간 전', 120, '인력 집결 및 브리핑', '하우스 인력 출근, 관람 등급/촬영/지연입장 규정 교육'], ['공연 시작 1시간 30분 전', 90, '로비 및 객석 점검', '로비/화장실 청결 및 안전시설 점검'], ['공연 시작 1시간 전', 60, '로비 개방', '관객 로비 입장, 물품보관소/MD 부스 운영'], ['공연 시작 30분 전', 30, '객석 개방 (House Open)', '객석 문 개방, 관객 입장 유도, 객석 내 음료/촬영 통제']],
-  staff: [['usher', '객석 안내원', 'B1층/B2층 객석 문', '수용인원 통제, 지연입장 안내'], ['md', '물품 및 MD', '로비 수하물/MD부스', '관객 물품 보관, 프로그램 북 및 굿즈 판매'], ['parking', '주차 및 동선', '주차장 / 로비 입구', '주차 할인 등록, 입구 동선 유도 및 질서 유지']],
+  staff: [['desk', '총괄 관리', '하우스 데스크', '하우스 전반 총괄, 아이엠홀 운영 담당자와의 소통, 비상 대응'], ['usher', '객석 안내원', 'B1층/B2층 객석 문', '수용인원 통제, 지연입장 안내'], ['md', '물품 및 MD', '로비 수하물/MD부스', '관객 물품 보관, 프로그램 북 및 굿즈 판매'], ['parking', '주차 및 동선', '주차장 / 로비 입구', '주차 할인 등록, 입구 동선 유도 및 질서 유지']],
 };
 function hallPrintHtml(r, { E, nl, created, src }) {
   const h = r.hallForm || {}, P = HALL_PRINT;
@@ -736,8 +736,7 @@ ${P.tt.map(([a, d, g, w]) => `<tr><td>${a}</td><td class="c">${tm(h.showStart, d
 <tr><td>공연 종료 예상</td><td class="c">${v('showEnd') || '______'} 시</td><td>퇴장 및 마무리</td><td>관객 퇴장 유도, 분실물 확인, 로비 정돈 및 최종 미팅</td></tr></table>
 <h2><b>10.</b> 하우스 인력 배치 및 역할 분담</h2>
 <table><thead><tr><th class="c">구분</th><th class="c">배치 영역</th><th class="c">배치 인원</th><th class="c">주요 담당 업무</th></tr></thead>
-<tr><td>총괄 관리</td><td>하우스 데스크</td><td class="c">1 명</td><td>하우스 전반 총괄, 아이엠홀 운영 담당자와의 소통, 비상 대응</td></tr>
-${P.staff.map(([k, g, a, w]) => `<tr><td>${g}</td><td>${a}</td><td class="c">${n('staff_' + k)} 명</td><td>${w}</td></tr>`).join('')}</table>
+${P.staff.map(([k, g, a, w]) => `<tr><td>${g}</td><td>${a}</td><td class="c">${k === 'desk' && h.staff_desk == null ? '1' : n('staff_' + k)} 명</td><td>${w}</td></tr>`).join('')}</table>
 <h2><b>11.</b> 안전관리 계획</h2>
 <table><tr><th>안전관리 책임자</th><td>${v('safetyLead')}</td><th>비상 연락망</th><td>${v('emergencyTel')}</td></tr>
 <tr><th>응급/화재 대응</th><td><ul class="b"><li>응급 상황 계획 : <span class="pre">${v('emergencyPlan')}</span></li><li>화재 예방 계획 : <span class="pre">${v('firePlan')}</span></li></ul></td><th>장비 안전점검</th><td>반입 장비 안전 점검 여부 :<br>${yn('gearCheck', ['완료', '예정', '해당 없음'])}</td></tr></table>
