@@ -17,8 +17,12 @@ export const state = {
 
 // 주소 → 화면: ?page=…&tab=… . 예전 '대관 일정' 페이지(?page=schedule&tab=aaron|sharon)는 2026-11-02부터
 // 대관 안내(?page=rental)의 '대관 일정' 탭으로 열림(예전에 공유된 링크도 그대로 동작)
+// 대관 안내 전용 주소(2026-12-16): https://iamcenter.web.app/rental — 카카오톡 채널 등에 걸 링크.
+// 홈페이지가 아직 다 만들어지지 않아 대관 안내만 보이게 함: 상단 메뉴·푸터 메뉴를 숨기고, 다른 페이지로 가는 홈페이지 안 링크는 막음
+export const SOLO = /^\/rental\/?$/.test(location.pathname);
+if (SOLO) document.documentElement.classList.add('solo');
 function applyRoute(search) {
-  const q = new URLSearchParams(search), p = q.get('page'), tab = q.get('tab') || '';
+  const q = new URLSearchParams(search), p = SOLO ? 'rental' : q.get('page'), tab = q.get('tab') || '';
   if (p === 'schedule' || (p === 'rental' && tab === 'schedule')) {   // 2026-11-03 '대관 일정' 탭은 없애고 달력을 아론홀·샤론홀 탭 안에 넣음
     if (p === 'schedule' && (tab === 'aaron' || tab === 'sharon')) state.sched.room = tab;
     state.page = 'rental'; state.tab = state.sched.room === 'sharon' ? 'sharon' : 'aaron';
@@ -29,7 +33,7 @@ function applyRoute(search) {
 }
 applyRoute(location.search);
 // 예전 대관 일정 주소로 들어오면 주소창도 새 주소로 바꿔 둠(탭을 눌러도 대관 안내 기준으로 바뀌게)
-if (new URLSearchParams(location.search).get('page') === 'schedule' || (state.page === 'rental' && new URLSearchParams(location.search).get('tab') === 'schedule')) {
+if (!SOLO && (new URLSearchParams(location.search).get('page') === 'schedule' || (state.page === 'rental' && new URLSearchParams(location.search).get('tab') === 'schedule'))) {
   history.replaceState(history.state, '', `${location.pathname}?page=rental&tab=${state.tab}${location.hash}`);
 }
 
@@ -37,7 +41,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-12-01a';
+const CSS_VER = '2026-12-16a';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -1402,6 +1406,7 @@ function posterGradient(i) {
 
 // ── 상단 메뉴의 세부 메뉴 (아이엠센터·세미나실) ───────────────────
 function renderNav() {
+  if (SOLO) document.querySelectorAll('a.logo').forEach(a => { a.href = location.pathname; a.setAttribute('aria-label', '대관 안내 처음으로'); });
   for (const key of ['center', 'seminar']) {
     const items = c(`nav.${key}`) || [];
     const links = items.map((it, i) => `<a ${href(`nav.${key}.${i}.link`)}>${t(`nav.${key}.${i}.label`)}</a>`).join('');
@@ -1595,6 +1600,7 @@ async function navigate(href, push = true) {
     if (room === 'aaron' || room === 'sharon') state.sched.room = room;
     u.search = `?page=rental&tab=${state.sched.room === 'sharon' ? 'sharon' : 'aaron'}`;
   }
+  if (SOLO) { const tab = u.searchParams.get('tab'); u.search = tab ? `?tab=${tab}` : ''; }
   if (push) {
     history.replaceState({ ...(history.state || {}), y: scrollY }, '');
     history.pushState({ y: 0 }, '', u.pathname + u.search + u.hash);
@@ -1621,6 +1627,17 @@ function setupNavigation() {
     if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     let u;
     try { u = new URL(a.href, location.href); } catch (_) { return; }
+    if (SOLO && u.origin === location.origin && !/\.(pdf|png|jpe?g|svg|hwp|docx?|xlsx?)$/i.test(u.pathname)) {
+      // 대관 안내 전용 주소: 대관 안내(?page=rental)로 가는 링크만 이 주소 안에서 열고, 다른 홈페이지 페이지로 가는 링크는 막음
+      const pg = u.searchParams.get('page');
+      if (u.pathname === location.pathname && !u.search && u.hash) return;
+      e.preventDefault();
+      if (pg === 'rental' || pg === 'schedule' || u.pathname === location.pathname) {
+        const tab = u.searchParams.get('tab');
+        navigate(`${location.pathname}${tab ? `?tab=${encodeURIComponent(tab)}` : ''}${u.hash}`);
+      }
+      return;
+    }
     if (u.origin !== location.origin || u.pathname !== location.pathname) return;   // 다른 사이트·다른 파일(admin.html 등)은 그대로
     if (u.search === location.search && u.hash) return;   // 같은 화면 안의 #위치 이동은 브라우저 기본 동작
     e.preventDefault();
