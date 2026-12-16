@@ -104,7 +104,7 @@ const STR = {
     totalLabel: '합계금액 (공급가액+세액)',
     vatIncluded: 'VAT 포함',
     thDate: '날짜', thTime: '시간', thSpace: '공간', thItem: '항목',
-    catHall: '홀 대관', catSg: '5층 소그룹실', catStay: '숙박', catFee: '관리비·미화비', catSnack: '다과', catSub: '소계',
+    catHall: '공간 이용료', catSg: '5층 소그룹실', catStay: '숙박', catFee: '관리비·미화비', catSnack: '다과', catSub: '소계',
     thSupply: '공급가액', thVat: '세액', thRemarks: '비고',
     subtotal: '할인 전 합계', grandTotal: '최종&nbsp;예상&nbsp;금액',
     bankInfo: '계좌정보', contact: '문의',
@@ -139,7 +139,7 @@ const STR = {
     totalLabel: 'Total Amount (Supply + VAT)',
     vatIncluded: 'VAT Included',
     thDate: 'Date', thTime: 'Time', thSpace: 'Space', thItem: 'Item',
-    catHall: 'Hall Rental', catSg: '5F Small Group Rooms', catStay: 'Lodging', catFee: 'Management & Cleaning', catSnack: 'Refreshments', catSub: 'Subtotal',
+    catHall: 'Space Fee', catSg: '5F Small Group Rooms', catStay: 'Lodging', catFee: 'Management & Cleaning', catSnack: 'Refreshments', catSub: 'Subtotal',
     thSupply: 'Supply Amount', thVat: 'VAT', thRemarks: 'Remarks',
     subtotal: 'Subtotal (Before Discount)', grandTotal: 'Final Estimated Amount',
     bankInfo: 'Bank Account', contact: 'Contact',
@@ -715,7 +715,7 @@ window.printQuote = async () => {
   // ── 인쇄 HTML ──
   const issueDateFmt = L.validity(issueDate);
 
-  // 항목별 분류(홀 대관 / 5층 소그룹실 / 숙박 / 관리비·미화비 / 다과) — 분류마다 제목 줄 + 행들 + 소계. 같은 날짜·공간은 분류 안에서 세로 병합
+  // 항목별 분류(공간 이용료 / 5층 소그룹실 / 숙박 / 관리비·미화비 / 다과) — 분류마다 제목 줄 + 행들 + 소계. 같은 날짜·공간은 분류 안에서 세로 병합
   const rowAmt = (r) => (r.perDateCost != null ? r.perDateCost : (r.total || 0));
   const GROUPS = [['hall', L.catHall], ['sg', L.catSg], ['stay', L.catStay], ['fee', L.catFee], ['snack', L.catSnack]];
   const mergeCell = (list, i, key) => {
