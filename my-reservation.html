@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>내 예약 확인 — 아이엠센터</title>
+<script>
+window.esc = window.esc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --brand:#4C7660;--brand-lt:#E8F0EA;--green:#3B6D11;--orange:#B26B00;--orange-lt:#FFF3DC;--red:#A32D2D;--red-lt:#FCEBEB;
+  --ink:#2B2E2C;--text2:#585A5C;--text3:#9A968E;--border:#DADFDB;--line:rgba(43,46,44,.13);
+  --font:'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+}
+body{font-family:var(--font);background:#fff;color:var(--ink);min-height:100vh;word-break:keep-all;-webkit-font-smoothing:antialiased;}
+.topbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:env(safe-area-inset-top) 24px 0;border-bottom:1px solid var(--line);box-sizing:content-box;}
+.logo-mark{display:block;height:22px;aspect-ratio:720/167;background:var(--brand);-webkit-mask:url(home/logo-iam.png) left center/contain no-repeat;mask:url(home/logo-iam.png) left center/contain no-repeat;}
+.home-btn{font-size:14px;font-weight:700;color:var(--brand);text-decoration:none;}
+.wrap{max-width:760px;margin:0 auto;padding:34px 24px 100px;}
+.eb{font-size:12px;font-weight:700;letter-spacing:.2em;color:var(--text3);}
+h1{font-size:46px;font-weight:800;letter-spacing:-.045em;line-height:1.05;margin:8px 0 8px;}
+.lead{font-size:15px;color:var(--text2);line-height:1.6;margin-bottom:22px;}
+.sec-label{font-size:12.5px;font-weight:800;color:var(--text3);letter-spacing:.14em;margin:26px 0 10px;padding-top:12px;border-top:2px solid var(--ink);}
+.fl{display:flex;gap:12px;flex-wrap:wrap;}.fl>.field{flex:1;min-width:150px;}
+.field{margin-bottom:12px;}
+.lbl{font-size:13.5px;font-weight:700;color:var(--text2);margin-bottom:6px;}
+input{width:100%;padding:13px 15px;border:1px solid var(--border);border-radius:12px;font-size:16px;font-family:var(--font);background:#fff;color:var(--ink);outline:none;transition:border .15s;-webkit-appearance:none;appearance:none;}
+input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(76,118,96,.15);}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:16px;border-radius:999px;border:0;cursor:pointer;background:var(--brand);color:#fff;font-size:16px;font-weight:800;font-family:var(--font);}
+.btn:before{content:"";width:7px;height:7px;border-radius:50%;background:#f2b705;}
+.btn:hover{filter:brightness(.93);}
+.btn:disabled{background:var(--text3);cursor:not-allowed;filter:none;}
+.btn.sub{background:#fff;color:var(--brand);border:1px solid var(--brand);}
+.btn.sub:before{background:var(--brand);}
+.btn.sub:disabled{background:#fff;color:var(--text3);border-color:var(--border);}
+.help{font-size:14px;color:var(--text2);line-height:1.7;margin:30px 0 12px;padding-top:18px;border-top:1px solid var(--line);}
+.help b{color:var(--ink);}
+.hint{font-size:12.5px;color:var(--text3);line-height:1.6;margin:-4px 0 12px;}
+.err{font-size:13.5px;color:var(--red);margin-top:12px;display:none;padding:11px 13px;background:var(--red-lt);border-radius:10px;line-height:1.6;}
+#res-wrap{display:none;margin-top:34px;}
+.res-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:2px solid var(--ink);padding-top:14px;margin-bottom:6px;}
+.res-head h2{font-size:24px;font-weight:800;letter-spacing:-.03em;}
+.res-head button{font:inherit;font-size:13px;font-weight:700;color:var(--text2);background:none;border:0;cursor:pointer;text-decoration:underline;}
+.grp{font-size:12.5px;font-weight:800;letter-spacing:.14em;color:var(--text3);margin:22px 0 4px;}
+.card{border-bottom:1px solid var(--line);padding:16px 0;}
+.card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.card .ttl{font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.35;word-break:break-all;}
+.card .meta{font-size:14px;color:var(--text2);margin-top:5px;line-height:1.6;}
+.badge{flex-shrink:0;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--brand-lt);color:var(--brand);white-space:nowrap;}
+.badge.w{background:var(--orange-lt);color:var(--orange);}
+.badge.x{background:#EFEFEE;color:#777;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.chip{font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;background:var(--brand-lt);color:#2f5a44;font-variant-numeric:tabular-nums;}
+.chip.past{background:#F1F2F1;color:#8a8d8b;}
+.chip.w{background:var(--orange-lt);color:var(--orange);}
+.chip.x{background:#F1F2F1;color:#9a9d9b;text-decoration:line-through;}
+.none{font-size:14px;color:var(--text3);padding:14px 0;}
+.next{margin-top:26px;padding:16px 18px;background:var(--brand-lt);border-radius:14px;font-size:14px;line-height:1.75;color:var(--text2);}
+.next a{color:var(--brand);font-weight:800;text-decoration:none;border-bottom:1px solid var(--brand);}
+@media (max-width:640px){
+  .topbar{padding-left:18px;padding-right:18px;}
+  .wrap{padding:26px 18px 90px;}
+  h1{font-size:36px;}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="logo-mark" role="img" aria-label="IAM"></span>
+  <a class="home-btn" href="index.html">← 홈으로</a>
+</div>
+
+<div class="wrap">
+  <div class="eb">MY RESERVATION</div>
+  <h1>내 예약 확인</h1>
+  <p class="lead">예약 책임자 또는 청지기 성함과 휴대전화 뒤 4자리를 입력하면 예약 내역을 확인할 수 있습니다. 로그인은 필요하지 않습니다.</p>
+
+  <form id="f-name" autocomplete="off">
+    <div class="sec-label">성함 · 연락처로 찾기</div>
+    <div class="fl">
+      <div class="field"><div class="lbl">성함</div><input id="in-name" type="text" maxlength="20" placeholder="예) 홍길동" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><div class="lbl">휴대전화 뒤 4자리</div><input id="in-last4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="예) 5678" autocomplete="off"></div>
+    </div>
+    <div class="hint">예약을 신청할 때 적은 청지기 연락처의 뒤 4자리입니다.</div>
+    <button class="btn" id="btn-name" type="submit">예약 확인</button>
+    <div class="err" id="err-name" role="alert"></div>
+  </form>
+
+  <p class="help"><b>검색이 안 되시나요?</b> 예약을 신청할 때 로그인한 이메일(@suwoncca.org)로도 찾을 수 있습니다. 성함·연락처를 다르게 적었거나 청지기가 다른 분으로 등록된 예약은 이메일로 검색해 보시기 바랍니다.</p>
+  <form id="f-email" autocomplete="off">
+    <div class="field"><div class="lbl">이메일</div><input id="in-email" type="email" maxlength="120" placeholder="예) honggildong@suwoncca.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <button class="btn sub" id="btn-email" type="submit">이메일로 검색</button>
+    <div class="err" id="err-email" role="alert"></div>
+  </form>
+
+  <div id="res-wrap">
+    <div class="res-head"><h2 id="res-title">예약 내역</h2><button type="button" id="btn-clear">화면 지우기</button></div>
+    <div id="res-body"></div>
+    <div class="next">
+      예약을 바꾸거나 취소하시려면 <a href="reservation-change.html">예약 변경·취소 신청</a>을, 새로 예약하시려면 <a href="guide.html">예약 신청</a>을 이용해 주시기 바랍니다.<br>
+      문의: 070-7018-1439 (아이엠센터 공간예약)
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-functions.js';
+
+const app = initializeApp({
+  apiKey:            "AIzaSyCSHQFknw_hsxNMCvrBDer3z0cB4mG347w",
+  authDomain:        "iamreservation.firebaseapp.com",
+  projectId:         "iamreservation",
+  storageBucket:     "iamreservation.firebasestorage.app",
+  messagingSenderId: "634977833386",
+  appId:             "1:634977833386:web:043a9acab5b2b229f75bd3"
+});
+const callLookup = httpsCallable(getFunctions(app), 'lookupMyReservations');
+
+const $ = (id) => document.getElementById(id);
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const md = (d) => { const [, m, dd] = String(d).split('-'); return `${Number(m)}/${Number(dd)}`; };
+const wd = (d) => WD[new Date(d + 'T00:00:00Z').getUTCDay()];
+const dayLabel = (d) => `${md(d)}(${wd(d)})`;
+const isActive = (s) => s === '확정' || s === '대기';
+let clearTimer = null;
+
+// 입력 시 숫자만
+$('in-last4').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+
+function showErr(which, msg) { const el = $('err-' + which); el.textContent = msg || ''; el.style.display = msg ? 'block' : 'none'; }
+function friendly(e) {
+  const c = String((e && e.code) || '');
+  // 서버가 보낸 안내 문구는 그대로, 그 밖의 오류(서버 오류·네트워크)는 일반 안내
+  if (['functions/not-found', 'functions/invalid-argument', 'functions/resource-exhausted'].includes(c) && e.message) return e.message;
+  return '지금은 예약을 불러오지 못했습니다. 잠시 뒤 다시 시도하시거나 사무실로 문의해 주시기 바랍니다.';
+}
+
+function clearResults() {
+  clearTimeout(clearTimer);
+  $('res-wrap').style.display = 'none'; $('res-body').innerHTML = '';
+  $('in-name').value = ''; $('in-last4').value = ''; $('in-email').value = '';
+}
+
+// 같은 정기 묶음은 한 카드로 — 이용 예정(오늘 이후 대기·확정이 하나라도 있음) / 지난·종료 예약
+function render(items, today) {
+  const cards = new Map();
+  items.forEach((it, i) => {
+    const key = it.group || ('s' + i);
+    if (!cards.has(key)) cards.set(key, { items: [], recur: !!it.group });
+    cards.get(key).items.push(it);
+  });
+  const upcoming = [], past = [];
+  cards.forEach((c) => {
+    c.items.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.start || '').localeCompare(String(b.start || '')));
+    c.next = c.items.find((x) => x.date >= today && isActive(x.status));
+    (c.next ? upcoming : past).push(c);
+  });
+  upcoming.sort((a, b) => a.next.date.localeCompare(b.next.date) || String(a.next.start || '').localeCompare(String(b.next.start || '')));
+  past.sort((a, b) => b.items[b.items.length - 1].date.localeCompare(a.items[a.items.length - 1].date));
+
+  const cardHtml = (c) => {
+    const first = c.next || c.items[c.items.length - 1];
+    const rooms = Array.from(new Set(c.items.map((x) => x.room).filter(Boolean)));
+    const times = Array.from(new Set(c.items.map((x) => (x.start && x.end ? `${x.start}–${x.end}` : '')).filter(Boolean)));
+    const st = first.status;
+    const badge = c.recur
+      ? (c.next ? `<span class="badge${c.next.status === '대기' ? ' w' : ''}">${esc(c.next.status)}</span>` : `<span class="badge x">종료</span>`)
+      : `<span class="badge${st === '대기' ? ' w' : (isActive(st) ? '' : ' x')}">${esc(st || '')}${!isActive(st) ? '' : (first.date < today ? ' · 지남' : '')}</span>`;
+    let meta, chips = '';
+    if (c.recur) {
+      meta = `${esc(rooms.join(', '))}${times.length ? ' · ' + esc(times.join(', ')) : ''}${first.recurType ? ' · ' + esc(first.recurType) : ''} · 총 ${c.items.length}회`;
+      chips = `<div class="chips">${c.items.map((x) => {
+        const cls = !isActive(x.status) ? 'x' : (x.date < today ? 'past' : (x.status === '대기' ? 'w' : ''));
+        return `<span class="chip ${cls}" title="${esc(x.status || '')}">${esc(dayLabel(x.date))}</span>`;
+      }).join('')}</div>`;
+    } else {
+      meta = `${esc(dayLabel(first.date))}${times.length ? ' ' + esc(times.join(', ')) : ''} · ${esc(rooms.join(', '))}`;
+    }
+    return `<div class="card"><div class="top"><div class="ttl">${esc(first.title)}</div>${badge}</div><div class="meta">${meta}</div>${chips}</div>`;
+  };
+  const sec = (label, list) => list.length ? `<div class="grp">${label}</div>${list.map(cardHtml).join('')}` : '';
+  $('res-title').textContent = `예약 내역 (${cards.size}건)`;
+  $('res-body').innerHTML = (sec('이용 예정', upcoming) || '<div class="none">이용 예정인 예약이 없습니다.</div>') + sec('최근 30일 지난·종료 예약', past);
+  $('res-wrap').style.display = 'block';
+  $('res-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // 공용 컴퓨터를 위해 10분 뒤 자동으로 지움
+  clearTimeout(clearTimer); clearTimer = setTimeout(clearResults, 10 * 60 * 1000);
+}
+
+async function search(which, payload) {
+  const btn = $('btn-' + which); const label = btn.textContent;
+  showErr('name', ''); showErr('email', '');
+  btn.disabled = true; btn.textContent = '확인 중…';
+  try {
+    const r = await callLookup(payload);
+    render((r.data && r.data.items) || [], (r.data && r.data.today) || '');
+  } catch (e) { showErr(which, friendly(e)); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
+$('f-name').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('in-name').value.trim(), last4 = $('in-last4').value.trim();
+  if (name.length < 2) return showErr('name', '성함을 입력해 주시기 바랍니다.');
+  if (!/^\d{4}$/.test(last4)) return showErr('name', '휴대전화 뒤 4자리를 숫자로 입력해 주시기 바랍니다.');
+  search('name', { mode: 'name', name, last4 });
+});
+$('f-email').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const email = $('in-email').value.trim();
+  if (!/^\S+@suwoncca\.org$/i.test(email)) return showErr('email', '@suwoncca.org 이메일 주소를 입력해 주시기 바랍니다.');
+  search('email', { mode: 'email', email });
+});
+$('btn-clear').addEventListener('click', () => { clearResults(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+</script>
+</body>
+</html>
