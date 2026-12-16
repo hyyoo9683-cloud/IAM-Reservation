@@ -23,9 +23,9 @@ it('이메일은 @suwoncca.org만, 소문자로', () => {
   assert.equal(m.cleanEmail('a@suwoncca.org.evil.com'), '');
   assert.equal(m.cleanEmail('suwoncca.org'), '');
 });
-it('이름+뒤 4자리: 책임자·청지기 둘 다 되고 번호가 맞아야 함', () => {
+it('이름+뒤 4자리: 청지기만 되고(책임자 이름으로는 안 됨) 번호가 맞아야 함', () => {
   assert.ok(m.matchesNameAndTel(r, '이청지기', '5678'));
-  assert.ok(m.matchesNameAndTel(r, '김담당', '5678'));
+  assert.ok(!m.matchesNameAndTel(r, '김담당', '5678'));
   assert.ok(!m.matchesNameAndTel(r, '이청지기', '0000'));
   assert.ok(!m.matchesNameAndTel(r, '박다른', '5678'));
   assert.ok(!m.matchesNameAndTel({ ...r, stewardTel: '' }, '이청지기', ''));

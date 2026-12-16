@@ -503,7 +503,7 @@ exports.teamCalendar = onCall(async (request) => {
 });
 
 // ───────── 내 예약 확인 (my-reservation.html, 로그인 없음) ─────────
-// ① 성함(예약 책임자 또는 청지기) + 예약 때 적은 청지기 연락처 뒤 4자리, ② @suwoncca.org 이메일(예약 신청 때 로그인한 계정)로 찾음.
+// ① 청지기: 성함 + 예약 때 적은 청지기 연락처 뒤 4자리, ② 예약 책임자: @suwoncca.org 이메일(예약 신청 때 로그인한 계정)로 찾음.
 // 연락처·이메일·메모·이력은 응답에 넣지 않고(허용 목록 필드만), 실패는 이름별·접속지별로 세어 잠금(시도 횟수 문서는 해시 id로만 저장).
 const myRes = require('./lib/myReservations');
 function requestIp(request) {
@@ -537,7 +537,7 @@ exports.lookupMyReservations = onCall(async (request) => {
   let name = '', last4 = '', email = '', subjectKey = '';
   if (mode === 'name') {
     name = myRes.cleanName(data.name); last4 = myRes.cleanLast4(data.last4);
-    if (!name || !last4) throw new HttpsError('invalid-argument', '성함(한글 2자 이상)과 휴대전화 뒤 4자리를 확인해 주시기 바랍니다.');
+    if (!name || !last4) throw new HttpsError('invalid-argument', '청지기 성함(2자 이상)과 휴대전화 뒤 4자리를 확인해 주시기 바랍니다.');
     subjectKey = myRes.nameKey(name);
   } else {
     email = myRes.cleanEmail(data.email);
@@ -552,8 +552,8 @@ exports.lookupMyReservations = onCall(async (request) => {
   const col = db.collection('reservations');
   const docs = new Map();
   if (mode === 'name') {
-    const [a, b] = await Promise.all([col.where('managerName', '==', name).limit(1000).get(), col.where('stewardName', '==', name).limit(1000).get()]);
-    [a, b].forEach((q) => q.forEach((d) => { if (!docs.has(d.id) && myRes.matchesNameAndTel(d.data(), name, last4)) docs.set(d.id, d.data()); }));
+    const q = await col.where('stewardName', '==', name).limit(1000).get();
+    q.forEach((d) => { if (myRes.matchesNameAndTel(d.data(), name, last4)) docs.set(d.id, d.data()); });
   } else {
     const q = await col.where('userEmail', '==', email).limit(1000).get();
     q.forEach((d) => { if (myRes.sameEmail(d.data(), email)) docs.set(d.id, d.data()); });
@@ -561,8 +561,8 @@ exports.lookupMyReservations = onCall(async (request) => {
   if (!docs.size) {
     await Promise.all([recordFail(db, ipk, myRes.IP_LOCK), mode === 'name' ? recordFail(db, subjectKey, myRes.NAME_LOCK) : Promise.resolve()]);
     throw new HttpsError('not-found', mode === 'name'
-      ? '일치하는 예약을 찾지 못했습니다. 성함과 연락처 뒤 4자리를 확인하시거나, 아래 “검색이 안 되시나요?”를 눌러 이메일로 검색해 주시기 바랍니다.'
-      : '해당 이메일로 신청한 예약을 찾지 못했습니다. 성함과 연락처 뒤 4자리로 검색해 보시기 바랍니다.');
+      ? '일치하는 예약을 찾지 못했습니다. 청지기 성함과 연락처 뒤 4자리를 확인하시거나, 예약 책임자이시면 아래 “검색이 안 되시나요?”를 눌러 이메일로 검색해 주시기 바랍니다.'
+      : '해당 이메일로 신청한 예약을 찾지 못했습니다. 청지기이시면 성함과 연락처 뒤 4자리로 검색해 보시기 바랍니다.');
   }
   // 정기 묶음 id는 그대로 내보내지 않고 묶음끼리만 구분되는 번호로 바꿈
   const groups = new Map();

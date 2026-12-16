@@ -31,10 +31,10 @@ const nameKey = (name) => 'n_' + sha('name:' + name);
 const emailKey = (email) => 'e_' + sha('email:' + email);
 const ipKey = (ip) => 'ip_' + sha('ip:' + (ip || 'unknown'));
 
-// 이름 + 연락처 뒤 4자리: 그 이름이 예약 책임자(managerName) 또는 청지기(stewardName)이고, 그 예약에 적힌 청지기 연락처 뒤 4자리가 같은 예약만
+// 이름 + 연락처 뒤 4자리는 '청지기' 찾기용(2026-12-16 사용자 결정): 그 이름이 청지기(stewardName)이고, 그 예약에 적힌 청지기 연락처 뒤 4자리가 같은 예약만. 예약 책임자는 이메일로 찾음
 function matchesNameAndTel(r, name, last4) {
   if (!r) return false;
-  if (r.managerName !== name && r.stewardName !== name) return false;
+  if (r.stewardName !== name) return false;
   const exp = last4Digits(r.stewardTel);
   return !!exp && exp === last4;
 }
