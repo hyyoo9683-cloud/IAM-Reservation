@@ -41,7 +41,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-12-16d';
+const CSS_VER = '2026-12-16e';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -965,6 +965,7 @@ const factsEquip = id => (c(`pages.${id}.facts`) || []).filter(r => !/면적|수
 const applyStd = sp => { const k = APPLY_KEY[sp], own = linesOf(c(`pages.rental.apply.std.${k}`)); return own.length || k === 'hall' ? own : factsEquip(k); };
 const applyPaid = sp => linesOf(c(`pages.rental.apply.paid.${APPLY_KEY[sp]}`));
 const APPLY_SUB = { '아론홀': '2F · 최대 50명', '샤론홀': '6F · 최대 140명', '아이엠홀': 'B1–B2 · 785석' };
+const APPLY_GROUPS = [['세미나실', ['아론홀', '샤론홀']], ['공연장', ['아이엠홀']]];   // 공간 선택 묶음(2026-12-16)
 const HALL_ROOMS = ['VIP 대기실', '니고데모홀'];   // 아이엠홀 신청서의 '사용할 대기실'
 const applyForm = { space: '아론홀', dates: [{ date: '', start: '', end: '' }], f: {}, paid: [], rooms: [], file: null, done: false, sending: false, err: '' };
 const TIME_OPTS = Array.from({ length: (22 - 9) * 2 + 1 }, (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
@@ -1162,7 +1163,7 @@ function applyPanel() {
     ${rich(`${A}.intro`, 'p', 'ap-intro rv')}
     <form class="ap-form" novalidate>
       ${row('공간 선택', 'Space', `
-        <div class="ap-spaces">${Object.keys(APPLY_VENUES).map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b><span>${APPLY_SUB[s] || ''}</span></button>`).join('')}</div>
+        ${APPLY_GROUPS.map(([g, list]) => `<div class="ap-sgroup"><span class="ap-sg-t">${g}</span><div class="ap-spaces">${list.map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b><span>${APPLY_SUB[s] || ''}</span></button>`).join('')}</div></div>`).join('')}
         ${applyForm.space === '아이엠홀' || state.editing ? m(`${A}.hallNote`, 'p', 'ap-note') : ''}`)}
       ${applyForm.space === '아이엠홀' && !state.editing ? hallRows(row) : `
       ${row('신청 단체 정보', 'Applicant', `
@@ -1170,12 +1171,12 @@ function applyPanel() {
           <label class="ap-f"><span>단체·기관명 <i>*</i></span><input data-af="org" value="${fv('org')}" autocomplete="organization"></label>
           <label class="ap-f"><span>담당자 이름 <i>*</i></span><input data-af="mgr" value="${fv('mgr')}" placeholder="홍길동" autocomplete="name"></label>
           <label class="ap-f"><span>연락처 <i>*</i></span><input data-af="tel" value="${fv('tel')}" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel"></label>
-          <label class="ap-f"><span>이메일</span><input data-af="email" type="email" value="${fv('email')}" placeholder="example@email.com" autocomplete="email"></label>
+          <label class="ap-f"><span>이메일 <i>*</i></span><input data-af="email" type="email" value="${fv('email')}" placeholder="example@email.com" autocomplete="email"></label>
         </div>`)}
       ${row('행사 정보', 'Event', `
         <div class="ap-grid">
-          <label class="ap-f"><span>행사명</span><input data-af="name" value="${fv('name')}" placeholder="예: 세미나"></label>
-          <label class="ap-f"><span>${applyForm.space === '아이엠홀' ? '예상 관객 수' : '예상 인원'}</span><input data-af="ppl" type="number" min="1" value="${fv('ppl')}" placeholder="0" inputmode="numeric"></label>
+          <label class="ap-f"><span>행사명 <i>*</i></span><input data-af="name" value="${fv('name')}" placeholder="예: 세미나"></label>
+          <label class="ap-f"><span>${applyForm.space === '아이엠홀' ? '예상 관객 수' : '예상 인원'} <i>*</i></span><input data-af="ppl" type="number" min="1" value="${fv('ppl')}" placeholder="0" inputmode="numeric"></label>
         </div>
         ${applyForm.space === '아이엠홀' ? `
         <div class="ap-grid">
@@ -1183,9 +1184,9 @@ function applyPanel() {
           <label class="ap-f"><span>리허설 일시</span><input data-af="rehearsal" value="${fv('rehearsal')}" placeholder="예: 행사 당일 13:00~16:00"></label>
         </div>
         <div class="ap-f"><span>사용할 대기실</span><div class="ap-checks">${HALL_ROOMS.map(r => `<label class="ap-chk"><input type="checkbox" data-ap-room value="${esc(r)}"${applyForm.rooms.includes(r) ? ' checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div></div>` : ''}
-        <div class="ap-f"><span>날짜 / 시간</span><div class="ap-dates">${applyDates()}</div>
+        <div class="ap-f"><span>날짜 / 시간 <i>*</i></span><div class="ap-dates">${applyDates()}</div>
           <button type="button" class="ap-add" data-ad-add>+ 날짜 추가</button></div>
-        <label class="ap-f"><span>행사 내용 / 목적</span><textarea data-af="purpose" rows="4" placeholder="행사 목적, 프로그램 등">${fv('purpose')}</textarea></label>`)}
+        <label class="ap-f"><span>행사 내용 / 목적 <i>*</i></span><textarea data-af="purpose" rows="4" placeholder="행사 목적, 프로그램 등">${fv('purpose')}</textarea></label>`)}
       ${row('장비·서비스', 'Services', state.editing ? applyServicesEdit() + `
         <label class="ap-f"><span>기타 요청사항</span><textarea data-af="etc" rows="3" placeholder="추가 요청사항">${fv('etc')}</textarea></label>` : `
         <div class="ap-f"><span>기본 제공 장비</span><div class="ap-tags">${V.std.map(e => `<span>${esc(e)}</span>`).join('')}</div></div>
@@ -1295,10 +1296,16 @@ async function submitHallApply() {
 async function submitApply() {
   if (applyForm.space === '아이엠홀') return submitHallApply();
   const f = applyForm.f, V = { paid: applyPaid(applyForm.space) };
-  const need = [['org', '단체·기관명을'], ['mgr', '담당자 이름을'], ['tel', '연락처를']].find(([k]) => !String(f[k] || '').trim());
-  if (need) { applyForm.err = `${need[1]} 입력해 주십시오.`; redrawApply(); document.querySelector('.ap-err')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  // 아론홀·샤론홀은 장비·서비스(유료)·기타 요청·큐시트를 빼고 모두 필수(2026-12-16)
+  const fail = msg => { applyForm.err = msg; redrawApply(); document.querySelector('.ap-err')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const need = [['org', '단체·기관명을'], ['mgr', '담당자 이름을'], ['tel', '연락처를'], ['email', '이메일을'], ['name', '행사명을'], ['ppl', '예상 인원을'], ['purpose', '행사 내용 / 목적을']].find(([k]) => !String(f[k] || '').trim());
+  if (need) return fail(`${need[1]} 입력해 주십시오.`);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(f.email).trim())) return fail('이메일 주소를 다시 확인해 주십시오.');
+  if (!(parseInt(f.ppl, 10) > 0)) return fail('예상 인원을 1명 이상으로 입력해 주십시오.');
+  if (applyForm.dates.some(d => !d.date)) return fail('날짜를 골라 주십시오. (쓰지 않는 날짜 칸은 ✕로 빼 주십시오.)');
+  if (applyForm.dates.some(d => !d.start || !d.end)) return fail('날짜마다 시작·종료 시간을 골라 주십시오.');
   const dates = applyForm.dates.filter(d => d.date).map(d => ({ date: d.date, timeStart: d.start || '', timeEnd: d.end || '' }));
-  if (!dates.length) { applyForm.err = '날짜를 하나 이상 골라 주십시오.'; redrawApply(); return; }
+  if (!dates.length) return fail('날짜를 하나 이상 골라 주십시오.');
   const sun = dates.find(d => isSunday(d.date));
   if (sun) { applyForm.err = `${sun.date}은 주일(일요일)이라 대관하지 않습니다. 다른 날짜를 골라 주십시오.`; redrawApply(); return; }
   const bad = dates.find(d => d.timeStart && d.timeEnd && d.timeEnd <= d.timeStart);
