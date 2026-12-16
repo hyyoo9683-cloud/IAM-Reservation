@@ -1004,8 +1004,8 @@ const HALL_VIDEO = ['빔프로젝터 사용', 'LED 사용', '노트북 연결'];
 const HALL_PROMO = ['포스터', '현수막', 'SNS', '홈페이지', '보도자료', '언론홍보', '기타'];
 const HALL_DOCS = ['공연 계획서 및 세부 프로그램 일정표', '사업자등록증 사본 (개인은 주민등록등본 또는 신분증 사본)', '출연진/단체 주요 활동 실적 및 소개서', '무대/음향/조명 관련 셋업 계획서 (해당 시)', '무대배치도', '카메라 워킹 리스트 (해당 시)', '통합송폼(song form) 리스트', '포스터(초안)', '대여악기 및 장비', '기타'];
 const HALL_TT = [[120, '인력 집결 및 브리핑', '하우스 인력 출근, 관람 등급·촬영·지연입장 규정 교육'], [90, '로비 및 객석 점검', '로비·화장실 청결 및 안전시설 점검'], [60, '로비 개방', '관객 로비 입장, 물품보관소·MD 부스 운영'], [30, '객석 개방 (House Open)', '객석 문 개방, 관객 입장 유도, 객석 내 음료·촬영 통제']];
-const HALL_STAFF = [['usher', '객석 안내원', 'B1층/B2층 객석 문', '수용인원 통제, 지연입장 안내'], ['md', '물품 및 MD', '로비 수하물/MD부스', '관객 물품 보관, 프로그램 북 및 굿즈 판매'], ['parking', '주차 및 동선', '주차장 / 로비 입구', '주차 할인 등록, 입구 동선 유도 및 질서 유지']];
-const hallInit = () => ({ genre: [], fac: [], light: [], video: [], promo: [], docs: [], sched: [0, 1, 2].map(() => ({ date: '' })), prog: [0, 1, 2, 3, 4].map(() => ({})) });
+const HALL_STAFF = [['desk', '총괄 관리', '하우스 데스크', '하우스 전반 총괄, 아이엠홀 운영 담당자와의 소통, 비상 대응'], ['usher', '객석 안내원', 'B1층/B2층 객석 문', '수용인원 통제, 지연입장 안내'], ['md', '물품 및 MD', '로비 수하물/MD부스', '관객 물품 보관, 프로그램 북 및 굿즈 판매'], ['parking', '주차 및 동선', '주차장 / 로비 입구', '주차 할인 등록, 입구 동선 유도 및 질서 유지']];
+const hallInit = () => ({ genre: [], fac: [], light: [], video: [], promo: [], docs: [], sched: [0, 1, 2].map(() => ({ date: '' })), prog: [0, 1, 2, 3, 4].map(() => ({})), staff_desk: '1' });
 applyForm.h = hallInit(); applyForm.hfiles = [];
 const hv = k => esc(applyForm.h[k] ?? '');
 const hInp = (k, label, a = '') => `<label class="ap-f"><span>${label}</span><input data-hf="${k}" value="${hv(k)}" ${a}></label>`;
@@ -1107,7 +1107,6 @@ function hallRows(row) {
         <div class="ap-tbl-wrap" data-htt>${hallTimetable()}</div>`)}
       ${row('10. 하우스 인력 배치 및 역할 분담', 'House Staff', `
         <table class="ap-tbl"><thead><tr><th>구분</th><th>배치 영역</th><th>배치 인원</th><th>주요 담당 업무</th></tr></thead><tbody>
-          <tr><td>총괄 관리</td><td>하우스 데스크</td><td class="tm">1명</td><td>하우스 전반 총괄, 아이엠홀 운영 담당자와의 소통, 비상 대응</td></tr>
           ${HALL_STAFF.map(([k, g, a, w]) => `<tr><td>${g}</td><td>${a}</td><td><span class="ap-unit sm"><input data-hf="staff_${k}" type="number" min="0" inputmode="numeric" value="${hv('staff_' + k)}" aria-label="${g} 인원"><em>명</em></span></td><td>${w}</td></tr>`).join('')}
         </tbody></table>`)}
       ${row('11. 안전관리 계획', 'Safety', `
@@ -1116,7 +1115,7 @@ function hallRows(row) {
         ${hArea('firePlan', '화재 예방 계획', 2)}
         ${hRad('gearCheck', '반입 장비 안전 점검 여부', ['완료', '예정', '해당 없음'])}`)}
       ${row('12. 첨부 서류', 'Documents', `
-        <p class="ap-note top">함께 보내실 서류에 표시하고 파일을 올려 주십시오. 파일이 크거나 준비 중이면 이메일로 보내 주셔도 됩니다.</p>
+        <p class="ap-note top">함께 보내실 서류에 표시하고 파일을 올려 주십시오. 파일이 크거나 준비 중이면 이메일(<a href="mailto:iamspace@suwoncca.org">iamspace@suwoncca.org</a>)로 보내 주셔도 됩니다.</p>
         ${hChk('docs', HALL_DOCS, '', '')}
         <div class="ap-grid">${hInp('docsGear', '대여악기 및 장비 (내용)')}${hInp('docsEtc', '기타 서류 (내용)')}</div>
         <label class="ap-file"><input type="file" data-hfile multiple><span class="ap-file-btn">파일 선택</span><span class="ap-file-name" data-hfile-name>${applyForm.hfiles.length ? esc(applyForm.hfiles.map(f => f.name).join(', ')) : '여러 개 선택 가능 · 파일당 20MB 이하'}</span></label>`)}
@@ -1245,7 +1244,7 @@ async function submitHallApply() {
   if (!String(h.signer || '').trim()) return fail('14. 신청인 확인에 서명(성함)을 적어 주십시오.');
   if (!h.agree) return fail('개인정보 수집 및 이용에 동의해 주셔야 신청할 수 있습니다.');
   const big = applyForm.hfiles.find(x => x.size > 20 * 1024 * 1024);
-  if (big) return fail(`${big.name} 파일이 20MB를 넘습니다. 이메일로 보내 주십시오.`);
+  if (big) return fail(`${big.name} 파일이 20MB를 넘습니다. 이메일(iamspace@suwoncca.org)로 보내 주십시오.`);
   // 1순위 시간 칸들에서 가장 이른·늦은 시각을 예약 시간으로(인트라넷 '예약으로 등록'에 쓰임)
   const times = HALL_SCHED_COLS.flatMap(([k]) => String(first[k] || '').match(/\d{1,2}:\d{2}/g) || []).map(x => x.padStart(5, '0')).sort();
   const hallForm = hallPayload();
