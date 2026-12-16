@@ -41,7 +41,7 @@ export const PROGRAM_CATS = ['공연', '예배·집회', '세미나·교육', '�
 
 // 화면 뼈대·스타일(index.html)이 브라우저에 오래된 버전으로 남아 있으면(스크립트만 새것) 모양이 깨짐 →
 // index.html의 --css-ver와 다르면 한 번만 새로 불러옴. 스타일을 바꾸면 index.html의 --css-ver와 함께 올릴 것
-const CSS_VER = '2026-12-16c';
+const CSS_VER = '2026-12-16d';
 try {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--css-ver').trim().replace(/["']/g, '');
   if (document.getElementById('hd') && v !== CSS_VER && sessionStorage.getItem('iamCssReload') !== CSS_VER) { sessionStorage.setItem('iamCssReload', CSS_VER); location.reload(); }
@@ -992,6 +992,157 @@ function applyDates() {
         <div class="ap-hint-row" data-ad-hint="${i}">${applyDayHint(d.date)}</div>
       </div>`).join('');
 }
+// ── 아이엠홀 이용 신청서(2026-12-16, 'IAM홀 이용 신청서 v1.0' 양식 14항목에 맞춤) ─────────────
+// 입력은 applyForm.h(평평한 키), 저장은 venue_requests 문서의 hallForm 객체 하나(규칙의 필드 수 제한 60개 때문에 한 칸에 묶음)
+// 기본 칸(단체·담당자·연락처·이메일·공연명·예상 관객·1순위 날짜)은 인트라넷 '대관 신청 관리'가 그대로 쓰도록 기존 필드에도 같이 넣음
+const HALL_GENRES = ['클래식', '국악', '합창', '오케스트라', '실용음악', '재즈', '무용', '댄스', '기타'];
+const HALL_SCHED_COLS = [['load', '반입'], ['stage', '무대설치'], ['sound', '음향세팅'], ['light', '조명세팅'], ['reh', '리허설'], ['show', '공연/철수']];
+const HALL_CAST = [['conductor', '지휘자'], ['singer', '가수/성악가'], ['mc', '사회자'], ['player', '연주자(공연자)'], ['staff', '스태프'], ['etc', '기타(코러스)']];
+const HALL_LIGHT = ['기본조명(세미나)', '공연조명', '특수조명'];
+const HALL_VIDEO = ['빔프로젝터 사용', 'LED 사용', '노트북 연결'];
+const HALL_PROMO = ['포스터', '현수막', 'SNS', '홈페이지', '보도자료', '언론홍보', '기타'];
+const HALL_DOCS = ['공연 계획서 및 세부 프로그램 일정표', '사업자등록증 사본 (개인은 주민등록등본 또는 신분증 사본)', '출연진/단체 주요 활동 실적 및 소개서', '무대/음향/조명 관련 셋업 계획서 (해당 시)', '무대배치도', '카메라 워킹 리스트 (해당 시)', '통합송폼(song form) 리스트', '포스터(초안)', '대여악기 및 장비', '기타'];
+const HALL_TT = [[120, '인력 집결 및 브리핑', '하우스 인력 출근, 관람 등급·촬영·지연입장 규정 교육'], [90, '로비 및 객석 점검', '로비·화장실 청결 및 안전시설 점검'], [60, '로비 개방', '관객 로비 입장, 물품보관소·MD 부스 운영'], [30, '객석 개방 (House Open)', '객석 문 개방, 관객 입장 유도, 객석 내 음료·촬영 통제']];
+const HALL_STAFF = [['usher', '객석 안내원', 'B1층/B2층 객석 문', '수용인원 통제, 지연입장 안내'], ['md', '물품 및 MD', '로비 수하물/MD부스', '관객 물품 보관, 프로그램 북 및 굿즈 판매'], ['parking', '주차 및 동선', '주차장 / 로비 입구', '주차 할인 등록, 입구 동선 유도 및 질서 유지']];
+const hallInit = () => ({ genre: [], fac: [], light: [], video: [], promo: [], docs: [], sched: [0, 1, 2].map(() => ({ date: '' })), prog: [0, 1, 2, 3, 4].map(() => ({})) });
+applyForm.h = hallInit(); applyForm.hfiles = [];
+const hv = k => esc(applyForm.h[k] ?? '');
+const hInp = (k, label, a = '') => `<label class="ap-f"><span>${label}</span><input data-hf="${k}" value="${hv(k)}" ${a}></label>`;
+const hNum = (k, label, unit = '명', a = '') => `<label class="ap-f"><span>${label}</span><span class="ap-unit"><input data-hf="${k}" type="number" min="0" inputmode="numeric" value="${hv(k)}" ${a}><em>${unit}</em></span></label>`;
+const hArea = (k, label, rows = 3, ph = '', a = '') => `<label class="ap-f"><span>${label}</span><textarea data-hf="${k}" rows="${rows}" placeholder="${esc(ph)}" ${a}>${hv(k)}</textarea></label>`;
+const hChk = (g, opts, label, etcKey) => `<div class="ap-f">${label ? `<span>${label}</span>` : ''}<div class="ap-checks ${g === 'docs' ? 'wide' : 'sm'}">${opts.map(o => `<label class="ap-chk"><input type="checkbox" data-hc="${g}" value="${esc(o)}"${applyForm.h[g].includes(o) ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>${etcKey ? `<input class="ap-etc" data-hf="${etcKey}" value="${hv(etcKey)}" placeholder="기타 내용">` : ''}</div>`;
+const hRad = (k, label, opts = ['예', '아니오']) => `<div class="ap-f"><span>${label}</span><div class="ap-checks sm ap-yn">${opts.map(o => `<label class="ap-chk"><input type="radio" name="hr-${k}" data-hf="${k}" value="${esc(o)}"${applyForm.h[k] === o ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div></div>`;
+const hSub = s => `<h4 class="ap-sub">${s}</h4>`;
+const hmin = (t, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return ''; let x = (+m[1] * 60 + +m[2] - d + 1440) % 1440; return `${pad2(Math.floor(x / 60))}:${pad2(x % 60)}`; };
+const hallCastTotal = () => HALL_CAST.reduce((a, [k]) => a + (parseInt(applyForm.h['cast_' + k], 10) || 0), 0);
+function hallTimetable() {
+  const h = applyForm.h, st = h.showStart;
+  const rows = [...HALL_TT.map(([d, g, w]) => [`공연 시작 ${d >= 60 ? `${Math.floor(d / 60)}시간${d % 60 ? ' ' + (d % 60) + '분' : ''}` : d + '분'} 전`, hmin(st, d), g, w]),
+    ['공연 시작 ~ 종료', st ? `${st}${h.showEnd ? ' ~ ' + h.showEnd : ''}` : '', '본 공연 및 지연 입장', '공연 진행 중 객석 감시, 지연 관객 지정 타임 유도'],
+    ['인터미션 (해당 시)', h.interAt || '', '중간 휴식 관리', '객석 재입장 안내, 화장실 동선 유도, 객석 내 환기'],
+    ['공연 종료 예상', h.showEnd || '', '퇴장 및 마무리', '관객 퇴장 유도, 분실물 확인, 로비 정돈 및 최종 미팅']];
+  return `<table class="ap-tbl"><thead><tr><th>시간대</th><th>시간</th><th>구분</th><th>주요 운영 및 점검 업무</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td class="tm">${r[1] || '—'}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table>`;
+}
+function hallRows(row) {
+  const h = applyForm.h, A = 'pages.rental.apply', std = applyStd('아이엠홀'), fac = applyPaid('아이엠홀');
+  const content = String(h.content || '');
+  return `
+      ${row('1. 신청인(단체) 정보', 'Applicant', `
+        <div class="ap-grid">
+          <label class="ap-f"><span>단체명 <i>*</i></span><input data-af="org" value="${fv('org')}" autocomplete="organization"></label>
+          ${hInp('rep', '대표자')}
+          ${hInp('bizNo', '사업자등록번호', 'placeholder="000-00-00000" inputmode="numeric"')}
+          <label class="ap-f"><span>담당자 <i>*</i></span><input data-af="mgr" value="${fv('mgr')}" autocomplete="name"></label>
+          <label class="ap-f"><span>이메일</span><input data-af="email" type="email" value="${fv('email')}" placeholder="example@email.com" autocomplete="email"></label>
+          <label class="ap-f"><span>연락처 <i>*</i></span><input data-af="tel" value="${fv('tel')}" placeholder="010-0000-0000" inputmode="tel" autocomplete="tel"></label>
+          ${hInp('homepage', '홈페이지', 'placeholder="https://"')}
+          ${hInp('sns', 'SNS', 'placeholder="인스타그램·유튜브 등"')}
+        </div>
+        ${hInp('addr', '주소', 'autocomplete="street-address"')}`)}
+      ${row('2. 공연 기본 정보', 'Performance', `
+        <div class="ap-grid">
+          <label class="ap-f"><span>공연명 <i>*</i></span><input data-af="name" value="${fv('name')}"></label>
+          ${hInp('subtitle', '공연 부제')}
+        </div>
+        ${hChk('genre', HALL_GENRES, '공연 장르', 'genreEtc')}
+        ${hArea('goal', '공연 목적', 2)}
+        <label class="ap-f"><span>공연 내용 <em>500자 내외</em></span><textarea data-hf="content" rows="6" maxlength="1000">${hv('content')}</textarea><small class="ap-count" data-hcount>${content.length}자</small></label>
+        <div class="ap-grid">
+          ${hInp('target', '공연 대상', 'placeholder="예: 일반 성인, 가족"')}
+          <label class="ap-f"><span>예상 관객 수</span><span class="ap-unit"><input data-af="ppl" type="number" min="0" inputmode="numeric" value="${fv('ppl')}"><em>명</em></span></label>
+          ${hNum('runs', '공연 횟수', '회')}
+          <div class="ap-f"><span>공연 시간</span><span class="ap-unit2"><em>총</em><input data-hf="runMin" type="number" min="0" inputmode="numeric" value="${hv('runMin')}"><em>분 (인터미션</em><input data-hf="interMin" type="number" min="0" inputmode="numeric" value="${hv('interMin')}"><em>분 포함)</em></span></div>
+        </div>
+        ${hRad('rating', '공연 등급', ['전체관람가', '기타'])}
+        <input class="ap-etc" data-hf="ratingEtc" value="${hv('ratingEtc')}" placeholder="기타 등급 (예: 8세 이상)">`)}
+      ${row('3. 희망 이용 일정', 'Schedule', `
+        <p class="ap-note top">희망하시는 상세 일정을 정확히 기재해 주시기 바랍니다. 시간은 ‘09:00~10:00’처럼 적어 주십시오. 주일(일요일)은 대관하지 않습니다.</p>
+        ${h.sched.map((s, i) => `
+        <div class="ap-pri">
+          <div class="ap-pri-h"><b>${i + 1}순위</b>${i === 0 ? ' <i>*</i>' : ''}</div>
+          <label class="ap-f"><span>날짜</span><input type="date" data-hs="${i}|date" value="${esc(s.date || '')}" min="${todayStr()}"></label>
+          <div class="ap-pri-g">${HALL_SCHED_COLS.map(([k, l]) => `<label class="ap-f"><span>${l}</span><input data-hs="${i}|${k}" value="${esc(s[k] || '')}" placeholder="00:00~00:00"></label>`).join('')}</div>
+          <div class="ap-hint-row" data-hs-hint="${i}">${applyDayHint(s.date)}</div>
+        </div>`).join('')}`)}
+      ${row('4. 공연 프로그램', 'Program', `
+        <div class="ap-prog">
+          <div class="ap-prog-h"><span>순서</span><span>곡명 (프로그램)</span><span>연주자 (출연진)</span><span>소요 시간</span><span></span></div>
+          ${h.prog.map((p, i) => `<div class="ap-prog-r"><b>${i + 1}</b><input data-hp="${i}|t" value="${esc(p.t || '')}" placeholder="곡명 (프로그램)" aria-label="${i + 1}번 곡명"><input data-hp="${i}|p" value="${esc(p.p || '')}" placeholder="연주자 (출연진)" aria-label="${i + 1}번 연주자"><input data-hp="${i}|d" value="${esc(p.d || '')}" placeholder="예: 5분" aria-label="${i + 1}번 소요 시간">${h.prog.length > 1 ? `<button type="button" class="ap-x" data-hp-del="${i}" aria-label="이 줄 빼기">✕</button>` : '<span></span>'}</div>`).join('')}
+        </div>
+        <button type="button" class="ap-add" data-hp-add>+ 줄 추가</button>
+        <div class="ap-grid" style="margin-top:18px">${hInp('progTotal', '총 공연 시간', 'placeholder="예: 100분"')}</div>`)}
+      ${row('5. 출연진', 'Cast', `
+        <div class="ap-cast">${HALL_CAST.map(([k, l]) => hNum('cast_' + k, l)).join('')}
+          <div class="ap-f"><span>총인원</span><b class="ap-total" data-hsum>${hallCastTotal()}명</b></div></div>`)}
+      ${row('6. 시설 및 서비스 이용 신청', 'Facilities', `
+        ${std.length ? `<div class="ap-f"><span>기본 제공 장비</span><div class="ap-tags">${std.map(e => `<span>${esc(e)}</span>`).join('')}</div></div>` : ''}
+        ${hChk('fac', [...fac, '기타'], '이용할 시설·서비스', 'facEtc')}`)}
+      ${row('7. 기술 요구사항', 'Technical', `
+        ${hSub('무대')}
+        <div class="ap-grid">${hRad('stagePlan', '무대배치도 첨부')}${hRad('stageBoard', '무대판 설치')}</div>
+        <div class="ap-grid">${hInp('stageSpecial', '특별 무대장치')}${hInp('stageGear', '반입 장비')}</div>
+        ${hSub('음향')}
+        <div class="ap-cast">${hNum('micWired', '마이크 유선', '대')}${hNum('micWireless', '마이크 무선', '대')}${hNum('diBox', 'DI Box', '개')}${hNum('monitor', '모니터 스피커', '대')}${hNum('inear', '무선 인이어 모니터', '대')}</div>
+        ${hInp('soundEtc', '기타 음향 요청')}
+        ${hSub('조명')}
+        ${hChk('light', HALL_LIGHT, '조명 구분')}
+        ${hInp('lightEtc', '기타 조명 요청사항')}
+        ${hSub('영상')}
+        ${hChk('video', HALL_VIDEO, '영상 장비')}
+        <div class="ap-grid">${hNum('cameras', '카메라 추가 (최대 8대)', '대', 'max="8"')}${hRad('recording', '녹화 서비스')}</div>
+        ${hSub('사진')}
+        <div class="ap-grid three">${hRad('photo', '사진 촬영')}${hRad('photoEdit', '사진 보정')}${hRad('faceEdit', '인물 보정')}</div>`)}
+      ${row('8. 운영 및 홍보 계획', 'Operation', `
+        <div class="ap-grid">${hNum('invited', '초청 인원')}${hRad('vip', 'VIP 여부', ['있음', '없음'])}</div>
+        ${hChk('promo', HALL_PROMO, '홍보 계획', 'promoEtc')}
+        <div class="ap-grid">${hNum('entryMin', '입장 시작 (공연 몇 분 전)', '분 전')}</div>`)}
+      ${row('9. 당일 하우스 운영 타임테이블', 'Timetable', `
+        <p class="ap-note top">공연 시작 시각을 넣으면 아래 시간이 자동으로 계산됩니다.</p>
+        <div class="ap-grid three">
+          <label class="ap-f"><span>공연 시작</span><input type="time" data-hf="showStart" value="${hv('showStart')}"></label>
+          <label class="ap-f"><span>인터미션 (해당 시)</span><input type="time" data-hf="interAt" value="${hv('interAt')}"></label>
+          <label class="ap-f"><span>공연 종료 예상</span><input type="time" data-hf="showEnd" value="${hv('showEnd')}"></label>
+        </div>
+        <div class="ap-tbl-wrap" data-htt>${hallTimetable()}</div>`)}
+      ${row('10. 하우스 인력 배치 및 역할 분담', 'House Staff', `
+        <table class="ap-tbl"><thead><tr><th>구분</th><th>배치 영역</th><th>배치 인원</th><th>주요 담당 업무</th></tr></thead><tbody>
+          <tr><td>총괄 관리</td><td>하우스 데스크</td><td class="tm">1명</td><td>하우스 전반 총괄, 아이엠홀 운영 담당자와의 소통, 비상 대응</td></tr>
+          ${HALL_STAFF.map(([k, g, a, w]) => `<tr><td>${g}</td><td>${a}</td><td><span class="ap-unit sm"><input data-hf="staff_${k}" type="number" min="0" inputmode="numeric" value="${hv('staff_' + k)}" aria-label="${g} 인원"><em>명</em></span></td><td>${w}</td></tr>`).join('')}
+        </tbody></table>`)}
+      ${row('11. 안전관리 계획', 'Safety', `
+        <div class="ap-grid">${hInp('safetyLead', '안전관리 책임자')}${hInp('emergencyTel', '비상 연락망', 'inputmode="tel"')}</div>
+        ${hArea('emergencyPlan', '응급 상황 계획', 2)}
+        ${hArea('firePlan', '화재 예방 계획', 2)}
+        ${hRad('gearCheck', '반입 장비 안전 점검 여부', ['완료', '예정', '해당 없음'])}`)}
+      ${row('12. 첨부 서류', 'Documents', `
+        <p class="ap-note top">함께 보내실 서류에 표시하고 파일을 올려 주십시오. 파일이 크거나 준비 중이면 이메일로 보내 주셔도 됩니다.</p>
+        ${hChk('docs', HALL_DOCS, '', '')}
+        <div class="ap-grid">${hInp('docsGear', '대여악기 및 장비 (내용)')}${hInp('docsEtc', '기타 서류 (내용)')}</div>
+        <label class="ap-file"><input type="file" data-hfile multiple><span class="ap-file-btn">파일 선택</span><span class="ap-file-name" data-hfile-name>${applyForm.hfiles.length ? esc(applyForm.hfiles.map(f => f.name).join(', ')) : '여러 개 선택 가능 · 파일당 20MB 이하'}</span></label>`)}
+      ${row('13. 추가 요청사항', 'Requests', `
+        <div class="ap-grid">${hRad('taxInvoice', '세금계산서 발행', ['발행', '미발행'])}${hNum('parkingCars', '예상 주차 수', '대')}</div>
+        <label class="ap-f"><span>기타 요청사항</span><textarea data-af="etc" rows="3">${fv('etc')}</textarea></label>`)}
+      ${row('14. 신청인 확인', 'Confirm', `
+        <p class="ap-pledge">본 신청인은 공연장 이용 규정 및 제반 수칙을 준수할 것을 서약하며,<br>제출된 신청서 및 첨부 서류의 기재 사항이 사실과 다름없음을 확인하고 이용을 신청합니다.</p>
+        <div class="ap-grid">
+          <div class="ap-f"><span>신청일</span><b class="ap-total">${todayStr().replace(/-/g, '. ')}.</b></div>
+          ${hInp('signer', '신청인(단체명) 서명 — 성함을 적어 주십시오 <i>*</i>')}
+        </div>
+        <label class="ap-chk ap-agree"><input type="checkbox" data-hf-agree${h.agree ? ' checked' : ''}><span>개인정보 수집 및 이용에 동의합니다. <i>*</i><small>아이엠홀 이용 신청 및 운영을 위하여 직접 기재하신 항목만 수집되며, 연락 등을 위해 개인정보가 이용됩니다.</small></span></label>`)}`;
+}
+// 저장용으로 아이엠홀 신청서 정리(빈 값은 뺌)
+function hallPayload() {
+  const h = applyForm.h, o = {};
+  for (const [k, v] of Object.entries(h)) {
+    if (Array.isArray(v)) { if (k === 'sched') o.sched = v.map(s => Object.fromEntries(Object.entries(s).filter(([, x]) => String(x || '').trim()))).filter(s => Object.keys(s).length); else if (k === 'prog') o.prog = v.filter(p => p.t || p.p || p.d); else if (v.length) o[k] = v; }
+    else if (typeof v === 'boolean') o[k] = v;
+    else if (String(v ?? '').trim()) o[k] = String(v).trim();
+  }
+  o.castTotal = hallCastTotal();
+  o.timetable = HALL_TT.map(([d, g]) => ({ g, t: hmin(h.showStart, d) }));
+  o.version = 'IAM홀 이용 신청서 v1.0';
+  return o;
+}
 function applyPanel() {
   const A = 'pages.rental.apply', V = { std: applyStd(applyForm.space), paid: applyPaid(applyForm.space) };
   if (applyForm.done && !state.editing) return `
@@ -1013,6 +1164,7 @@ function applyPanel() {
       ${row('공간 선택', 'Space', `
         <div class="ap-spaces">${Object.keys(APPLY_VENUES).map(s => `<button type="button" class="ap-space" data-ap-space="${s}" aria-pressed="${s === applyForm.space}"><b>${s}</b><span>${APPLY_SUB[s] || ''}</span></button>`).join('')}</div>
         ${applyForm.space === '아이엠홀' || state.editing ? m(`${A}.hallNote`, 'p', 'ap-note') : ''}`)}
+      ${applyForm.space === '아이엠홀' && !state.editing ? hallRows(row) : `
       ${row('신청 단체 정보', 'Applicant', `
         <div class="ap-grid">
           <label class="ap-f"><span>단체·기관명 <i>*</i></span><input data-af="org" value="${fv('org')}" autocomplete="organization"></label>
@@ -1041,6 +1193,7 @@ function applyPanel() {
         <label class="ap-f"><span>기타 요청사항</span><textarea data-af="etc" rows="3" placeholder="추가 요청사항">${fv('etc')}</textarea></label>`)}
       ${row('큐시트', 'Cue Sheet', `
         <label class="ap-file"><input type="file" data-ap-file><span class="ap-file-btn">파일 선택</span><span class="ap-file-name">${applyForm.file ? esc(applyForm.file.name) : '선택 사항 · 방송·음향·진행 순서표 등'}</span></label>`)}
+`}
       <p class="ap-err" role="alert"${applyForm.err ? '' : ' hidden'}>${esc(applyForm.err)}</p>
       <div class="btns center"><button type="submit" class="btn ap-submit"${applyForm.sending ? ' disabled' : ''}><span class="dot"></span>${applyForm.sending ? '제출 중…' : '신청서 제출하기'} <span aria-hidden="true">→</span></button></div>
     </form>
@@ -1078,7 +1231,69 @@ function hallApplyFields(f) {
   const etc = String(f.etc || '').trim();
   return { showType, rehearsal, roomsUsed, etcRequest: [lines.length ? `[아이엠홀] ${lines.join(' / ')}` : '', etc].filter(Boolean).join('\n') };
 }
+// 아이엠홀 이용 신청서 제출(양식 14항목) — 기본 칸은 기존 필드에도 넣어 인트라넷 목록·알림·예약 등록이 그대로 동작
+async function submitHallApply() {
+  const f = applyForm.f, h = applyForm.h;
+  const fail = (msg, sel) => { applyForm.err = msg; redrawApply(); (document.querySelector(sel || '.ap-err'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  const need = [['org', '단체명을'], ['mgr', '담당자를'], ['tel', '연락처를'], ['name', '공연명을']].find(([k]) => !String(f[k] || '').trim());
+  if (need) return fail(`${need[1]} 입력해 주십시오.`);
+  const first = h.sched[0];
+  if (!first.date) return fail('3. 희망 이용 일정의 1순위 날짜를 골라 주십시오.');
+  const sun = h.sched.find(x => x.date && isSunday(x.date));
+  if (sun) return fail(`${sun.date}은 주일(일요일)이라 대관하지 않습니다. 다른 날짜를 골라 주십시오.`);
+  if (!String(h.signer || '').trim()) return fail('14. 신청인 확인에 서명(성함)을 적어 주십시오.');
+  if (!h.agree) return fail('개인정보 수집 및 이용에 동의해 주셔야 신청할 수 있습니다.');
+  const big = applyForm.hfiles.find(x => x.size > 20 * 1024 * 1024);
+  if (big) return fail(`${big.name} 파일이 20MB를 넘습니다. 이메일로 보내 주십시오.`);
+  // 1순위 시간 칸들에서 가장 이른·늦은 시각을 예약 시간으로(인트라넷 '예약으로 등록'에 쓰임)
+  const times = HALL_SCHED_COLS.flatMap(([k]) => String(first[k] || '').match(/\d{1,2}:\d{2}/g) || []).map(x => x.padStart(5, '0')).sort();
+  const hallForm = hallPayload();
+  const summary = [
+    `[아이엠홀 이용 신청서] 자세한 내용은 '인쇄·PDF'로 확인`,
+    h.sched.slice(1).filter(x => x.date).map((x, i) => `${i + 2}순위 ${x.date}`).join(' / '),
+    hallForm.fac?.length ? `시설·서비스: ${hallForm.fac.join(', ')}${h.facEtc ? `(${h.facEtc})` : ''}` : '',
+  ].filter(Boolean).join('\n');
+  const data = {
+    space: '아이엠홀', spaces: ['아이엠홀'],
+    orgName: f.org.trim(), managerName: f.mgr.trim(), tel: f.tel.trim(), email: String(f.email || '').trim(),
+    eventName: String(f.name || '').trim(),
+    headcount: parseInt(f.ppl, 10) || 0,
+    eventDate: first.date, eventDateEnd: '', dates: [{ date: first.date, timeStart: times[0] || '', timeEnd: times[times.length - 1] || '' }],
+    timeStart: times[0] || '', timeEnd: times[times.length - 1] || '',
+    dateIn: '', nights: 0, rooms: [],
+    purpose: [h.goal, h.content].map(x => String(x || '').trim()).filter(Boolean).join('\n\n'),
+    paidServices: hallForm.fac || [],
+    etcRequest: [summary, String(f.etc || '').trim()].filter(Boolean).join('\n'),
+    showType: (hallForm.genre || []).join(', '), audienceCount: parseInt(f.ppl, 10) || 0,
+    hallForm,
+    status: '접수', source: 'homepage', createdAt: serverTimestamp(),
+  };
+  applyForm.err = ''; applyForm.sending = true; redrawApply();
+  try {
+    if (applyForm.hfiles.length) {
+      const files = [];
+      try {
+        const st = await storageApi();
+        for (const file of applyForm.hfiles) {
+          const safe = file.name.replace(/[^\w.\-가-힣 ]/g, '_');
+          const r = st.ref(st.storage, `venue_requests/hall_${Date.now()}_${safe}`);
+          await st.uploadBytes(r, file);
+          files.push({ name: file.name, url: await st.getDownloadURL(r) });
+        }
+      } catch (e) { console.error('첨부 업로드 실패(신청서는 그대로 제출):', e); data.hallForm.uploadFailed = true; }
+      if (files.length) { data.hallForm.files = files; data.cueSheetUrl = files[0].url; data.cueSheetName = files.length > 1 ? `${files[0].name} 외 ${files.length - 1}개` : files[0].name; }
+    }
+    await addDoc(collection(db, 'venue_requests'), data);
+    applyForm.done = true;
+  } catch (e) {
+    console.error(e);
+    applyForm.err = '제출하지 못했습니다. 잠시 후 다시 시도하거나 전화로 문의해 주십시오.';
+  }
+  applyForm.sending = false; redrawApply();
+  document.querySelector('.tab-panel[data-panel="apply"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 async function submitApply() {
+  if (applyForm.space === '아이엠홀') return submitHallApply();
   const f = applyForm.f, V = { paid: applyPaid(applyForm.space) };
   const need = [['org', '단체·기관명을'], ['mgr', '담당자 이름을'], ['tel', '연락처를']].find(([k]) => !String(f[k] || '').trim());
   if (need) { applyForm.err = `${need[1]} 입력해 주십시오.`; redrawApply(); document.querySelector('.ap-err')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
@@ -1148,7 +1363,33 @@ function bindApply() {
     applyForm.dates.push({ date: next, start: last?.start || '', end: last?.end || '' });
     redrawApply(); applyLoadHints();
   });
+  bindHall(form);
   form.querySelector('[data-ap-file]')?.addEventListener('change', e => { applyForm.file = e.target.files[0] || null; form.querySelector('.ap-file-name').textContent = applyForm.file ? applyForm.file.name : '선택 사항 · 방송·음향·진행 순서표 등'; });
+}
+
+// 아이엠홀 이용 신청서 입력 연결 — 다시 그리지 않고 바뀐 곳(총인원·타임테이블·글자 수)만 고침(입력 중 포커스 유지)
+function bindHall(form) {
+  const h = applyForm.h;
+  form.querySelectorAll('[data-hf]').forEach(el => el.addEventListener(el.type === 'radio' ? 'change' : 'input', () => {
+    const k = el.dataset.hf;
+    if (el.type === 'radio') { if (el.checked) h[k] = el.value; } else h[k] = el.value;
+    if (k.startsWith('cast_')) { const t = form.querySelector('[data-hsum]'); if (t) t.textContent = hallCastTotal() + '명'; }
+    if (k === 'showStart' || k === 'showEnd' || k === 'interAt') { const t = form.querySelector('[data-htt]'); if (t) t.innerHTML = hallTimetable(); }
+    if (k === 'content') { const t = form.querySelector('[data-hcount]'); if (t) t.textContent = `${el.value.length}자${el.value.length > 500 ? ' · 500자 내외로 줄여 주시면 좋습니다' : ''}`; }
+  }));
+  form.querySelector('[data-hf-agree]')?.addEventListener('change', e => { h.agree = e.target.checked; });
+  form.querySelectorAll('[data-hc]').forEach(c => c.addEventListener('change', () => { h[c.dataset.hc] = [...form.querySelectorAll(`[data-hc="${c.dataset.hc}"]:checked`)].map(x => x.value); }));
+  form.querySelectorAll('[data-hs]').forEach(el => el.addEventListener(el.type === 'date' ? 'change' : 'input', async () => {
+    const [i, k] = el.dataset.hs.split('|'); h.sched[i][k] = el.value;
+    if (k === 'date' && el.value) { await loadSchedMonth(el.value.slice(0, 7)); const t = form.querySelector(`[data-hs-hint="${i}"]`); if (t) t.innerHTML = applyDayHint(el.value); }
+  }));
+  form.querySelectorAll('[data-hp]').forEach(el => el.addEventListener('input', () => { const [i, k] = el.dataset.hp.split('|'); h.prog[i][k] = el.value; }));
+  form.querySelectorAll('[data-hp-del]').forEach(b => b.addEventListener('click', () => { h.prog.splice(Number(b.dataset.hpDel), 1); redrawApply(); }));
+  form.querySelector('[data-hp-add]')?.addEventListener('click', () => { h.prog.push({}); redrawApply(); });
+  form.querySelector('[data-hfile]')?.addEventListener('change', e => {
+    applyForm.hfiles = [...e.target.files];
+    const t = form.querySelector('[data-hfile-name]'); if (t) t.textContent = applyForm.hfiles.length ? applyForm.hfiles.map(f => f.name).join(', ') : '여러 개 선택 가능 · 파일당 20MB 이하';
+  });
 }
 
 // 대관 안내 탭(아이엠홀·아론홀·샤론홀) 순서(2026-11-03): 사진(여러 장) → 시설 안내(Facilities)·이용 안내(Guidelines) → 대관 절차·대관료(Process & Fees) → 대관 일정 달력(아론홀·샤론홀만) → 문의(작게) → 규약

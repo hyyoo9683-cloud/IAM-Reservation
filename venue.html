@@ -337,7 +337,7 @@ function buildFormHTML(r) {
     <div class="detail-title">${isEdit?'신청서 수정':'새 대관 신청 접수'}</div>
     <div style="display:flex;gap:8px">
       ${quoteBtnHtml}
-      ${isEdit?`<button class="btn-ghost" onclick="printRequest('${r.id}')" title="신청서를 인쇄하거나 PDF로 저장합니다">🖨 인쇄·PDF</button>`:''}
+      ${isEdit?`<button class="btn-ghost" onclick="printRequest('${r.id}')" title="신청서를 인쇄하거나 PDF로 저장합니다">${r.hallForm ? '📄 아이엠홀 신청서 보기·인쇄' : '🖨 인쇄·PDF'}</button>`:''}
       ${isEdit?`<button class="btn-ghost" onclick="showNewForm()">+ 새 접수</button>`:''}
       ${isEdit?`<button class="btn-ghost" style="color:var(--red)" onclick="deleteRequest('${r.id}')">🗑 삭제</button>`:''}
     </div>
@@ -604,7 +604,7 @@ window.printRequest = id => {
   const created = ts ? `${ts.getFullYear()}.${String(ts.getMonth()+1).padStart(2,'0')}.${String(ts.getDate()).padStart(2,'0')} ${String(ts.getHours()).padStart(2,'0')}:${String(ts.getMinutes()).padStart(2,'0')}` : '';
   const src = { homepage: '홈페이지 온라인 신청', public: '온라인 신청서' }[r.source] || '직접 접수';
   const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
-  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>대관 신청서 - ${E(r.orgName || '')} ${E(r.eventName || '')}</title>
+  const html = r.hallForm ? hallPrintHtml(r, { E, nl, dstr, created, src }) : `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>대관 신청서 - ${E(r.orgName || '')} ${E(r.eventName || '')}</title>
 <style>
 @page{size:A4;margin:16mm 15mm}
 *{box-sizing:border-box}body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#222;margin:0;padding:24px;font-size:14px;line-height:1.6}
@@ -643,6 +643,116 @@ ${row('기타 요청', nl(r.showType || r.rehearsal || r.roomsUsed ? String(r.et
   if (!w) { alert('팝업이 막혀 인쇄 창을 열 수 없습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주십시오.'); return; }
   w.document.open(); w.document.write(html); w.document.close();
 };
+
+// 홈페이지 '아이엠홀 이용 신청서'(14항목, hallForm)로 들어온 신청 — 원본 양식과 같은 순서·모양으로 인쇄
+const HALL_PRINT = {
+  genres: ['클래식', '국악', '합창', '오케스트라', '실용음악', '재즈', '무용', '댄스', '기타'],
+  sched: [['load', '반입'], ['stage', '무대설치'], ['sound', '음향세팅'], ['light', '조명세팅'], ['reh', '리허설'], ['show', '공연/철수']],
+  cast: [['conductor', '지휘자'], ['singer', '가수/성악가'], ['mc', '사회자'], ['player', '연주자(공연자)'], ['staff', '스태프'], ['etc', '기타(코러스)']],
+  light: ['기본조명(세미나)', '공연조명', '특수조명'], video: ['빔프로젝터 사용', 'LED 사용', '노트북 연결'],
+  promo: ['포스터', '현수막', 'SNS', '홈페이지', '보도자료', '언론홍보', '기타'],
+  docs: ['공연 계획서 및 세부 프로그램 일정표', '사업자등록증 사본 (개인은 주민등록등본 또는 신분증 사본)', '출연진/단체 주요 활동 실적 및 소개서', '무대/음향/조명 관련 셋업 계획서 (해당 시)', '무대배치도', '카메라 워킹 리스트 (해당 시)', '통합송폼(song form) 리스트', '포스터(초안)', '대여악기 및 장비', '기타'],
+  tt: [['공연 시작 2시간 전', 120, '인력 집결 및 브리핑', '하우스 인력 출근, 관람 등급/촬영/지연입장 규정 교육'], ['공연 시작 1시간 30분 전', 90, '로비 및 객석 점검', '로비/화장실 청결 및 안전시설 점검'], ['공연 시작 1시간 전', 60, '로비 개방', '관객 로비 입장, 물품보관소/MD 부스 운영'], ['공연 시작 30분 전', 30, '객석 개방 (House Open)', '객석 문 개방, 관객 입장 유도, 객석 내 음료/촬영 통제']],
+  staff: [['usher', '객석 안내원', 'B1층/B2층 객석 문', '수용인원 통제, 지연입장 안내'], ['md', '물품 및 MD', '로비 수하물/MD부스', '관객 물품 보관, 프로그램 북 및 굿즈 판매'], ['parking', '주차 및 동선', '주차장 / 로비 입구', '주차 할인 등록, 입구 동선 유도 및 질서 유지']],
+};
+function hallPrintHtml(r, { E, nl, created, src }) {
+  const h = r.hallForm || {}, P = HALL_PRINT;
+  const v = k => E(h[k] ?? '');
+  const box = (on, label) => `<span class="cb">${on ? '☑' : '☐'} ${E(label)}</span>`;
+  const boxes = (sel, opts, etc) => opts.map(o => box((sel || []).includes(o), o === '기타' && etc ? `기타(${etc})` : o)).join(' ');
+  const yn = (k, opts = ['예', '아니오']) => opts.map(o => box(h[k] === o, o)).join(' ');
+  const n = k => h[k] ? `${E(h[k])}` : '&nbsp;&nbsp;&nbsp;';
+  const tm = (t, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return ''; const x = (+m[1] * 60 + +m[2] - d + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+  const sched = [0, 1, 2].map(i => (h.sched || [])[i] || {});
+  const prog = (h.prog && h.prog.length ? h.prog : []).concat(Array(Math.max(0, 5 - (h.prog || []).length)).fill({}));
+  const dateOf = ts => ts ? `${ts.getFullYear()}년 ${ts.getMonth() + 1}월 ${ts.getDate()}일` : '';
+  const ts = r.createdAt?.toDate ? r.createdAt.toDate() : null;
+  const files = (h.files || []).map(f => `<a href="${E(f.url)}" target="_blank">${E(f.name)}</a>`).join(', ');
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>IAM홀 이용 신청서 - ${E(r.orgName || '')} ${E(r.eventName || '')}</title>
+<style>
+@page{size:A4;margin:14mm 13mm}
+*{box-sizing:border-box}body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#222;margin:0;padding:24px;font-size:12.5px;line-height:1.55}
+.doc{max-width:760px;margin:0 auto}
+h1{text-align:center;font-size:24px;font-weight:500;color:#1f3b5c;margin:0 0 4px}h1 b{font-weight:800}
+.meta{text-align:right;color:#777;font-size:11px;margin-bottom:10px}
+h2{font-size:13.5px;font-weight:500;color:#1f3b5c;margin:20px 0 6px;break-after:avoid}h2 b{font-weight:800}
+.note{font-size:11px;color:#777;margin:0 0 4px}
+table{width:100%;border-collapse:collapse;break-inside:avoid}
+th,td{border:1px solid #d6d6d6;padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#f2f2f2;font-weight:500;width:15%;text-align:center;vertical-align:middle}
+thead th{background:#e6ecf4}
+td.c,th.c{text-align:center}
+.cb{white-space:nowrap;margin-right:6px;display:inline-block}
+.pre{white-space:pre-wrap}
+ul.b{margin:0;padding-left:14px}ul.b li{margin:2px 0}
+.sign{text-align:center;margin-top:12px;line-height:2}
+.bar{text-align:center;margin:0 0 18px}
+.bar button{font:inherit;font-size:14px;padding:9px 22px;border-radius:8px;border:1px solid #4C7660;background:#4C7660;color:#fff;cursor:pointer}
+@media print{.bar{display:none}body{padding:0}a{color:inherit;text-decoration:none}}
+</style></head><body><div class="doc">
+<div class="bar"><button onclick="print()">🖨 인쇄 / PDF로 저장</button></div>
+<h1><b>IAM</b>홀 이용 신청서</h1>
+<div class="meta">접수 ${E(created)} · ${E(src)} · 상태: ${E(r.status || '접수')}</div>
+<h2><b>1.</b> 신청인(단체) 정보</h2>
+<table><tr><th>단체명</th><td>${E(r.orgName)}</td><th>대표자</th><td>${v('rep')}</td></tr>
+<tr><th>사업자등록번호</th><td>${v('bizNo')}</td><th>담당자</th><td>${E(r.managerName)}</td></tr>
+<tr><th>이메일</th><td>${E(r.email)}</td><th>연락처</th><td>${E(r.tel)}</td></tr>
+<tr><th>홈페이지</th><td>${v('homepage')}</td><th>SNS</th><td>${v('sns')}</td></tr>
+<tr><th>주소</th><td colspan="3">${v('addr')}</td></tr></table>
+<h2><b>2.</b> 공연 기본 정보</h2>
+<table><tr><th>공연명</th><td>${E(r.eventName)}</td><th>공연 부제</th><td>${v('subtitle')}</td></tr>
+<tr><th>공연 장르</th><td>${boxes(h.genre, P.genres, h.genreEtc)}</td><th>공연 목적</th><td class="pre">${v('goal')}</td></tr>
+<tr><th>공연 내용<br>(500자 내외)</th><td colspan="3" class="pre">${v('content')}</td></tr>
+<tr><th>공연 대상</th><td>${v('target')}</td><th>예상 관객 수</th><td class="c">${E(r.headcount || '')} 명</td></tr>
+<tr><th>공연 등급</th><td>${box(h.rating === '전체관람가', '전체관람가')} ${box(h.rating === '기타', `기타(${h.ratingEtc || '   '})`)}</td><th>공연 횟수</th><td class="c">총 ${n('runs')} 회</td></tr>
+<tr><th>공연 시간</th><td colspan="3" class="c">총 ${n('runMin')} 분 (인터미션 ${n('interMin')} 분 포함)</td></tr></table>
+<h2><b>3.</b> 희망 이용 일정</h2>
+<table><thead><tr><th class="c">구분</th><th class="c">날짜</th>${P.sched.map(([, l]) => `<th class="c">${l}</th>`).join('')}</tr></thead>
+${sched.map((x, i) => `<tr><th>${i + 1}순위</th><td class="c">${E(x.date || '')}</td>${P.sched.map(([k]) => `<td class="c">${E(x[k] || '')}</td>`).join('')}</tr>`).join('')}</table>
+<h2><b>4.</b> 공연 프로그램</h2>
+<table><thead><tr><th class="c" style="width:8%">순서</th><th class="c">곡명 (프로그램)</th><th class="c">연주자 (출연진)</th><th class="c" style="width:16%">소요 시간</th></tr></thead>
+${prog.map((x, i) => `<tr><th>${i + 1}</th><td>${E(x.t || '')}</td><td>${E(x.p || '')}</td><td class="c">${E(x.d || '')}</td></tr>`).join('')}</table>
+<p style="text-align:right;margin:6px 0 0">총 공연 시간 : ${v('progTotal') || '__________'}</p>
+<h2><b>5.</b> 출연진</h2>
+<table><thead><tr>${P.cast.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th class="c">총인원</th></tr></thead>
+<tr>${P.cast.map(([k]) => `<td class="c">${n('cast_' + k)} 명</td>`).join('')}<td class="c"><b>${E(h.castTotal ?? '')}</b> 명</td></tr></table>
+<h2><b>6.</b> 시설 및 서비스 이용 신청</h2>
+<table><tr><td>${(h.fac || []).length ? (h.fac || []).map(x => box(true, x === '기타' && h.facEtc ? `기타(${h.facEtc})` : x)).join(' ') : '선택 없음'}</td></tr></table>
+<h2><b>7.</b> 기술 요구사항</h2>
+<table>
+<tr><th>무대</th><td><ul class="b"><li>무대배치도 첨부 : ${yn('stagePlan')}</li><li>특별 무대장치 : ${v('stageSpecial')}</li><li>반입 장비 : ${v('stageGear')}</li><li>무대판 설치 : ${yn('stageBoard')}</li></ul></td></tr>
+<tr><th>음향</th><td><ul class="b"><li>마이크 사양 : 유선 ${n('micWired')} 대 / 무선 ${n('micWireless')} 대</li><li>주변 기기 : DI Box ${n('diBox')} 개 / 모니터 스피커 ${n('monitor')} 대 / 무선 인이어 모니터 ${n('inear')} 대</li><li>기타 음향 요청 : ${v('soundEtc')}</li></ul></td></tr>
+<tr><th>조명</th><td><ul class="b"><li>조명 구분 : ${boxes(h.light, P.light)}</li><li>기타 조명 요청사항 : ${v('lightEtc')}</li></ul></td></tr>
+<tr><th>영상</th><td><ul class="b"><li>영상 장비 : ${boxes(h.video, P.video)}</li><li>카메라 추가 : ( ${n('cameras')} )대 - 최대 8대 지원</li><li>녹화서비스 : ${yn('recording')}</li></ul></td></tr>
+<tr><th>사진</th><td><ul class="b"><li>사진촬영 : ${yn('photo')}</li><li>사진보정 : ${yn('photoEdit')}</li><li>인물보정 : ${yn('faceEdit')}</li></ul></td></tr></table>
+<h2><b>8.</b> 운영 및 홍보 계획</h2>
+<table><tr><th>관객 구성</th><td><ul class="b"><li>예상 관객 : ${E(r.headcount || '')} 명</li><li>초청 인원 : ${n('invited')} 명</li><li>VIP 여부 : ${yn('vip', ['있음', '없음'])}</li></ul></td><th>홍보 계획</th><td>${boxes(h.promo, P.promo, h.promoEtc)}</td></tr>
+<tr><th>입장 시작</th><td colspan="3">공연 ${n('entryMin')} 분 전</td></tr></table>
+<h2><b>9.</b> 당일 하우스 운영 타임테이블</h2>
+<table><thead><tr><th class="c">시간대</th><th class="c">시간</th><th class="c">구분</th><th class="c">주요 운영 및 점검 업무</th></tr></thead>
+${P.tt.map(([a, d, g, w]) => `<tr><td>${a}</td><td class="c">${tm(h.showStart, d) || '______'} 시</td><td>${g}</td><td>${w}</td></tr>`).join('')}
+<tr><td>공연 시작 ~ 종료</td><td class="c">${h.showStart ? E(h.showStart) + (h.showEnd ? ' ~ ' + E(h.showEnd) : '') : '______'} 시</td><td>본 공연 및 지연 입장</td><td>공연 진행 중 객석 감시, 지연 관객 지정 타임 유도</td></tr>
+<tr><td>인터미션 (해당 시)</td><td class="c">${v('interAt') || '______'} 시</td><td>중간 휴식 관리</td><td>객석 재입장 안내, 화장실 동선 유도, 객석 내 환기</td></tr>
+<tr><td>공연 종료 예상</td><td class="c">${v('showEnd') || '______'} 시</td><td>퇴장 및 마무리</td><td>관객 퇴장 유도, 분실물 확인, 로비 정돈 및 최종 미팅</td></tr></table>
+<h2><b>10.</b> 하우스 인력 배치 및 역할 분담</h2>
+<table><thead><tr><th class="c">구분</th><th class="c">배치 영역</th><th class="c">배치 인원</th><th class="c">주요 담당 업무</th></tr></thead>
+<tr><td>총괄 관리</td><td>하우스 데스크</td><td class="c">1 명</td><td>하우스 전반 총괄, 아이엠홀 운영 담당자와의 소통, 비상 대응</td></tr>
+${P.staff.map(([k, g, a, w]) => `<tr><td>${g}</td><td>${a}</td><td class="c">${n('staff_' + k)} 명</td><td>${w}</td></tr>`).join('')}</table>
+<h2><b>11.</b> 안전관리 계획</h2>
+<table><tr><th>안전관리 책임자</th><td>${v('safetyLead')}</td><th>비상 연락망</th><td>${v('emergencyTel')}</td></tr>
+<tr><th>응급/화재 대응</th><td><ul class="b"><li>응급 상황 계획 : <span class="pre">${v('emergencyPlan')}</span></li><li>화재 예방 계획 : <span class="pre">${v('firePlan')}</span></li></ul></td><th>장비 안전점검</th><td>반입 장비 안전 점검 여부 :<br>${yn('gearCheck', ['완료', '예정', '해당 없음'])}</td></tr></table>
+<h2><b>12.</b> 첨부 서류</h2>
+<table><tr><td>${box(true, '아이엠홀 이용 신청서 1부 (본 양식)')}<br>${P.docs.map(d => box((h.docs || []).includes(d), d === '대여악기 및 장비' ? `대여악기 및 장비 ( ${h.docsGear || '      '} )` : d === '기타' ? `기타( ${h.docsEtc || '      '} )` : d)).join('<br>')}
+${files ? `<p style="margin:8px 0 0">올린 파일: ${files}</p>` : ''}${h.uploadFailed ? '<p style="margin:8px 0 0;color:#b3473f">※ 첨부 파일 올리기에 실패했습니다. 신청자에게 이메일로 받으십시오.</p>' : ''}</td></tr></table>
+<h2><b>13.</b> 추가 요청사항</h2>
+<table><tr><td>${box(h.taxInvoice === '발행', '세금계산서 발행')}${h.taxInvoice === '미발행' ? ' (미발행)' : ''}<br>${box(!!h.parkingCars, `예상 주차 수 ( ${h.parkingCars || '      '} 대)`)}${(r.etcRequest || '').split('\n').filter(x => !/^\[아이엠홀 이용 신청서\]|^\d순위 |^시설·서비스:/.test(x)).length ? `<p class="pre" style="margin:8px 0 0">${E((r.etcRequest || '').split('\n').filter(x => !/^\[아이엠홀 이용 신청서\]|^\d순위 |^시설·서비스:/.test(x)).join('\n'))}</p>` : ''}</td></tr></table>
+<h2><b>14.</b> 신청인 확인</h2>
+<div class="sign">본 신청인은 공연장 이용 규정 및 제반 수칙을 준수할 것을 서약하며,<br>제출된 신청서 및 첨부 서류의 기재 사항이 사실과 다름없음을 확인하고 이용을 신청합니다.<br><br>
+신청일 : ${dateOf(ts)} &nbsp;/&nbsp; 신청인(단체명): ${E(r.orgName)} ${v('signer')} (온라인 서명)<br>
+개인정보 수집 및 이용 동의 여부 ${box(h.agree === true, '예')} ${box(h.agree === false, '아니오')}<br>
+<span style="font-size:11px;color:#777">(아이엠홀 이용 신청 및 운영을 위하여 직접 기재하신 항목만 수집되며, 연락 등을 위해 개인정보가 이용됩니다.)</span></div>
+</div><script>setTimeout(function(){print()},400)<\/script></body></html>`;
+}
 
 window.openRequest = id => {
   curId = id; renderList();

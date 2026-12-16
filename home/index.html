@@ -26,7 +26,7 @@
   --pad:clamp(20px,4vw,64px);
   --max:1440px;
   --ease:cubic-bezier(.2,.7,.1,1);
-  --css-ver:"2026-12-16c";  /* home.js의 CSS_VER와 같게 — 스타일을 바꾸면 둘 다 올릴 것 */
+  --css-ver:"2026-12-16d";  /* home.js의 CSS_VER와 같게 — 스타일을 바꾸면 둘 다 올릴 것 */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -871,7 +871,7 @@ div.nitem .row:has(+.nb){border-bottom-color:transparent}
 .ap-f>span{font-size:13.5px;font-weight:700;letter-spacing:-.01em}
 .ap-f>span i{color:#c0392b;font-style:normal}
 .ap-f>span em{font-style:normal;font-weight:500;color:#b8890b;margin-left:6px;font-size:12.5px}
-.ap-form input:not([type=checkbox]):not([type=file]),.ap-form select,.ap-form textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--paper);border:1px solid #d6d4d0;border-radius:0;padding:12px 14px;width:100%;transition:border-color .2s;-webkit-appearance:none;appearance:none}
+.ap-form input:not([type=checkbox]):not([type=radio]):not([type=file]),.ap-form select,.ap-form textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--paper);border:1px solid #d6d4d0;border-radius:0;padding:12px 14px;width:100%;transition:border-color .2s;-webkit-appearance:none;appearance:none}
 .ap-form select{background-image:linear-gradient(45deg,transparent 50%,#777 50%),linear-gradient(135deg,#777 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
 .ap-form input:focus,.ap-form select:focus,.ap-form textarea:focus{outline:none;border-color:var(--ink)}
 .ap-form textarea{resize:vertical;line-height:1.7}
@@ -906,6 +906,57 @@ div.nitem .row:has(+.nb){border-bottom-color:transparent}
 .ap-done h2{font-size:clamp(26px,3vw,40px);font-weight:800;letter-spacing:-.04em}
 .ap-done p{margin-top:16px;font-size:16px;line-height:1.85;color:#444}
 .ap-done .btns{gap:10px}
+/* 아이엠홀 이용 신청서(2026-12-16, 14항목 양식) */
+.ap-chk input[type=radio]{width:16px;height:16px;accent-color:var(--ink)}
+.ap-checks.sm{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.ap-checks.ap-yn{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.ap-form .ap-etc{margin-top:8px}
+.ap-sub{font-size:15px;font-weight:800;letter-spacing:-.02em;margin:26px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.ap-sub:first-child{margin-top:0}
+.ap-grid.three{grid-template-columns:repeat(3,1fr)}
+.ap-note.top{margin:0 0 18px}
+.ap-unit{display:flex;align-items:center;gap:8px}
+.ap-unit em,.ap-unit2 em{font-style:normal;font-size:14px;color:var(--mute);flex:none}
+.ap-unit2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ap-form .ap-unit2 input{width:84px !important;flex:none}
+.ap-form .ap-unit input{flex:1;min-width:0}
+.ap-f>span.ap-unit,.ap-f>span.ap-unit2{font-weight:400;font-size:15px}
+.ap-f>span.ap-unit em,.ap-f>span.ap-unit2 em,.ap-f>.ap-unit em{color:var(--mute);margin-left:0;font-size:14px;font-weight:500}
+.ap-checks.wide{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.ap-unit.sm input{width:70px !important;padding:8px 10px !important}
+.ap-count{font-size:12.5px;color:var(--mute);text-align:right}
+.ap-pri{border:1px solid var(--line);padding:18px 18px 4px;margin-bottom:14px}
+.ap-pri-h{font-size:15px;margin-bottom:12px}.ap-pri-h i{color:#c0392b;font-style:normal}
+.ap-pri-g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px;margin-bottom:10px}
+.ap-pri-g .ap-f{margin-bottom:0}
+.ap-pri .ap-hint-row{margin:-4px 0 12px}
+.ap-prog{display:grid;gap:8px}
+.ap-prog-h,.ap-prog-r{display:grid;grid-template-columns:40px 2fr 1.4fr 110px 36px;gap:8px;align-items:center}
+.ap-prog-h{font-size:12.5px;font-weight:700;color:var(--mute)}
+.ap-prog-r b{text-align:center;font-size:14px}
+.ap-cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 18px;margin-bottom:22px}
+.ap-cast .ap-f{margin-bottom:0}
+.ap-total{font-size:20px;font-weight:800;padding:8px 0}
+.ap-tbl-wrap{overflow-x:auto}
+.ap-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.ap-tbl th{font-size:12.5px;font-weight:700;color:var(--mute);text-align:left;padding:10px 10px;border-bottom:1px solid var(--ink)}
+.ap-tbl td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle;line-height:1.55}
+.ap-tbl td.tm{font-weight:800;white-space:nowrap}
+.ap-pledge{font-size:15px;line-height:1.85;text-align:center;margin-bottom:22px;color:#333}
+.ap-agree{align-items:flex-start}
+.ap-agree span{display:flex;flex-direction:column;gap:4px}
+.ap-agree i{color:#c0392b;font-style:normal}
+.ap-agree small{font-weight:400;font-size:12.5px;color:var(--mute);line-height:1.6}
+@media (max-width:600px){
+  .ap-grid.three,.ap-pri-g{grid-template-columns:1fr 1fr}
+  .ap-prog-h{display:none}
+  .ap-prog-r{grid-template-columns:28px 1fr 36px;row-gap:6px}
+  .ap-prog-r input:nth-of-type(1){grid-column:2/3}
+  .ap-prog-r input:nth-of-type(2),.ap-prog-r input:nth-of-type(3){grid-column:2/3}
+  .ap-prog-r .ap-x,.ap-prog-r>span{grid-column:3;grid-row:1}
+  .ap-tbl{font-size:13px}
+  .ap-tbl th:nth-child(4),.ap-tbl td:nth-child(4){display:none}
+}
 @media (max-width:600px){
   .ap-grid{grid-template-columns:1fr}
   .ap-date{grid-template-columns:1fr 1fr auto;row-gap:8px}
