@@ -561,7 +561,7 @@ exports.lookupMyReservations = onCall(async (request) => {
   if (!docs.size) {
     await Promise.all([recordFail(db, ipk, myRes.IP_LOCK), mode === 'name' ? recordFail(db, subjectKey, myRes.NAME_LOCK) : Promise.resolve()]);
     throw new HttpsError('not-found', mode === 'name'
-      ? '일치하는 예약을 찾지 못했습니다. 성함과 연락처 뒤 4자리를 확인하시거나, 아래 이메일로 검색해 주시기 바랍니다.'
+      ? '일치하는 예약을 찾지 못했습니다. 성함과 연락처 뒤 4자리를 확인하시거나, 아래 '검색이 안 되시나요?'를 눌러 이메일로 검색해 주시기 바랍니다.'
       : '해당 이메일로 신청한 예약을 찾지 못했습니다. 성함과 연락처 뒤 4자리로 검색해 보시기 바랍니다.');
   }
   // 정기 묶음 id는 그대로 내보내지 않고 묶음끼리만 구분되는 번호로 바꿈
