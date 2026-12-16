@@ -305,6 +305,7 @@ export const DEFAULT_CONTENT = {
       hall: {
         // 지하 1층 안내(2026-12-01): 사진 여러 장·설명·첨부 파일(PDF 등) — 모두 비어 있으면 방문자에게 숨김
         b1En: 'B1 Floor', b1Title: '지하 1층 안내', b1Imgs: [], b1Text: '', files: [],
+        b2En: 'B2 Floor', b2Title: '지하 2층 로비 안내', b2Imgs: [], b2Text: '', b2Files: [],
         steps: [
           { t: '대관 문의', d: '대관 현황 확인(온라인, 전화 문의)' },
           { t: '신청서 작성', d: '온라인(이메일, 사이트)\n제출 서류: 예약 신청서, 공연 계획서' },

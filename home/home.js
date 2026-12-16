@@ -817,17 +817,20 @@ function hallFacts() {
     ${c(`${H}.note`) || state.editing ? m(`${H}.note`, 'p', 'hall-note rv') : ''}
     ${hallB1()}`;
 }
-// 대관 안내 > 아이엠홀: 지하 1층 안내(사진 여러 장·설명·첨부 파일) — 셋 다 비어 있으면 방문자에게 숨김
-function hallB1() {
-  const P = `${R}.hall`, files = c(`${P}.files`) || [];
-  const imgs = (c(`${P}.b1Imgs`) || []).filter(Boolean);
+// 대관 안내 > 아이엠홀: 지하 1층·지하 2층(로비) 안내(사진 여러 장·설명·첨부 파일) — 셋 다 비어 있으면 방문자에게 숨김
+// 데이터: pages.rental.hall.b1Imgs/b1Text/files(지하 1층 — 처음 만든 이름 그대로), b2Imgs/b2Text/b2Files(지하 2층, 2026-12-16)
+function hallB1() { return hallFloorBlock('b1', 'files', 'B1 Floor', '지하 1층') + hallFloorBlock('b2', 'b2Files', 'B2 Floor', '지하 2층 로비'); }
+function hallFloorBlock(k, fileKey, enFb, label) {
+  const P = `${R}.hall`, files = c(`${P}.${fileKey}`) || [];
+  const imgs = (c(`${P}.${k}Imgs`) || []).filter(Boolean);
   const shownFiles = files.map((f, i) => [f, i]).filter(([f]) => state.editing || filled(f.link));
-  if (!state.editing && !imgs.length && !filled(c(`${P}.b1Text`)) && !shownFiles.length) return '';
+  if (!state.editing && !imgs.length && !filled(c(`${P}.${k}Text`)) && !shownFiles.length) return '';
+  const F = `${P}.${fileKey}`;
   return `
-    <div class="kv rv">${kvHead(`${P}.b1Title`, `${P}.b1En`, 'B1 Floor')}<div>
-      ${imgs.length || state.editing ? `<div class="zoomable plan-set">${photoSet(`${P}.b1Imgs`, '', { label: '지하 1층' })}</div>` : ''}
-      ${filled(c(`${P}.b1Text`)) || state.editing ? rich(`${P}.b1Text`, 'p', 'b1-text') : ''}
-      ${shownFiles.length || state.editing ? `<div class="b1-files">${shownFiles.map(([f, i]) => `<span class="rc-form"><a ${href(`${P}.files.${i}.link`)} target="_blank" rel="noopener" class="btn line sm" data-file="${P}.files.${i}.link"><span data-k="${P}.files.${i}.label">${esc(f.label)}</span> <span aria-hidden="true">↓</span></a>${arrCtl(`${P}.files`, i, files.length)}</span>`).join('')}${arrAdd(`${P}.files`, { label: '자료 이름', link: '' }, '+ 파일 추가')}</div>` : ''}
+    <div class="kv rv">${kvHead(`${P}.${k}Title`, `${P}.${k}En`, enFb)}<div>
+      ${imgs.length || state.editing ? `<div class="zoomable plan-set">${photoSet(`${P}.${k}Imgs`, '', { label })}</div>` : ''}
+      ${filled(c(`${P}.${k}Text`)) || state.editing ? rich(`${P}.${k}Text`, 'p', 'b1-text') : ''}
+      ${shownFiles.length || state.editing ? `<div class="b1-files">${shownFiles.map(([f, i]) => `<span class="rc-form"><a ${href(`${F}.${i}.link`)} target="_blank" rel="noopener" class="btn line sm" data-file="${F}.${i}.link"><span data-k="${F}.${i}.label">${esc(f.label)}</span> <span aria-hidden="true">↓</span></a>${arrCtl(F, i, files.length)}</span>`).join('')}${arrAdd(F, { label: '자료 이름', link: '' }, '+ 파일 추가')}</div>` : ''}
     </div></div>`;
 }
 
