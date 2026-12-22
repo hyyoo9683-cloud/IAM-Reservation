@@ -847,6 +847,26 @@ textarea { resize: vertical; min-height: 60px; }
   #iam-apply-popup .ap-btns button{font-size:16px !important}
 }
 </style>
+<style id="report-print-css">
+/* 리포트 인쇄 (2026-12-22): 리포트 화면만 종이에 나오게 함 */
+.print-only{display:none;}
+@media print{
+  html,body,.shell,.main{height:auto !important;overflow:visible !important;display:block !important;background:#fff !important;}
+  body.printing-report .sidebar,body.printing-report #appnav,body.printing-report #tabbar,body.printing-report .topbar,body.printing-report .no-print,
+  body.printing-report #report-filter-row,body.printing-report #p-report button,body.printing-report #p-report select{display:none !important;}
+  body.printing-report .page{display:none !important;}
+  body.printing-report #p-report{display:block !important;overflow:visible !important;padding:0 !important;height:auto !important;}
+  body.printing-report #p-report .print-only{display:block !important;}
+  body.printing-report #p-report .card{break-inside:avoid;box-shadow:none !important;margin-bottom:10px;}
+  body.printing-report #p-report [style*="overflow-x"],body.printing-report #report-trend,body.printing-report #report-history,body.printing-report #report-yoy{overflow:visible !important;}
+  body.printing-report #p-report *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  body.printing-report #p-report table{font-size:10px;}
+  body.printing-report > *:not(#view-app):not(script):not(style){display:none !important;}
+}
+#report-print-head{margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #2B2E2C;}
+#report-print-head .t{font-size:20px;font-weight:800;letter-spacing:-.02em;}
+#report-print-head .s{font-size:12px;color:#585A5C;margin-top:4px;}
+</style>
 </head>
 <body>
 
@@ -2017,13 +2037,14 @@ html.show-splash{overflow:hidden}
 
     <!-- 관리자: 리포트 -->
     <div class="page" id="p-report">
+      <div id="report-print-head" class="print-only"></div>
       <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
         <div class="stat-box"><div class="stat-lbl">총 예약</div><div class="stat-num" id="r-total">0</div></div>
         <div class="stat-box"><div class="stat-lbl">확정</div><div class="stat-num"   id="r-ok"   style="color:var(--green)">0</div></div>
         <div class="stat-box"><div class="stat-lbl">취소</div><div class="stat-num"   id="r-no"   style="color:var(--red)">0</div></div>
         <div class="stat-box"><div class="stat-lbl">이용 기관</div><div class="stat-num" id="r-orgs">0</div></div>
       </div>
-      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+      <div id="report-filter-row" style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
         <select id="report-year"  style="width:90px"></select>
         <select id="report-month" style="width:80px">
           <option value="">전체 월</option>
@@ -2037,9 +2058,10 @@ html.show-splash{overflow:hidden}
           <option value="">전체 포함</option>
         </select>
         <button class="btn btn-primary" onclick="renderReport()" style="padding:6px 16px;font-size:13px">검색</button>
+        <button class="btn btn-ghost" onclick="printReport()" style="padding:6px 16px;font-size:13px;margin-left:auto">🖨 인쇄·PDF 저장</button>
       </div>
       <!-- 분석용 과거 데이터 (예약 목록에는 없고 리포트에만 합산) -->
-      <div class="card">
+      <div class="card no-print">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap">
           <div class="card-title" style="margin:0">📊 분석용 과거 데이터</div>
           <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="openArchiveImport()">📥 과거 데이터 가져오기</button>
@@ -7036,7 +7058,7 @@ function importReviewHtml(hasTypeCol) {
       <td><select class="im-map" data-kind="${kind === '공간' ? 'room' : 'type'}" data-from="${_escI(name)}" style="font-size:11px;min-width:150px">
         <option value="">(그대로 두기)</option>${opts}</select></td></tr>`;
     h += `<div style="margin-top:14px;border:1px solid var(--amber);border-radius:8px;padding:10px 12px;background:var(--amber-lt)">
-      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:4px">🔎 등록되지 않은 이름 — 해당하는 공간·기관으로 연결해 주세요</div>
+      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:4px">🔎 등록되지 않은 이름 — 해당하는 공간·기관으로 연결해 주시기 바랍니다</div>
       <div style="font-size:11px;color:var(--text2);margin-bottom:8px">선택하면 같은 이름의 행에 한꺼번에 적용됩니다. '그대로 두기'를 고르면 원래 이름 그대로 저장되며, 리포트의 공간별·기관별 표에는 집계되지 않습니다(총 건수에는 포함).</div>
       <div style="overflow-x:auto"><table class="tbl" style="font-size:11px"><thead><tr><th>구분</th><th>시트의 이름</th><th>건수</th><th>연결할 이름</th></tr></thead><tbody>
       ${unknownRooms.map(n => mapRow('공간', n, roomCnt[n], roomOpts(''))).join('')}
@@ -7162,7 +7184,7 @@ window.runImport = async () => {
     });
 
     const archiveOnly = !!document.getElementById('import-archive-only')?.checked;
-    if (archiveOnly && !confirm(`${_importRows.length}건을 '분석용 과거 데이터'로 저장합니다.\n예약 목록·캘린더에는 표시되지 않고 리포트에만 반영됩니다. 진행할까요?`)) {
+    if (archiveOnly && !confirm(`${_importRows.length}건을 '분석용 과거 데이터'로 저장합니다.\n예약 목록·캘린더에는 표시되지 않고 리포트에만 반영됩니다. 진행하시겠습니까?`)) {
       btn.disabled = false; abortBtn.style.display = 'none'; return;
     }
     const targetCol = archiveOnly ? 'reportArchive' : 'reservations';
@@ -10387,7 +10409,7 @@ window.onArchiveToggle = () => {
 window.deleteReportArchiveYear = async (y) => {
   const targets = reportArchive.filter(r => (r.date || '').slice(0, 4) === y);
   if (!targets.length) return;
-  if (!confirm(`분석용 과거 데이터 중 ${y}년 ${targets.length}건을 삭제할까요?\n(예약 목록의 실제 예약에는 영향이 없습니다)`)) return;
+  if (!confirm(`분석용 과거 데이터 중 ${y}년 ${targets.length}건을 삭제하시겠습니까?\n(예약 목록의 실제 예약에는 영향이 없습니다)`)) return;
   try {
     for (let i = 0; i < targets.length; i += 10) {
       await Promise.all(targets.slice(i, i + 10).map(r => deleteDoc(doc(db, 'reportArchive', r.id))));
@@ -10985,6 +11007,28 @@ function renderReport() {
     </div>`;
 }
 window.renderReport = renderReport;
+
+// 리포트 인쇄: 조건을 머리글에 적고 현재 화면의 리포트만 종이(가로)로 인쇄 — PDF로 저장도 가능
+window.printReport = () => {
+  renderReport();
+  const yr = document.getElementById('report-year')?.value || '';
+  const mo = document.getElementById('report-month')?.value || '';
+  const stf = document.getElementById('report-status')?.value;
+  const head = document.getElementById('report-print-head');
+  const now = new Date();
+  const ymd = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+  if (head) head.innerHTML = `<div class="t">아이엠센터 공간 이용 리포트</div>
+    <div class="s">${yr ? esc(yr) + '년' : '전체 기간'} · ${mo ? Number(mo) + '월' : '전체 월'} · ${stf ? esc(stf) + ' 기준' : '전체 포함'} &nbsp;|&nbsp; 출력일 ${ymd}</div>`;
+  const st = document.createElement('style');
+  st.id = 'report-print-page';
+  st.textContent = '@page{size:A4 landscape;margin:12mm}';
+  document.head.appendChild(st);
+  document.body.classList.add('printing-report');
+  const done = () => { document.body.classList.remove('printing-report'); st.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 50);
+};
+
 
 // ── 기관 관리 ────────────────────────────────────────────────────
 function renderOrgs() {
