@@ -302,7 +302,7 @@ async function renderPick(fresh) {
 }
 function drawPick() {
   const a = st.meetings;
-  body.innerHTML = stepper(0) + '<h2>어느 모임이신가요?</h2><p class="sub">' + discountNote() + '</p>' +
+  body.innerHTML = stepper(0) + '<h2>어떤 모임에 참석하셨나요?</h2><p class="sub">' + discountNote() + '</p>' +
     (a.length
       ? `<div class="rooms one"><div class="rgrp"><div class="rname">${esc(st.room)}</div><div class="rlist">` +
           a.map((x, i) => `<button class="ritem" data-i="${i}"><span class="rl"><span class="rn">${esc(x.name)}</span>${x.steward ? `<span class="rs">청지기 ${esc(x.steward)}</span>` : ''}</span><span class="rt">${esc(x.start)} – ${esc(x.end)}</span></button>`).join('') +
