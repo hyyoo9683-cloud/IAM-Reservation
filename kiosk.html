@@ -80,11 +80,16 @@ h2{font-size:30px;letter-spacing:-.03em;margin-bottom:6px}
 .ok{text-align:center;margin:auto}
 .ok .ck{width:84px;height:84px;border-radius:50%;background:var(--g);color:#fff;font-size:46px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
 .center{margin:auto;text-align:center;max-width:520px}
-.start{margin:auto;text-align:center;max-width:900px;padding:20px 0}
-.start .st{font-size:20px;font-weight:700;letter-spacing:-.02em;color:#4B4F4D;margin:-4px 0 90px}
+.start{margin:0 auto;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;max-width:900px;padding:20px 0}
+.start .st{font-size:20px;font-weight:700;letter-spacing:-.02em;color:#4B4F4D;margin:-4px 0 14px}
+.start .st2{font-size:18px;font-weight:400;letter-spacing:-.02em;line-height:1.6;color:#4B4F4D;margin:0 0 70px}
+.start .fi{opacity:0;animation:kfade 1.2s ease forwards}
+.start .fi.d1{animation-delay:.2s}.start .fi.d2{animation-delay:1.4s}
+@keyframes kfade{from{opacity:0}to{opacity:1}}
+.start-foot{text-align:center;font-size:14px;font-weight:400;color:var(--mut);padding:8px 0 4px;flex-shrink:0}
 .btn.big{font-size:22px;padding:18px 44px;border-radius:999px;min-width:250px}
 .err{color:var(--red)}
-@media(max-width:600px){.start .st{font-size:17px}.kbody{padding:18px}h2{font-size:24px}.pad{grid-template-columns:repeat(3,72px);gap:12px}.pad button{width:72px;height:72px}.kbar{padding:12px 16px}}
+@media(max-width:600px){.start .st{font-size:17px}.start .st2{font-size:15px}.kbody{padding:18px}h2{font-size:24px}.pad{grid-template-columns:repeat(3,72px);gap:12px}.pad button{width:72px;height:72px}.kbar{padding:12px 16px}}
 </style>
 </head>
 <body>
@@ -184,7 +189,7 @@ function renderStart() {
     return;
   }
   st.step = 'start';
-  body.innerHTML = '<div class="start"><span class="logo big" role="img" aria-label="IAM 센터"></span><div class="st">5·6층 예약 모임 주차 할인</div><button class="btn big" id="go">주차 할인 등록 →</button></div>';
+  body.innerHTML = '<div class="start"><span class="logo big" role="img" aria-label="IAM 센터"></span><div class="st fi d1">5·6층 예약 모임 주차 할인</div><div class="st2 fi d2">소그룹 모임을 마치셨나요?<br>아이엠센터 혹은 에덴 주차타워 주차 할인 등록이 가능합니다.</div><button class="btn big" id="go">주차 할인 등록 →</button></div><div class="start-foot">문의: 카카오톡 채널 ‘아이엠센터’ / 070-7018-1439</div>';
   $('go').onclick = () => renderRooms();
 }
 
