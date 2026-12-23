@@ -305,7 +305,7 @@ TV·마이크 필요, 탕비실 이용, 칠판 체크된 것만 모아서 날짜
 **공간별 추가 안내 자동 첨부**: 확정·변경 안내 문자/카카오(`renderSmsBody()`, `renderBulkSmsBody()`,
 `openChangeSmsModal()`) 맨 끝(푸터 뒤)에 예약 공간에 따라 안내가 붙음(`MSG_ROOM_NOTICES`/`roomNoticesFor(rooms)`):
 5층 소그룹실(`/^5\d{2}호$/` — 505~511호)이면 "예약 이용 시 5층 탕비실도 이용 가능합니다." + 탕비실 이용 링크
-(`PANTRY_NOTICE`, https://m.site.naver.com/2jvWE), 샤론홀이면 "샤론홀 내 장비 이용 방법을 안내드립니다" + 링크(`SHARON_NOTICE`,
+(`PANTRY_NOTICE`, https://m.site.naver.com/2jCxh — 2026-12-23 사용자 요청으로 변경, 이전 링크는 2jvWE), 샤론홀이면 "샤론홀 내 장비 이용 방법을 안내드립니다" + 링크(`SHARON_NOTICE`,
 https://m.site.naver.com/2jCxh). 정기 시리즈·일괄 선택은 포함된 공간에 해당하는 안내를 모두 붙이고(공간이 섞이면 여러 개),
 **취소 안내에는 붙이지 않음**. 예약 상세의 "📨 문자"/"💬 카카오" 버튼은 정기 예약이면 "전체 시리즈 일정 포함"이 **기본으로 체크된 상태**로 열림(`openSmsModal(id, type)`의 `seriesDefault` 기본 true — 예전엔 상세 버튼이 false를 넘겨 매번 직접 체크해야 했음, 이번 회차만 안내하려면 체크 해제). 안내를 바꾸거나 다른 공간을 추가할 땐 `MSG_ROOM_NOTICES` 한 곳만 수정.
 
