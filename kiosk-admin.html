@@ -43,6 +43,11 @@ body{font-family:var(--font);background:#fff;color:var(--ink);min-height:100vh;w
 .btn.warn{background:#fff;color:var(--red);border-color:#E4B8B8}
 .btn:disabled{opacity:.5;cursor:default}
 .status{font-size:13px;margin-left:10px}
+.fav-list{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}
+.fav-list a{display:inline-block;padding:11px 20px;border-radius:999px;background:var(--brand-lt);color:var(--brand);font-weight:800;font-size:15px;text-decoration:none}
+.fav-row{display:grid;grid-template-columns:160px 1fr auto;gap:8px;margin-bottom:8px}
+.fav-row input{font-family:var(--font);font-size:14px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;width:100%}
+@media(max-width:600px){.fav-row{grid-template-columns:1fr}}
 .ok{color:#3B6D11}.bad{color:var(--red)}
 .keybox{background:var(--brand-lt);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:13px;word-break:break-all;user-select:all}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
@@ -95,6 +100,18 @@ th{color:var(--text3);font-weight:700;font-size:12.5px}
     </div>
 
     <div id="tab-log">
+    <div class="sec">
+      <h3>🔖 주차 등록 즐겨찾기 (관리자용)</h3>
+      <div class="fav-list" id="fav-list"></div>
+      <div class="hint" id="fav-empty" style="display:none">등록된 즐겨찾기가 없습니다. ‘편집’에서 이름과 주소를 추가해 주시기 바랍니다.</div>
+      <button class="btn ghost" id="fav-edit-btn" onclick="toggleFavEdit()">편집</button>
+      <div id="fav-edit" style="display:none;margin-top:12px">
+        <div id="fav-rows"></div>
+        <button class="btn ghost" onclick="addFavRow()">+ 추가</button>
+        <button class="btn" onclick="saveFavs()">저장</button><span class="status" id="fav-status"></span>
+        <div class="hint">관리자만 볼 수 있는 바로가기입니다(저장소·키오스크 화면에는 저장되지 않고 관리자 전용 데이터에만 저장됩니다). 누르면 새 탭으로 열립니다.</div>
+      </div>
+    </div>
     <div class="sec">
       <h3>주차 등록 기록</h3>
       <div class="sum">
@@ -213,7 +230,52 @@ window.doLogin = async () => {
 };
 window.doLogout = async () => { await signOut(auth); };
 
+// ── 주차 등록 즐겨찾기(관리자용) — system/kioskFavorites.items[{name,url}], 관리자만 읽기·쓰기 ──
+let favs = [];
+function safeFavUrl(u) { try { const x = new URL(String(u).trim()); return (x.protocol === 'https:' || x.protocol === 'http:') ? x.href : ''; } catch (_) { return ''; } }
+function renderFavs() {
+  const l = $('fav-list');
+  l.innerHTML = favs.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.name)} ↗</a>`).join('');
+  $('fav-empty').style.display = favs.length ? 'none' : '';
+}
+function favRowHtml(f) {
+  return `<div class="fav-row"><input class="fn" placeholder="이름" maxlength="30" value="${esc(f.name || '')}"><input class="fu" placeholder="https://…" value="${esc(f.url || '')}"><button class="btn warn" type="button" onclick="this.parentNode.remove()">삭제</button></div>`;
+}
+window.toggleFavEdit = () => {
+  const box = $('fav-edit'), open = box.style.display === 'none';
+  box.style.display = open ? '' : 'none';
+  $('fav-edit-btn').textContent = open ? '편집 닫기' : '편집';
+  if (open) $('fav-rows').innerHTML = (favs.length ? favs : [{}]).map(favRowHtml).join('');
+};
+window.addFavRow = () => { $('fav-rows').insertAdjacentHTML('beforeend', favRowHtml({})); };
+window.saveFavs = async () => {
+  const st = $('fav-status'); st.className = 'status'; st.textContent = '저장 중…';
+  const items = []; let bad = false;
+  document.querySelectorAll('#fav-rows .fav-row').forEach(r => {
+    const name = r.querySelector('.fn').value.trim(), raw = r.querySelector('.fu').value.trim();
+    if (!name && !raw) return;
+    const url = safeFavUrl(/^https?:\/\//i.test(raw) ? raw : 'http://' + raw);
+    if (!name || !url) { bad = true; return; }
+    items.push({ name: name.slice(0, 30), url });
+  });
+  if (bad) { st.className = 'status bad'; st.textContent = '이름과 올바른 주소를 모두 입력해 주시기 바랍니다.'; return; }
+  try {
+    await setDoc(doc(db, 'system', 'kioskFavorites'), { items: items.slice(0, 20), updatedAt: serverTimestamp() });
+    favs = items.slice(0, 20); renderFavs();
+    st.className = 'status ok'; st.textContent = '저장되었습니다.';
+    $('fav-rows').innerHTML = (favs.length ? favs : [{}]).map(favRowHtml).join('');
+  } catch (e) { st.className = 'status bad'; st.textContent = '저장 실패: ' + e.message; }
+};
+async function loadFavs() {
+  try {
+    const s = await getDoc(doc(db, 'system', 'kioskFavorites'));
+    favs = s.exists() && Array.isArray(s.data().items) ? s.data().items.map(f => ({ name: String(f.name || ''), url: safeFavUrl(f.url) })).filter(f => f.name && f.url) : [];
+  } catch (_) { favs = []; }
+  renderFavs();
+}
+
 async function loadAll() {
+  loadFavs();
   try {
     const s = await getDoc(doc(db, 'system', 'kioskConfig'));
     cfg = s.exists() ? s.data() : {};
