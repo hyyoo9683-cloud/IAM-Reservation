@@ -3551,7 +3551,7 @@ let _resUnsubs = [];
 // ── 관리자 예약 불러오기 범위(2026-12-28) ──
 // 예약이 쌓일수록 로그인 때마다 전체 이력을 받아 느려져서, 기본은 '20주(정기 예약 최대 기간) 전부터 이후'만 구독함.
 // 그보다 이전 날짜가 필요한 화면(리포트·예약 목록의 예전 날짜·검색 등)은 ensureResFrom()/ensureAllRes()로 범위를 넓힘
-const RES_DEFAULT_DAYS = 92;
+const RES_DEFAULT_DAYS = 31;
 let resFrom = (() => { const d = new Date(); d.setDate(d.getDate() - RES_DEFAULT_DAYS); return toDateStr(d); })(); // '' = 전체
 let extraRes = new Map();   // 범위 밖이지만 정기 묶음 때문에 따로 불러온 예약
 const groupFetched = new Set();
@@ -9641,7 +9641,7 @@ window.renderList = function renderList() {
     if (fq && ensureAllRes()) return;               // 이름·공간 검색은 전체 이력에서 찾음
     const note = document.getElementById('list-hist-note');
     if (note) note.innerHTML = resFrom
-      ? `📂 최근 3개월 이전 예약은 아직 불러오지 않았습니다 (${esc(resFrom)}부터 표시 중). 기간 시작 날짜를 이전으로 지정하거나 이름을 검색하면 자동으로 불러옵니다. <button class="btn btn-ghost" style="padding:3px 10px;font-size:12px;margin-left:6px" onclick="ensureAllRes()">전체 불러오기</button>` : '';
+      ? `📂 최근 1개월 이전 예약은 아직 불러오지 않았습니다 (${esc(resFrom)}부터 표시 중). 기간 시작 날짜를 이전으로 지정하거나 이름을 검색하면 자동으로 불러옵니다. <button class="btn btn-ghost" style="padding:3px 10px;font-size:12px;margin-left:6px" onclick="ensureAllRes()">전체 불러오기</button>` : '';
   }
   const fr       = document.getElementById('fr')?.value      || '';
   const ft       = document.getElementById('ft')?.value      || '';
