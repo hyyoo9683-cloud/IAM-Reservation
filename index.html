@@ -2964,6 +2964,7 @@ function fmtCreatedAt(c) {
   return d.toLocaleString('ko-KR', { year:'2-digit', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
 }
 let expandedGroups = new Set();
+let dashHeldOpen = false;  // 대시보드 보관함 펼침 여부
 let dashPendingExpanded = new Set();  // 대시보드 승인 대기 카드 중 펼쳐진 정기예약 그룹 ID
 let _selectedGroupIds = new Set();  // 선택된 정기예약 그룹 ID 목록
 let newPhotoFiles = [], existingPhotos = [];
@@ -4735,7 +4736,7 @@ function refresh() {
   if (map[curPage]) map[curPage]();
 
   // 뱃지 업데이트 (항상)
-  const waitCnt = reservations.filter(r => r.status === '대기').length;
+  const waitCnt = reservations.filter(r => r.status === '대기' && !r.held).length;
   const bc = document.getElementById('badge-cnt');
   if (bc) { bc.textContent = waitCnt; bc.style.display = waitCnt ? '' : 'none'; }
 }
@@ -7542,6 +7543,20 @@ window.toggleDashPending = (groupId) => {
   else dashPendingExpanded.add(groupId);
   renderDashboard();
 };
+// 보관: 아직 승인·취소를 정하지 못한 대기 예약을 '승인 대기' 목록에서 보관함으로 옮김(상태는 계속 '대기', held 표시만 바뀜)
+window.toggleHeldBox = () => { dashHeldOpen = !dashHeldOpen; renderDashboard(); };
+window.holdR = (id) => holdGroup(id, true);
+window.holdGroup = async (idsCsv, hold) => {
+  const targets = idsCsv.split(',').map(id => reservations.find(x => x.id === id)).filter(r => r && r.status === '대기' && !!r.held !== hold);
+  if (!targets.length) return;
+  try {
+    await Promise.all(targets.map(r => updateDoc(doc(db, 'reservations', r.id), {
+      held: hold,
+      history: [...(r.history || []), { time: nowStr(), msg: hold ? '관리자 보관(결정 보류)' : '보관함에서 대기로 되돌림' }]
+    })));
+    T(hold ? `${targets.length}건을 보관함으로 옮겼습니다` : `${targets.length}건을 승인 대기로 되돌렸습니다`, '#3B6D11');
+  } catch (e) { console.error('hold error:', e); T('처리 실패: ' + e.message, '#A32D2D'); }
+};
 window.approveGroup = async (idsCsv) => {
   const ids = idsCsv.split(',');
   const cu = curUser;
@@ -9278,7 +9293,7 @@ function renderDashIssues(today) {
   // 4) 이용일이 3일 이내인데 아직 대기 중이거나, 접수 후 3일 넘게 대기 중인 신청
   const soon = new Date(today + 'T00:00:00'); soon.setDate(soon.getDate() + 3); const soonStr = toDateStr(soon);
   const old = Date.now() - 3 * 86400000;
-  const stale = live.filter(r => r.status === '대기' && r.room !== '공실 희망' &&
+  const stale = live.filter(r => r.status === '대기' && !r.held && r.room !== '공실 희망' &&
     (r.date <= soonStr || ((r.createdAt && r.createdAt.toMillis ? r.createdAt.toMillis() : Infinity) < old)));
   groupOnce(stale, '대기 지연', false, 3,
     (r, n) => `${r.room} ${r.date.slice(5).replace('-', '/')} ${r.purpose || r.type || ''}${n > 1 ? ` 외 정기 ${n}회` : ''}`,
@@ -9298,7 +9313,8 @@ function renderDashboard() {
   const today = tsToday();
   const EMPTY = t => `<div class="dh-empty">${t}</div>`;
   const setN = (id, n) => { const e = document.getElementById(id); if (e) e.textContent = n; };
-  const waitR = reservations.filter(r => r.status === '대기');
+  const waitR = reservations.filter(r => r.status === '대기' && !r.held);
+  const heldR = reservations.filter(r => r.status === '대기' && r.held);
   const todayConfirmed = reservations.filter(r => r.date === today && r.status === '확정')
                            .sort((a, b) => a.start.localeCompare(b.start) || a.room.localeCompare(b.room));
   const DOWS = ['일','월','화','수','목','금','토'];
@@ -9369,6 +9385,7 @@ function renderDashboard() {
       <div class="dh-pend-who">담당 ${esc(r.managerName)}${r.stewardName ? ' · 청지기 ' + esc(r.stewardName) + ' ' + esc(r.stewardTel) : ''}</div>
       <div class="dh-acts">
         <button class="dh-btn ok" onclick="approve('${r.id}')">승인</button>
+        <button class="dh-btn" onclick="holdR('${r.id}')">보관</button>
         <button class="dh-btn no" onclick="rejectR('${r.id}')">취소</button>
         <button class="dh-btn" onclick="openDetail('${r.id}')">상세</button>
       </div>
@@ -9395,6 +9412,7 @@ function renderDashboard() {
       <div class="dh-pend-who">담당 ${esc(first.managerName)}${first.stewardName ? ' · 청지기 ' + esc(first.stewardName) + ' ' + esc(first.stewardTel) : ''}</div>
       <div class="dh-acts">
         <button class="dh-btn ok" onclick="approveGroup('${idsAttr}')">전체 승인</button>
+        <button class="dh-btn" onclick="holdGroup('${idsAttr}', true)">전체 보관</button>
         <button class="dh-btn no" onclick="rejectGroup('${idsAttr}')">전체 취소</button>
         <button class="dh-btn" onclick="openDetail('${first.id}')">상세</button>
       </div>
@@ -9405,8 +9423,33 @@ function renderDashboard() {
     ...[...waitGroups.entries()].map(([id, rows]) => ({ sortCreatedAt: Math.min(...rows.map(r => createdAtMillis(r.createdAt))), html: pendingGroupCard(id, rows) })),
     ...waitSingles.map(r => ({ sortCreatedAt: createdAtMillis(r.createdAt), html: pendingSingleCard(r) })),
   ].sort((a, b) => b.sortCreatedAt - a.sortCreatedAt);
-  document.getElementById('pending-list').innerHTML = !pendingEntries.length
-    ? EMPTY('대기 중인 예약이 없습니다') : pendingEntries.map(e => e.html).join('');
+  // ── 보관함: 아직 승인·취소를 정하지 못해 따로 둔 대기 예약(정기는 묶음으로 한 줄) ──
+  const heldGroups = new Map(), heldSingles = [];
+  heldR.forEach(r => { if (r.recurGroup) { if (!heldGroups.has(r.recurGroup)) heldGroups.set(r.recurGroup, []); heldGroups.get(r.recurGroup).push(r); } else heldSingles.push(r); });
+  const heldRow = (rows) => {
+    rows.sort((a, b) => a.date.localeCompare(b.date));
+    const f = rows[0], l = rows[rows.length - 1], ids = rows.map(x => x.id).join(',');
+    const multi = rows.length > 1;
+    return `<div class="dh-pend held">
+      <div class="dh-pend-top" onclick="openDetail('${f.id}')">${oBadge(f.type)}<b>${esc(f.purpose || '(목적 없음)')}</b>${multi ? `<span class="dh-grp">🔁 ${rows.length}건</span>` : ''}</div>
+      <div class="dh-pend-meta">${esc(f.room)} · ${esc(f.date)}${multi ? ' ~ ' + esc(l.date) : ''} ${esc(f.start)}–${esc(f.end)} · ${esc(f.people)}명</div>
+      <div class="dh-pend-who">담당 ${esc(f.managerName)}${f.stewardName ? ' · 청지기 ' + esc(f.stewardName) : ''}</div>
+      <div class="dh-acts">
+        <button class="dh-btn ok sm" onclick="${multi ? `approveGroup('${ids}')` : `approve('${f.id}')`}">${multi ? '전체 ' : ''}승인</button>
+        <button class="dh-btn sm" onclick="holdGroup('${ids}', false)">대기로 되돌리기</button>
+        <button class="dh-btn no sm" onclick="${multi ? `rejectGroup('${ids}')` : `rejectR('${f.id}')`}">${multi ? '전체 ' : ''}취소</button>
+        <button class="dh-btn sm" onclick="openDetail('${f.id}')">상세</button>
+      </div>
+    </div>`;
+  };
+  const heldEntries = [...[...heldGroups.values()].map(heldRow), ...heldSingles.map(r => heldRow([r]))];
+  const heldCount = heldGroups.size + heldSingles.length;
+  const heldBox = heldCount ? `<div class="dh-held">
+      <button class="dh-held-btn" onclick="toggleHeldBox()">📥 보관함 ${heldCount}건 ${dashHeldOpen ? '▾' : '▸'}</button>
+      ${dashHeldOpen ? `<div class="dh-held-list">${heldEntries.join('')}</div><div class="dh-held-hint">보관한 예약은 승인 대기 숫자·지연 알림에서 빠집니다. 이용자에게는 계속 ‘대기’로 보입니다.</div>` : ''}
+    </div>` : '';
+  document.getElementById('pending-list').innerHTML = (!pendingEntries.length
+    ? EMPTY(heldCount ? '결정이 필요한 대기 예약이 없습니다' : '대기 중인 예약이 없습니다') : pendingEntries.map(e => e.html).join('')) + heldBox;
 
   // ── 변경·취소 신청 ──
   const waitC = changeRequests.filter(r => (r.status || '대기') !== '완료');
@@ -12689,6 +12732,11 @@ body.has-appnav .topbar{min-height:46px;border-bottom:1px solid var(--border2);b
 #p-dashboard .dh-btn.ok{background:var(--brand);border-color:var(--brand);color:#fff}
 #p-dashboard .dh-btn.no{border-color:#E4B8B8;color:var(--red)}
 #p-dashboard .dh-btn.sm{padding:3px 11px;font-size:12px}
+#p-dashboard .dh-held{margin-top:14px}
+#p-dashboard .dh-held-btn{font-family:inherit;font-size:14px;font-weight:800;color:var(--text2);background:#f4f6f4;border:0;border-radius:12px;padding:11px 16px;width:100%;text-align:left;cursor:pointer}
+#p-dashboard .dh-held-list{margin-top:8px}
+#p-dashboard .dh-pend.held{background:#fafafa}
+#p-dashboard .dh-held-hint{font-size:12.5px;color:var(--text3);padding:8px 4px 0;line-height:1.6}
 #p-dashboard .dh-btn:active{transform:scale(.97)}
 #p-dashboard .dh-sub-list{margin-top:10px;border-top:1px dashed #E8D5A8;padding-top:6px}
 #p-dashboard .dh-sub-row{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:5px 0}
