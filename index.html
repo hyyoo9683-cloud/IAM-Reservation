@@ -1820,6 +1820,7 @@ html.show-splash{overflow:hidden}
         <button class="btn btn-primary" style="padding:7px 12px;font-size:14px" onclick="filterRenderList()" title="검색">🔍</button>
         <button class="btn btn-ghost" style="padding:7px 10px;font-size:13px" onclick="resetListFilter()">초기화</button>
       </div>
+      <div id="list-hist-note" style="font-size:12.5px;color:var(--text3);margin-bottom:10px;line-height:1.7"></div>
       <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
         <label style="font-size:13px;color:var(--text2);white-space:nowrap">기간</label>
         <input type="date" id="fdate-s" onchange="filterRenderList()" style="width:145px;padding:7px 8px;font-size:13px">
@@ -3547,12 +3548,46 @@ function loadPublicData() {
 //   (renderMyList의 기준과 동일, firestore.rules도 같은 조건으로 읽기를 허용)
 //   같은 id면 원본이 공개 사본을 덮어씀 → 충돌 확인·캘린더는 전체 일정 기준으로 그대로 동작.
 let _resUnsubs = [];
+// ── 관리자 예약 불러오기 범위(2026-12-28) ──
+// 예약이 쌓일수록 로그인 때마다 전체 이력을 받아 느려져서, 기본은 '20주(정기 예약 최대 기간) 전부터 이후'만 구독함.
+// 그보다 이전 날짜가 필요한 화면(리포트·예약 목록의 예전 날짜·검색 등)은 ensureResFrom()/ensureAllRes()로 범위를 넓힘
+const RES_DEFAULT_DAYS = 140;
+let resFrom = (() => { const d = new Date(); d.setDate(d.getDate() - RES_DEFAULT_DAYS); return toDateStr(d); })(); // '' = 전체
+let extraRes = new Map();   // 범위 밖이지만 정기 묶음 때문에 따로 불러온 예약
+const groupFetched = new Set();
+window.ensureResFrom = (dateStr) => {
+  if (!isAdmin || !resFrom || !dateStr || dateStr >= resFrom) return false;
+  resFrom = dateStr; T('이전 예약을 불러오는 중입니다…'); listenReservationsForUser(); return true;
+};
+window.ensureAllRes = () => {
+  if (!isAdmin || !resFrom) return false;
+  resFrom = ''; T('이전 예약을 모두 불러오는 중입니다…'); listenReservationsForUser(); return true;
+};
+// 정기·비정기·연박 묶음은 시작이 범위 밖일 수 있어, 묶음을 열 때 그 묶음의 회차를 따로 받아 합침(전체 수정·취소 범위 계산이 정확하도록)
+const ensureGroupRows = (g) => new Promise(resolve => {
+  if (!g || groupFetched.has(g)) return resolve();
+  groupFetched.add(g);
+  let first = true; const done = () => { if (first) { first = false; resolve(); } };
+  setTimeout(done, 4000);
+  onSnapshot(query(collection(db, 'reservations'), where('recurGroup', '==', g)), snap => {
+    const m = new Map(reservations.map(r => [r.id, r]));
+    snap.docChanges().forEach(c => { if (c.type === 'removed') { m.delete(c.doc.id); extraRes.delete(c.doc.id); } });
+    snap.docs.forEach(d => { const r = resDoc(d); m.set(r.id, r); extraRes.set(r.id, r); });
+    reservations = [...m.values()];
+    if (!first) refresh(); else { done(); refresh(); }
+  }, () => done());
+});
+window.ensureGroupRows = ensureGroupRows;
 function listenReservationsForUser() {
   if (window._pubResUnsub) { window._pubResUnsub(); window._pubResUnsub = null; }
   _resUnsubs.forEach(u => u()); _resUnsubs = [];
   if (isAdmin) {
-    _resUnsubs.push(onSnapshot(collection(db, 'reservations'), snap => {
-      reservations = snap.docs.map(resDoc);
+    const q = resFrom ? query(collection(db, 'reservations'), where('date', '>=', resFrom)) : collection(db, 'reservations');
+    _resUnsubs.push(onSnapshot(q, snap => {
+      const base = snap.docs.map(resDoc);
+      if (extraRes.size) { const ids = new Set(base.map(r => r.id)); extraRes.forEach((v, k) => { if (!ids.has(k)) base.push(v); }); }
+      reservations = base;
+      if (!resFrom) buildReportYearSelect();
       refresh();
     }));
     return;
@@ -4215,6 +4250,7 @@ function crScore(res, req) {
   return { sc, why };
 }
 function crCandidates(req, q) {
+  if (req && req.date) { const _d = new Date(req.date + 'T00:00:00'); if (!isNaN(_d)) { _d.setDate(_d.getDate() - 62); ensureResFrom(toDateStr(_d)); } }
   const terms = String(q || '').trim().split(/\s+/).map(crNorm).filter(Boolean);
   let pool = reservations.filter(x => ['대기', '확정'].includes(x.status));
   if (terms.length) pool = pool.filter(x => { const h = crNorm([x.managerName, x.stewardName, x.type, x.subOrg, x.purpose, x.room, x.date, x.userEmail].join(' ')); return terms.every(t => h.includes(t)); });
@@ -4666,6 +4702,7 @@ window.toggleNavGroup = (btn) => {
 window.go = (page) => {
   closeSidebar();
   curPage = page;
+  if (['report', 'login-users', 'orgs'].includes(page)) ensureAllRes(); // 전체 이력이 필요한 화면
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   const el = document.getElementById('p-' + page); if (el) el.classList.add('active');
 
@@ -4695,7 +4732,7 @@ window.go = (page) => {
   // 상단바 액션
   const ta = document.getElementById('topbar-action');
   ta.innerHTML = (page === 'list' && isAdmin)
-    ? `<button class="btn btn-ghost" onclick="openModal('modal-import')">📥 CSV 가져오기</button>
+    ? `<button class="btn btn-ghost" onclick="ensureAllRes();openModal('modal-import')">📥 CSV 가져오기</button>
        <button class="btn btn-primary" onclick="openEditModal(null)">+ 예약 추가</button>` : '';
   const topbarHomeBtn = document.getElementById('topbar-home-btn');
   if (topbarHomeBtn) topbarHomeBtn.style.display = (page === 'home') ? 'none' : '';
@@ -4776,6 +4813,7 @@ function renderPubCal() {
 
   const tabSpaces = tabCfg.rooms.map(name => spaces.find(s => s.name === name) || { name, cap: '' });
   const days = getWeekDays(pubWeekOffset);
+  if (isAdmin) ensureResFrom(toDateStr(days[0]));
   const fmt = d => d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
   document.getElementById('pub-week-label').textContent = `${fmt(days[0])} – ${fmt(days[6])}`;
   const dows = ['월', '화', '수', '목', '금', '토', '일'];
@@ -9597,6 +9635,14 @@ window.updateBulkSubOrgs = () => {
 
 window.renderList = function renderList() {
   const fq       = (document.getElementById('fname')?.value || '').toLowerCase();
+  {
+    const _fds = document.getElementById('fdate-s')?.value || '';
+    if (_fds && ensureResFrom(_fds)) return;        // 예전 날짜로 조회하면 그 날짜부터 불러온 뒤 다시 그림
+    if (fq && ensureAllRes()) return;               // 이름·공간 검색은 전체 이력에서 찾음
+    const note = document.getElementById('list-hist-note');
+    if (note) note.innerHTML = resFrom
+      ? `📂 최근 20주 이전 예약은 아직 불러오지 않았습니다 (${esc(resFrom)}부터 표시 중). 기간 시작 날짜를 이전으로 지정하거나 이름을 검색하면 자동으로 불러옵니다. <button class="btn btn-ghost" style="padding:3px 10px;font-size:12px;margin-left:6px" onclick="ensureAllRes()">전체 불러오기</button>` : '';
+  }
   const fr       = document.getElementById('fr')?.value      || '';
   const ft       = document.getElementById('ft')?.value      || '';
   const fSubOrg  = document.getElementById('f-suborg')?.value || '';
@@ -10439,6 +10485,7 @@ window.openArchiveImport = () => {
   const cb = document.getElementById('import-archive-only');
   if (cb) { cb.checked = true; onArchiveToggle(); }
   setImportMode('paste');
+  ensureAllRes();
   openModal('modal-import');
 };
 
@@ -11050,6 +11097,17 @@ function renderReport() {
     </div>`;
 }
 window.renderReport = renderReport;
+// 정기·비정기·연박 예약을 여는 동작은 먼저 그 묶음의 회차가 모두 불러와졌는지 확인(범위 밖 회차 포함)
+['openDetail', 'openEditModal', 'openQuickEdit', 'openRoomChange', 'openSmsModal', 'rejectR', 'cancelR'].forEach(n => {
+  const f = window[n]; if (typeof f !== 'function') return;
+  window[n] = function (id, ...rest) {
+    const r = reservations.find(x => x.id === id);
+    const need = isAdmin && resFrom && r && r.recurGroup && !groupFetched.has(r.recurGroup) &&
+      reservations.filter(x => x.recurGroup === r.recurGroup).length < (Number(r.recurTotal) || Infinity);
+    if (!need) return f.call(this, id, ...rest);
+    return ensureGroupRows(r.recurGroup).then(() => f.call(this, id, ...rest));
+  };
+});
 
 // 리포트 인쇄: 조건을 머리글에 적고 현재 화면의 리포트만 종이(가로)로 인쇄 — PDF로 저장도 가능
 window.printReport = () => {
