@@ -298,8 +298,8 @@ function buildFormHTML(r) {
       </div>
       <div class="fg"><div class="lbl">룸 선택</div>
         <div class="fl" style="flex-wrap:wrap;gap:8px;margin-top:4px">
-          ${['Room 1 (3인실)','Room 2 (2인실)','Room 3 (2인실)'].map(rm =>
-            `<label class="equip-opt"><input type="checkbox" name="f-rooms" value="${rm}"${isEdit&&r.rooms?.includes(rm)?' checked':''}> ${rm}</label>`
+          ${['Room 1 (2인실)','Room 2 (2인실)','Room 3 (2인실)'].map(rm =>
+            `<label class="equip-opt"><input type="checkbox" name="f-rooms" value="${rm}"${isEdit&&r.rooms?.some(x=>String(x).split(' (')[0]===rm.split(' (')[0])?' checked':''}> ${rm}</label>`
           ).join('')}
         </div>
       </div>

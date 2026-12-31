@@ -64,7 +64,7 @@ const VENUES = {
     cleanFee: 40000,  // 미화비 (박수 무관 고정)
     extraPerPerson: 10000,
     rooms: [
-      { id: 'r1', name: 'Room 1', desc: '3인실', base: 30000, max: 3 },
+      { id: 'r1', name: 'Room 1', desc: '2인실', base: 30000, max: 2 },
       { id: 'r2', name: 'Room 2', desc: '2인실', base: 30000, max: 2 },
       { id: 'r3', name: 'Room 3', desc: '2인실', base: 20000, max: 2 },
     ],
@@ -1612,7 +1612,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 
           <div class="room-header">
             <input type="checkbox" id="jH-r1" onchange="updateCalc()">
             <span class="room-name">Room 1</span>
-            <span class="room-desc">3인실 · 30,000원/박</span>
+            <span class="room-desc">2인실 · 30,000원/박</span>
           </div>
           <div class="room-body" id="jH-r1-body">
             <span class="lbl">인원</span>

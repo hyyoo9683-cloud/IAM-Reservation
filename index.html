@@ -2615,7 +2615,7 @@ html.show-splash{overflow:hidden}
         <div class="lbl">룸 선택</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
-            <input type="checkbox" class="e-jihye-room" value="Room 1 (3인실)" style="width:15px;height:15px;cursor:pointer"> Room 1 (3인실)
+            <input type="checkbox" class="e-jihye-room" value="Room 1 (2인실)" style="width:15px;height:15px;cursor:pointer"> Room 1 (2인실)
           </label>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer">
             <input type="checkbox" class="e-jihye-room" value="Room 2 (2인실)" style="width:15px;height:15px;cursor:pointer"> Room 2 (2인실)
@@ -8733,7 +8733,7 @@ window.openEditModal = (id, prefill) => {
     document.getElementById('e-iam-rooms-used').value      = r.roomsUsed || '';
     document.getElementById('e-iam-parking').value         = r.parking || '';
     document.getElementById('e-iam-etc').value             = r.etcNote || '';
-    document.querySelectorAll('.e-jihye-room').forEach(cb => cb.checked = (r.jihyeRooms || []).includes(cb.value));
+    document.querySelectorAll('.e-jihye-room').forEach(cb => cb.checked = (r.jihyeRooms || []).some(x => x === cb.value || String(x).split(' (')[0] === cb.value.split(' (')[0]));
     applyRoomFieldVisibility(r.room, false);
     document.getElementById('e-jihye-checkin-time').value  = r.checkinTime  || '';
     document.getElementById('e-jihye-checkout-time').value = r.checkoutTime || '';
